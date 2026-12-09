@@ -86,7 +86,7 @@ class _SixerAuthScreenState extends State<SixerAuthScreen> {
                 const SizedBox(height: 12),
                 TextField(controller: _password, obscureText: true, decoration: const InputDecoration(labelText: 'Password (minimum 6 characters)', border: OutlineInputBorder())),
                 const SizedBox(height: 16),
-                SizedBox(width: double.infinity, child: ElevatedButton(onPressed: _busy ? null : _submit, child: Text(_busy ? 'Please wait...' : (_isSignUp ? 'Create Account' : 'Sign In'))),
+                SizedBox(\n                  width: double.infinity,\n                  child: ElevatedButton(\n                    onPressed: _busy ? null : _submit,\n                    child: Text(_busy ? 'Please wait...' : (_isSignUp ? 'Create Account' : 'Sign In')),\n                  ),\n                ),
                 TextButton(onPressed: _busy ? null : () => setState(() => _isSignUp = !_isSignUp), child: Text(_isSignUp ? 'Already have an account? Sign in' : 'New to Sixer? Create account')),
               ],
             ),
