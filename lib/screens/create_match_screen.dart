@@ -1,0 +1,195 @@
+import 'package:flutter/material.dart';
+import '../services/supabase_match_service.dart';
+import '../services/supabase_team_group_service.dart';
+
+class CreateMatchScreen extends StatefulWidget {
+  final String tournamentId;
+  final String tournamentName;
+
+  const CreateMatchScreen({
+    super.key,
+    required this.tournamentId,
+    required this.tournamentName,
+  });
+
+  @override
+  State<CreateMatchScreen> createState() => _CreateMatchScreenState();
+}
+
+class _CreateMatchScreenState extends State<CreateMatchScreen> {
+  final _teamService = SupabaseTeamGroupService();
+  final _matchService = SupabaseMatchService();
+  final _matchName = TextEditingController();
+  late Future<List<Map<String, dynamic>>> _teams;
+  String? _teamA;
+  String? _teamB;
+  String _format = 'T10';
+  int _overs = 10;
+  int _inningsPerTeam = 1;
+  bool _superBall = false;
+  bool _outPenalty = false;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _teams = _teamService.getTeams(widget.tournamentId);
+  }
+
+  void _message(String text, {bool success = false}) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(text),
+      backgroundColor: success ? Colors.green : Colors.red,
+    ));
+  }
+
+  Future<void> _saveMatch() async {
+    if (_teamA == null || _teamB == null) {
+      _message('Please select both teams.');
+      return;
+    }
+    if (_teamA == _teamB) {
+      _message('Please select two different teams.');
+      return;
+    }
+    setState(() => _saving = true);
+    try {
+      final id = await _matchService.createMatch(
+        tournamentId: widget.tournamentId,
+        teamAId: _teamA!,
+        teamBId: _teamB!,
+        format: _format,
+        oversPerInnings: _overs,
+        inningsPerTeam: _inningsPerTeam,
+        matchName: _matchName.text,
+        superBallEnabled: _superBall,
+        outPenaltyEnabled: _outPenalty,
+      );
+      _message('Match setup saved. Match ID: $id', success: true);
+    } catch (e) {
+      _message('Unable to save match: $e');
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  void dispose() {
+    _matchName.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFFF4F6FA),
+      appBar: AppBar(
+        title: const Text('Create Match'),
+        backgroundColor: const Color(0xFF087F5B),
+        foregroundColor: Colors.white,
+      ),
+      body: FutureBuilder<List<Map<String, dynamic>>>(
+        future: _teams,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (snapshot.hasError) {
+            return Center(child: Text('Unable to load teams: ${snapshot.error}'));
+          }
+          final teams = snapshot.data ?? [];
+          if (teams.length < 2) {
+            return const Center(
+              child: Padding(
+                padding: EdgeInsets.all(24),
+                child: Text('Add at least two teams in Manage Teams before creating a match.',
+                  textAlign: TextAlign.center, style: TextStyle(fontSize: 17)),
+              ),
+            );
+          }
+          return ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              Card(child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(widget.tournamentName, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 4),
+                  const Text('Match Details'),
+                  const SizedBox(height: 16),
+                  TextField(controller: _matchName, decoration: const InputDecoration(
+                    labelText: 'Match Name (optional)', hintText: 'e.g. Semi Final 1', border: OutlineInputBorder())),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    value: _format,
+                    decoration: const InputDecoration(labelText: 'Match Format', border: OutlineInputBorder()),
+                    items: const ['T6','T8','T10','T20','ODI','Test','Other']
+                      .map((f) => DropdownMenuItem(value: f, child: Text(f))).toList(),
+                    onChanged: (v) => setState(() {
+                      _format = v!;
+                      _overs = switch (v) {'T6' => 6, 'T8' => 8, 'T10' => 10, 'T20' => 20, 'ODI' => 50, 'Test' => 90, _ => _overs};
+                    }),
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<int>(
+                    value: _overs,
+                    decoration: const InputDecoration(labelText: 'Overs per innings', border: OutlineInputBorder()),
+                    items: [1,2,4,5,6,8,10,12,15,20,25,30,40,50,90,100,200]
+                      .map((o) => DropdownMenuItem(value: o, child: Text('$o overs'))).toList(),
+                    onChanged: (v) => setState(() => _overs = v!),
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<int>(
+                    value: _inningsPerTeam,
+                    decoration: const InputDecoration(labelText: 'Innings per team', border: OutlineInputBorder()),
+                    items: const [1,2].map((n) => DropdownMenuItem(value: n, child: Text('$n innings'))).toList(),
+                    onChanged: (v) => setState(() => _inningsPerTeam = v!),
+                  ),
+                ]),
+              )),
+              const SizedBox(height: 12),
+              Card(child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Text('Teams', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    value: _teamA,
+                    decoration: const InputDecoration(labelText: 'Team A', border: OutlineInputBorder()),
+                    items: teams.map((t) => DropdownMenuItem<String>(
+                      value: t['teamId'].toString(), child: Text(t['teamName'].toString()))).toList(),
+                    onChanged: (v) => setState(() => _teamA = v),
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    value: _teamB,
+                    decoration: const InputDecoration(labelText: 'Team B', border: OutlineInputBorder()),
+                    items: teams.map((t) => DropdownMenuItem<String>(
+                      value: t['teamId'].toString(), child: Text(t['teamName'].toString()))).toList(),
+                    onChanged: (v) => setState(() => _teamB = v),
+                  ),
+                ]),
+              )),
+              const SizedBox(height: 12),
+              Card(child: Column(children: [
+                SwitchListTile(title: const Text('Super Ball Rules'), subtitle: const Text('Enable special super-ball scoring rules'),
+                  value: _superBall, onChanged: (v) => setState(() => _superBall = v)),
+                const Divider(height: 1),
+                SwitchListTile(title: const Text('Out with Penalty'), subtitle: const Text('Enable run deduction for wickets'),
+                  value: _outPenalty, onChanged: (v) => setState(() => _outPenalty = v)),
+              ])),
+              const SizedBox(height: 16),
+              SizedBox(height: 52, child: ElevatedButton.icon(
+                onPressed: _saving ? null : _saveMatch,
+                icon: _saving ? const SizedBox(width: 18,height: 18,child: CircularProgressIndicator(strokeWidth: 2,color: Colors.white)) : const Icon(Icons.save),
+                label: Text(_saving ? 'Saving...' : 'Create Match'),
+                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF087F5B), foregroundColor: Colors.white),
+              )),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
