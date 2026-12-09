@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../services/supabase_tournament_service.dart';
 import 'manage_teams_screen.dart';
 import 'manage_groups_screen.dart';
+import 'create_match_screen.dart';
 
 class TournamentListScreen extends StatefulWidget {
   const TournamentListScreen({super.key});
@@ -200,6 +201,13 @@ class TournamentDetailsScreen extends StatelessWidget {
     );
   }
 
+  void _openCreateMatch(BuildContext context) {
+    Navigator.push(context, MaterialPageRoute(builder: (context) => CreateMatchScreen(
+      tournamentId: tournament['tournamentId'].toString(),
+      tournamentName: tournament['tournamentName'].toString(),
+    )));
+  }
+
   void _openManageGroups(BuildContext context) {
     Navigator.push(
       context,
@@ -239,6 +247,21 @@ class TournamentDetailsScreen extends StatelessWidget {
             const SizedBox(height: 12),
             Text('Status: ${tournament['status']}', style: const TextStyle(fontSize: 17)),
             const SizedBox(height: 30),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                onPressed: () => _openCreateMatch(context),
+                icon: const Icon(Icons.sports_cricket),
+                label: const Text('Create Match'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF087F5B),
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
             SizedBox(
               width: double.infinity,
               child: ElevatedButton.icon(
