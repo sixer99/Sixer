@@ -1,6 +1,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'supabase_config.dart';
 
 import 'firebase_options.dart';
 import 'screens/create_tournament_screen.dart';
@@ -12,6 +13,8 @@ Future<void> main() async {
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
+
+  await SupabaseConfig.initialize();
 
   runApp(const SixerApp());
 }
