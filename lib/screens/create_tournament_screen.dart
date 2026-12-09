@@ -1,6 +1,6 @@
 
 import 'package:flutter/material.dart';
-import '../services/firebase_service.dart';
+import '../services/supabase_tournament_service.dart';
 
 class CreateTournamentScreen extends StatefulWidget {
   const CreateTournamentScreen({super.key});
@@ -19,7 +19,7 @@ class _CreateTournamentScreenState extends State<CreateTournamentScreen> {
   final TextEditingController _yearController =
       TextEditingController(text: DateTime.now().year.toString());
 
-  final FirebaseService _firebaseService = FirebaseService();
+  final SupabaseTournamentService _tournamentService = SupabaseTournamentService();
 
   DateTime _startDate = DateTime.now();
   bool _isSaving = false;
@@ -50,7 +50,7 @@ class _CreateTournamentScreenState extends State<CreateTournamentScreen> {
 
     try {
       final String tournamentId =
-          await _firebaseService.saveTournament(
+          await _tournamentService.saveTournament(
         tournamentName: _nameController.text.trim(),
         tournamentYear: int.parse(_yearController.text.trim()),
         startDate: _startDate,
