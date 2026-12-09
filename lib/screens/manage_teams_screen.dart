@@ -103,7 +103,7 @@ class _ManageTeamsScreenState extends State<ManageTeamsScreen> {
         TextField(controller: _short, textCapitalization: TextCapitalization.characters, maxLength: 5, decoration: const InputDecoration(labelText: 'Short Name', hintText: 'e.g. UNI', border: OutlineInputBorder())),
         const SizedBox(height: 8),
         Row(children: [
-          if (_logo != null) ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.memory(_logo!.readAsBytesSync(), width: 48, height: 48, fit: BoxFit.contain)) else const Icon(Icons.groups, size: 48, color: Color(0xFF087F5B)),
+          const Icon(Icons.groups, size: 48, color: Color(0xFF087F5B)),
           const SizedBox(width: 12), Expanded(child: OutlinedButton.icon(onPressed: _busy ? null : _pickLogo, icon: const Icon(Icons.image), label: Text(_logo == null ? 'Select Team Logo' : 'Change Logo'))),
         ]),
         const SizedBox(height: 14),
