@@ -9,6 +9,7 @@ import 'firebase_options.dart';
 import 'screens/create_tournament_screen.dart';
 import 'screens/tournament_list_screen.dart';
 import 'screens/match_results_screen.dart';
+import 'screens/live_matches_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -94,7 +95,7 @@ class _SixerHomePageState extends State<SixerHomePage> {
     if (index == 1) {
       openTournamentList();
     } else if (index == 2) {
-      openPage('Live Matches');
+      Navigator.push(context, MaterialPageRoute(builder: (_) => const LiveMatchesScreen()));
     } else if (index == 3) {
       openPage('Points Table');
     }
