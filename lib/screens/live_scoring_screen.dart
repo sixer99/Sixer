@@ -224,6 +224,20 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     if (confirmed != true || !mounted) return;
     setState(() => _busy = true);
     try {
+      // Only complete a match once both teams have actually batted at least once.
+      final battingTeams = <String>{};
+      final maxInnings = widget.inningsPerTeam * 2;
+      for (var inningsNumber = 1; inningsNumber <= maxInnings; inningsNumber++) {
+        final events = await _service.getBallEvents(widget.matchId, inningsNumber);
+        for (final event in events) {
+          final teamId = event['batting_team_id']?.toString();
+          if (teamId != null && teamId.isNotEmpty) battingTeams.add(teamId);
+        }
+      }
+      if (!battingTeams.contains(widget.teamAId) || !battingTeams.contains(widget.teamBId)) {
+        _show('Cannot finish match yet: both teams must have at least one recorded batting innings.');
+        return;
+      }
       await _service.updateMatchStatus(widget.matchId, 'completed');
       _show('Match marked as completed.');
       if (mounted) Navigator.pop(context);
