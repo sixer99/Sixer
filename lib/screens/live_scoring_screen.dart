@@ -8,6 +8,7 @@ class LiveScoringScreen extends StatefulWidget {
   final String teamAName;
   final String teamBName;
   final int oversLimit;
+  final int inningsPerTeam;
   final bool superBallEnabled;
   final bool outPenaltyEnabled;
 
@@ -19,6 +20,7 @@ class LiveScoringScreen extends StatefulWidget {
     required this.teamAName,
     required this.teamBName,
     required this.oversLimit,
+    required this.inningsPerTeam,
     required this.superBallEnabled,
     required this.outPenaltyEnabled,
   });
@@ -233,8 +235,9 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
   }
 
   Future<void> _changeInnings() async {
-    if (_innings >= 4) {
-      _show('Maximum four innings reached.');
+    final maxInnings = widget.inningsPerTeam * 2;
+    if (_innings >= maxInnings) {
+      _show('Maximum $maxInnings innings reached for this match.');
       return;
     }
     setState(() {
