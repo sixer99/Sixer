@@ -1,0 +1,30 @@
+{
+  "project_info": {
+    "project_number": "327231762322",
+    "firebase_url": "https://sixer-e7c30-default-rtdb.firebaseio.com",
+    "project_id": "sixer-e7c30",
+    "storage_bucket": "sixer-e7c30.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:327231762322:android:faaebfd13d209023c75b4b",
+        "android_client_info": {
+          "package_name": "com.example.sixer"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDlUYyqn5dHMLE1rEWaEGCGOPoPzst7m9E"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

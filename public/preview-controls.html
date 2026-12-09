@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cricket Overlay Preview Controls</title>
+<style>body{font:16px Arial;background:#f1f4f8;color:#17212d;max-width:800px;margin:24px auto;padding:16px}h1{font-size:24px}label{display:block;font-weight:bold;margin:12px 0 5px}input{width:100%;padding:10px;border:1px solid #b8c3cf;border-radius:6px;font-size:16px}button{margin-top:16px;padding:12px 18px;border:0;border-radius:7px;background:#143453;color:white;font-weight:bold;cursor:pointer}.note{background:white;padding:14px;border-radius:8px;line-height:1.5}</style></head>
+<body><h1>Cricket Overlay — Preview URL Builder</h1>
+<div class="note">Prototype only: enter match details and generate a URL. This is not yet connected to Firebase or the scorer app. Host <code>overlay.html</code> on a web host, then use the generated URL as a PRISM Live Studio Web source.</div>
+<label>Brand title</label><input id="brand" value="PPL LIVE">
+<label>Team 1</label><input id="team1" value="UNI KINGS">
+<label>Team 1 score</label><input id="score1" value="78/3">
+<label>Team 2</label><input id="team2" value="POLO ROYALS">
+<label>Team 2 score</label><input id="score2" value="62/5">
+<label>Overs / format</label><input id="over" value="6.2 / 8 OV">
+<label>Status / match info</label><input id="status" value="UNI KINGS need 0 · Demo overlay">
+<button onclick="make()">Generate Overlay URL</button>
+<p id="result"></p><script>function make(){const params=new URLSearchParams();['brand','team1','score1','team2','score2','over','status'].forEach(k=>params.set(k,document.getElementById(k).value));const url='overlay.html?'+params.toString();document.getElementById('result').innerHTML='<b>URL:</b><br><code>'+url+'</code><br><br><a href="'+url+'" target="_blank">Open overlay preview</a>';}</script>
+</body></html>

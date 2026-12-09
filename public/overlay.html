@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cricket Live Overlay Prototype</title>
+<style>
+*{box-sizing:border-box} html,body{margin:0;width:100%;height:100%;background:transparent;font-family:Arial,Helvetica,sans-serif;color:#fff}
+body{display:flex;align-items:flex-end;justify-content:center;padding:2.2%}
+.scorebar{width:100%;display:flex;align-items:stretch;filter:drop-shadow(0 2px 7px #0008);overflow:hidden;border-radius:12px}
+.brand{background:#e8b923;color:#101820;font-weight:900;padding:12px 18px;display:flex;align-items:center;justify-content:center;letter-spacing:1px}
+.main{background:rgba(9,19,32,.94);flex:1;display:flex;align-items:center;gap:0;min-width:0}
+.team{padding:10px 16px;display:flex;align-items:center;gap:10px;min-width:0;flex:1}
+.teamname{font-weight:800;font-size:clamp(12px,2.2vw,25px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.score{font-size:clamp(18px,3.5vw,38px);font-weight:900;white-space:nowrap}
+.meta{background:#162b42;padding:9px 16px;display:flex;flex-direction:column;justify-content:center;min-width:max-content}
+.meta .over{font-size:clamp(12px,1.8vw,20px);font-weight:800}
+.meta .small{font-size:clamp(9px,1.2vw,14px);opacity:.8;margin-top:3px}
+.vs{font-weight:900;color:#e8b923;padding:0 4px}
+@media (orientation:portrait){body{padding:3%}.scorebar{flex-direction:column;border-radius:10px}.brand{padding:7px 12px;font-size:clamp(10px,2.4vw,18px)}.main{flex-wrap:wrap}.team{padding:8px 10px}.meta{width:100%;flex-direction:row;align-items:center;justify-content:space-between;padding:6px 10px}.score{font-size:clamp(17px,5vw,32px)}.teamname{font-size:clamp(11px,3vw,19px)}}
+</style>
+</head>
+<body>
+<div class="scorebar">
+  <div class="brand" id="brand">LIVE CRICKET</div>
+  <div class="main">
+    <div class="team"><span class="teamname" id="team1">UNI KINGS</span><span class="score" id="score1">78/3</span></div>
+    <div class="vs">•</div>
+    <div class="team"><span class="teamname" id="team2">POLO ROYALS</span><span class="score" id="score2">62/5</span></div>
+  </div>
+  <div class="meta"><span class="over" id="over">6.2 / 8 OV</span><span class="small" id="status">UNI KINGS need 0 · Demo overlay</span></div>
+</div>
+<script>
+const q=new URLSearchParams(location.search);
+const set=(id,key,fallback)=>document.getElementById(id).textContent=q.get(key)||fallback;
+set('brand','brand','LIVE CRICKET');set('team1','team1','UNI KINGS');set('score1','score1','78/3');
+set('team2','team2','POLO ROYALS');set('score2','score2','62/5');set('over','over','6.2 / 8 OV');
+set('status','status','LIVE MATCH · DEMO OVERLAY');
+</script>
+</body>
+</html>
