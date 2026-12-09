@@ -206,6 +206,32 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     await _record(extra: type, extras: amount);
   }
 
+  Future<void> _finishMatch() async {
+    if (_busy) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Finish match?'),
+        content: const Text('This will mark the match as completed and include it in Match Results and Points Table.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Continue scoring')),
+          TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Finish match')),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      await _service.updateMatchStatus(widget.matchId, 'completed');
+      _show('Match marked as completed.');
+      if (mounted) Navigator.pop(context);
+    } catch (e) {
+      _show('Could not finish match: $e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _changeInnings() async {
     if (_innings >= 4) {
       _show('Maximum four innings reached.');
@@ -312,6 +338,11 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
           onPressed: _busy ? null : _changeInnings,
           icon: const Icon(Icons.swap_horiz), label: const Text('Change Innings / Batting Team'),
           style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF087F5B), foregroundColor: Colors.white))),
+        const SizedBox(height: 10),
+        SizedBox(height: 50, child: ElevatedButton.icon(
+          onPressed: _busy ? null : _finishMatch,
+          icon: const Icon(Icons.flag), label: const Text('Finish Match'),
+          style: ElevatedButton.styleFrom(backgroundColor: Colors.red, foregroundColor: Colors.white))),
       ]),
     );
   }
