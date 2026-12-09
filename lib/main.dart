@@ -2,6 +2,8 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'supabase_config.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'screens/sixer_auth_screen.dart';
 
 import 'firebase_options.dart';
 import 'screens/create_tournament_screen.dart';
@@ -33,7 +35,13 @@ class SixerApp extends StatelessWidget {
         ),
         useMaterial3: true,
       ),
-      home: const SixerHomePage(),
+      home: StreamBuilder<AuthState>(
+        stream: Supabase.instance.client.auth.onAuthStateChange,
+        builder: (context, snapshot) {
+          final session = Supabase.instance.client.auth.currentSession;
+          return session == null ? const SixerAuthScreen() : const SixerHomePage();
+        },
+      ),
     );
   }
 }
