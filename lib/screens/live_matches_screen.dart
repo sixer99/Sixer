@@ -62,6 +62,7 @@ class _LiveMatchesScreenState extends State<LiveMatchesScreen> {
       teamAName: _teamNames[teamAId] ?? 'Team A',
       teamBName: _teamNames[teamBId] ?? 'Team B',
       oversLimit: match['overs_per_innings'] as int? ?? 10,
+      inningsPerTeam: match['innings_per_team'] as int? ?? 1,
       superBallEnabled: match['super_ball_enabled'] == true,
       outPenaltyEnabled: match['out_penalty_enabled'] == true,
     )));
