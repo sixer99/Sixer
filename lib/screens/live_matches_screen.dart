@@ -99,7 +99,7 @@ class _LiveMatchesScreenState extends State<LiveMatchesScreen> {
                                 final b = match['team_b_id'].toString();
                                 return Card(child: ListTile(
                                   leading: const Icon(Icons.circle, color: Colors.red, size: 14),
-                                  title: Text('${_teamNames[a] ?? 'Team A'} vs ${_teamNames[b] ?? 'Team B}',
+                                  title: Text("${_teamNames[a] ?? 'Team A'} vs ${_teamNames[b] ?? 'Team B'}",
                                     style: const TextStyle(fontWeight: FontWeight.bold)),
                                   subtitle: Text('${match['match_format']} • ${match['overs_per_innings']} overs'),
                                   trailing: const Icon(Icons.arrow_forward_ios, size: 16),
