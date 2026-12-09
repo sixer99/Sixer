@@ -1,0 +1,111 @@
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+/// Supabase data access for Sixer match setup and ball-by-ball scoring.
+class SupabaseMatchService {
+  final SupabaseClient _client = Supabase.instance.client;
+
+  Future<List<Map<String, dynamic>>> getMatches(String tournamentId) async {
+    final rows = await _client
+        .from('matches')
+        .select('id, tournament_id, team_a_id, team_b_id, match_name, match_format, overs_per_innings, innings_per_team, status, super_ball_enabled, out_penalty_enabled, created_at')
+        .eq('tournament_id', tournamentId)
+        .order('created_at', ascending: false);
+    return (rows as List).map((row) => Map<String, dynamic>.from(row)).toList();
+  }
+
+  Future<String> createMatch({
+    required String tournamentId,
+    required String teamAId,
+    required String teamBId,
+    required String format,
+    required int oversPerInnings,
+    required int inningsPerTeam,
+    String matchName = '',
+    bool superBallEnabled = false,
+    bool outPenaltyEnabled = false,
+  }) async {
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null) {
+      throw StateError('Please sign in before creating a match.');
+    }
+    final row = await _client.from('matches').insert({
+      'user_id': userId,
+      'tournament_id': tournamentId,
+      'team_a_id': teamAId,
+      'team_b_id': teamBId,
+      'match_name': matchName.trim().isEmpty ? null : matchName.trim(),
+      'match_format': format,
+      'overs_per_innings': oversPerInnings,
+      'innings_per_team': inningsPerTeam,
+      'super_ball_enabled': superBallEnabled,
+      'out_penalty_enabled': outPenaltyEnabled,
+    }).select('id').single();
+    return row['id'].toString();
+  }
+
+  Future<void> updateMatchStatus(String matchId, String status) async {
+    const allowed = {'scheduled', 'live', 'completed', 'abandoned'};
+    if (!allowed.contains(status)) {
+      throw ArgumentError.value(status, 'status', 'Unsupported match status');
+    }
+    await _client.from('matches').update({
+      'status': status,
+      'updated_at': DateTime.now().toUtc().toIso8601String(),
+    }).eq('id', matchId);
+  }
+
+  Future<List<Map<String, dynamic>>> getBallEvents(String matchId, int inningsNumber) async {
+    final rows = await _client
+        .from('match_ball_events')
+        .select()
+        .eq('match_id', matchId)
+        .eq('innings_number', inningsNumber)
+        .order('created_at');
+    return (rows as List).map((row) => Map<String, dynamic>.from(row)).toList();
+  }
+
+  Future<String> addBallEvent({
+    required String matchId,
+    required int inningsNumber,
+    required String battingTeamId,
+    required String bowlingTeamId,
+    required int overNumber,
+    required int ballNumber,
+    required String strikerName,
+    required String nonStrikerName,
+    required String bowlerName,
+    int batterRuns = 0,
+    String extraType = 'none',
+    int extraRuns = 0,
+    bool isWicket = false,
+    String? wicketType,
+    bool isSuperBall = false,
+    int penaltyRuns = 0,
+    String? note,
+  }) async {
+    final row = await _client.from('match_ball_events').insert({
+      'match_id': matchId,
+      'innings_number': inningsNumber,
+      'batting_team_id': battingTeamId,
+      'bowling_team_id': bowlingTeamId,
+      'over_number': overNumber,
+      'ball_number': ballNumber,
+      'striker_name': strikerName.trim(),
+      'non_striker_name': nonStrikerName.trim(),
+      'bowler_name': bowlerName.trim(),
+      'batter_runs': batterRuns,
+      'extra_type': extraType,
+      'extra_runs': extraRuns,
+      'is_wicket': isWicket,
+      'wicket_type': wicketType,
+      'is_super_ball': isSuperBall,
+      'penalty_runs': penaltyRuns,
+      'note': note,
+    }).select('id').single();
+    return row['id'].toString();
+  }
+
+  Future<void> deleteBallEvent(String eventId) async {
+    await _client.from('match_ball_events').delete().eq('id', eventId);
+  }
+}
