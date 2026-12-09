@@ -113,6 +113,39 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     }
   }
 
+  Future<void> _undoLastBall() async {
+    if (_busy || _events.isEmpty) return;
+    final latest = _events.last;
+    final eventId = latest['id']?.toString();
+    if (eventId == null || eventId.isEmpty) {
+      _show('Cannot undo: ball event ID is missing.');
+      return;
+    }
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Undo last ball?'),
+        content: const Text('The most recently recorded ball will be removed from this innings.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Undo')),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      await _service.deleteBallEvent(eventId);
+      final data = await _service.getBallEvents(widget.matchId, _innings);
+      if (mounted) setState(() => _events = data);
+      _show('Last ball undone.');
+    } catch (e) {
+      _show('Could not undo ball: $e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _wicket() async {
     int deduction = 0;
     if (widget.outPenaltyEnabled) {
@@ -213,9 +246,18 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
               onPressed: _busy ? null : _wicket, child: const Text('WICKET')),
           ]),
         ]))),
-        Card(child: ListTile(title: Text('Innings $_innings ball events'),
+        Card(child: ListTile(
+          title: Text('Innings $_innings ball events'),
           subtitle: Text('${_events.length} events recorded'),
-          trailing: IconButton(icon: const Icon(Icons.refresh), onPressed: _busy ? null : _load))),
+          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+            IconButton(
+              tooltip: 'Undo last ball',
+              icon: const Icon(Icons.undo, color: Colors.deepOrange),
+              onPressed: _busy || _events.isEmpty ? null : _undoLastBall,
+            ),
+            IconButton(icon: const Icon(Icons.refresh), onPressed: _busy ? null : _load),
+          ]),
+        )),
         SizedBox(height: 50, child: ElevatedButton.icon(
           onPressed: _busy ? null : _changeInnings,
           icon: const Icon(Icons.swap_horiz), label: const Text('Change Innings / Batting Team'),
