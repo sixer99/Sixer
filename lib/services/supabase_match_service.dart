@@ -60,7 +60,9 @@ class SupabaseMatchService {
         .select()
         .eq('match_id', matchId)
         .eq('innings_number', inningsNumber)
-        .order('created_at');
+        .order('created_at', ascending: true)
+        // UUID ID provides deterministic tie-breaking when timestamps match.
+        .order('id', ascending: true);
     return (rows as List).map((row) => Map<String, dynamic>.from(row)).toList();
   }
 
