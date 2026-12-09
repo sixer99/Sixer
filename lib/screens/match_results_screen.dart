@@ -60,17 +60,20 @@ class _MatchResultsScreenState extends State<MatchResultsScreen> {
     }
   }
 
-  Future<Map<String, int>> _scoreFor(String matchId, int innings) async {
-    final events = await _matchesService.getBallEvents(matchId, innings);
+  Future<Map<String, int>> _scoreForTeam(String matchId, String teamId) async {
     var runs = 0;
     var wickets = 0;
     var legalBalls = 0;
-    for (final event in events) {
-      runs += (event['batter_runs'] as int? ?? 0) +
-          (event['extra_runs'] as int? ?? 0) -
-          (event['penalty_runs'] as int? ?? 0);
-      if (event['is_wicket'] == true) wickets++;
-      if (!['wide', 'no_ball'].contains(event['extra_type'])) legalBalls++;
+    // Aggregate this team's batting innings (supports matches with more than two innings).
+    for (var innings = 1; innings <= 4; innings++) {
+      final events = await _matchesService.getBallEvents(matchId, innings);
+      for (final event in events.where((e) => e['batting_team_id'].toString() == teamId)) {
+        runs += (event['batter_runs'] as int? ?? 0) +
+            (event['extra_runs'] as int? ?? 0) -
+            (event['penalty_runs'] as int? ?? 0);
+        if (event['is_wicket'] == true) wickets++;
+        if (!['wide', 'no_ball'].contains(event['extra_type'])) legalBalls++;
+      }
     }
     return {'runs': runs, 'wickets': wickets, 'balls': legalBalls};
   }
@@ -133,14 +136,14 @@ class _MatchResultsScreenState extends State<MatchResultsScreen> {
                                         Text('Status: ${match['status']}  •  ${match['match_format']}'),
                                         const Divider(),
                                         FutureBuilder<Map<String, int>>(
-                                          future: _scoreFor(matchId, 1),
+                                          future: _scoreForTeam(matchId, teamAId),
                                           builder: (context, snapshot) => Text(
                                             '$teamAName  ${snapshot.hasData ? '${snapshot.data!['runs']}/${snapshot.data!['wickets']}  (${_overs(snapshot.data!['balls']!)})' : 'Loading score…'}',
                                             style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
                                         ),
                                         const SizedBox(height: 5),
                                         FutureBuilder<Map<String, int>>(
-                                          future: _scoreFor(matchId, 2),
+                                          future: _scoreForTeam(matchId, teamBId),
                                           builder: (context, snapshot) => Text(
                                             '$teamBName  ${snapshot.hasData ? '${snapshot.data!['runs']}/${snapshot.data!['wickets']}  (${_overs(snapshot.data!['balls']!)})' : 'Loading score…'}',
                                             style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
