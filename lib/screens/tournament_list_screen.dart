@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../services/firebase_service.dart';
+import '../services/supabase_tournament_service.dart';
 import 'manage_teams_screen.dart';
 import 'manage_groups_screen.dart';
 
@@ -12,7 +12,7 @@ class TournamentListScreen extends StatefulWidget {
 }
 
 class _TournamentListScreenState extends State<TournamentListScreen> {
-  final FirebaseService _firebaseService = FirebaseService();
+  final SupabaseTournamentService _tournamentService = SupabaseTournamentService();
   late Future<List<Map<String, dynamic>>> _tournamentsFuture;
 
   @override
@@ -26,29 +26,7 @@ class _TournamentListScreenState extends State<TournamentListScreen> {
   }
 
   Future<List<Map<String, dynamic>>> _fetchTournaments() async {
-    final snapshot = await _firebaseService.getTournaments();
-    final List<Map<String, dynamic>> tournaments = [];
-
-    for (final child in snapshot.children) {
-      final data = child.value;
-      if (data is Map) {
-        tournaments.add({
-          'tournamentId': child.key,
-          'tournamentName': data['tournamentName'] ?? 'Unnamed Tournament',
-          'tournamentYear': data['tournamentYear'] ?? '',
-          'startDate': data['startDate'] ?? '',
-          'status': data['status'] ?? 'active',
-        });
-      }
-    }
-
-    tournaments.sort((a, b) {
-      final aDate = DateTime.tryParse(a['startDate'].toString());
-      final bDate = DateTime.tryParse(b['startDate'].toString());
-      if (aDate == null || bDate == null) return 0;
-      return bDate.compareTo(aDate);
-    });
-    return tournaments;
+    return await _tournamentService.getTournaments();
   }
 
   Future<void> _refreshTournaments() async {
@@ -74,7 +52,7 @@ class _TournamentListScreenState extends State<TournamentListScreen> {
     if (confirmed != true) return;
 
     try {
-      await _firebaseService.deleteTournament(tournamentId);
+      await _tournamentService.deleteTournament(tournamentId);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Tournament deleted successfully'), backgroundColor: Colors.green),
