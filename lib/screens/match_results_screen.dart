@@ -139,14 +139,14 @@ class _MatchResultsScreenState extends State<MatchResultsScreen> {
                                         const SizedBox(height: 6),
                                         Text('Status: ${match['status']}  •  ${match['match_format']}'),
                                         const Divider(),
-                                        FutureBuilder<Map<String, int>>(
+                                        FutureBuilder<Map<String, Map<String, int>>>(
                                           future: scoreFuture,
                                           builder: (context, snapshot) => Text(
                                             '$teamAName  ${snapshot.hasData ? '${snapshot.data![teamAId]?['runs'] ?? 0}/${snapshot.data![teamAId]?['wickets'] ?? 0}  (${_overs(snapshot.data![teamAId]?['balls'] ?? 0)})' : 'Loading score…'}',
                                             style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
                                         ),
                                         const SizedBox(height: 5),
-                                        FutureBuilder<Map<String, int>>(
+                                        FutureBuilder<Map<String, Map<String, int>>>(
                                           future: scoreFuture,
                                           builder: (context, snapshot) => Text(
                                             '$teamBName  ${snapshot.hasData ? '${snapshot.data![teamBId]?['runs'] ?? 0}/${snapshot.data![teamBId]?['wickets'] ?? 0}  (${_overs(snapshot.data![teamBId]?['balls'] ?? 0)})' : 'Loading score…'}',
