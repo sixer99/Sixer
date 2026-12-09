@@ -102,6 +102,11 @@ class SupabaseMatchService {
       'penalty_runs': penaltyRuns,
       'note': note,
     }).select('id').single();
+    try {
+      await updateMatchStatus(matchId, 'live');
+    } catch (_) {
+      // The ball event is saved; status refresh is best-effort to avoid a false scoring error.
+    }
     return row['id'].toString();
   }
 
