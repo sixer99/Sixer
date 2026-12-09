@@ -45,19 +45,34 @@ class _PointsTableScreenState extends State<PointsTableScreen> {
       };
       for (final match in matches.where((m) => m['status'] == 'completed')) {
         final scores = <String, Map<String, int>>{};
+        final inningsScores = <int, Map<String, Map<String, int>>>{};
         for (var innings = 1; innings <= 4; innings++) {
           final events = await _matchService.getBallEvents(match['id'].toString(), innings);
+          if (events.isEmpty) continue;
+          final inning = <String, Map<String, int>>{};
           for (final event in events) {
             final batId = event['batting_team_id'].toString();
-            final bowlId = event['bowling_team_id'].toString();
             final runs = (event['batter_runs'] as int? ?? 0) + (event['extra_runs'] as int? ?? 0) - (event['penalty_runs'] as int? ?? 0);
             final legal = !['wide', 'no_ball'].contains(event['extra_type']);
-            final bat = scores.putIfAbsent(batId, () => {'runs': 0, 'balls': 0});
-            final bowl = scores.putIfAbsent(bowlId, () => {'runs': 0, 'balls': 0});
+            final bat = inning.putIfAbsent(batId, () => {'runs': 0, 'balls': 0, 'wickets': 0});
             bat['runs'] = bat['runs']! + runs;
             if (legal) bat['balls'] = bat['balls']! + 1;
-            bowl['runs'] = bowl['runs']! + runs;
-            if (legal) bowl['balls'] = bowl['balls']! + 1;
+            if (event['is_wicket'] == true) bat['wickets'] = bat['wickets']! + 1;
+          }
+          inningsScores[innings] = inning;
+        }
+        final allocatedBalls = ((match['overs_per_innings'] as int? ?? 0) * 6);
+        for (final inning in inningsScores.values) {
+          for (final entry in inning.entries) {
+            final id = entry.key;
+            final inningScore = entry.value;
+            final row = scores.putIfAbsent(id, () => {'runs': 0, 'balls': 0});
+            row['runs'] = row['runs']! + inningScore['runs']!;
+            // For NRR, an innings ending all out is charged the full allocated overs.
+            final balls = inningScore['wickets']! >= 10 && allocatedBalls > 0
+                ? allocatedBalls
+                : inningScore['balls']!;
+            row['balls'] = row['balls']! + balls;
           }
         }
         final a = match['team_a_id'].toString();
