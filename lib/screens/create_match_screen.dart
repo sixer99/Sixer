@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../services/supabase_match_service.dart';
 import '../services/supabase_team_group_service.dart';
+import 'live_scoring_screen.dart';
 
 class CreateMatchScreen extends StatefulWidget {
   final String tournamentId;
@@ -66,7 +67,20 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
         superBallEnabled: _superBall,
         outPenaltyEnabled: _outPenalty,
       );
-      _message('Match setup saved. Match ID: $id', success: true);
+      final teams = await _teams;
+      final teamA = teams.firstWhere((t) => t['teamId'].toString() == _teamA);
+      final teamB = teams.firstWhere((t) => t['teamId'].toString() == _teamB);
+      if (!mounted) return;
+      await Navigator.push(context, MaterialPageRoute(builder: (_) => LiveScoringScreen(
+        matchId: id,
+        teamAId: _teamA!,
+        teamBId: _teamB!,
+        teamAName: teamA['teamName'].toString(),
+        teamBName: teamB['teamName'].toString(),
+        oversLimit: _overs,
+        superBallEnabled: _superBall,
+        outPenaltyEnabled: _outPenalty,
+      )));
     } catch (e) {
       _message('Unable to save match: $e');
     } finally {
