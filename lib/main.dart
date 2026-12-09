@@ -8,6 +8,7 @@ import 'screens/sixer_auth_screen.dart';
 import 'firebase_options.dart';
 import 'screens/create_tournament_screen.dart';
 import 'screens/tournament_list_screen.dart';
+import 'screens/match_results_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -170,7 +171,7 @@ class _SixerHomePageState extends State<SixerHomePage> {
               subtitle: 'View completed matches',
               icon: Icons.scoreboard,
               color: Colors.orange,
-              onTap: () => openPage('Match Results'),
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MatchResultsScreen())),
             ),
             const SizedBox(height: 12),
 
