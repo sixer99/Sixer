@@ -52,6 +52,34 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
       !['wide', 'no_ball'].contains(e['extra_type'])).length;
 
   String get _oversText => '${_legalBalls ~/ 6}.${_legalBalls % 6}';
+  Map<String, Map<String, int>> get _batterStats {
+    final stats = <String, Map<String, int>>{};
+    for (final event in _events) {
+      final name = (event['striker_name'] ?? 'Unknown batter').toString();
+      final row = stats.putIfAbsent(name, () => {'runs': 0, 'balls': 0});
+      row['runs'] = row['runs']! + (event['batter_runs'] as int? ?? 0);
+      if (event['extra_type'] != 'wide') row['balls'] = row['balls']! + 1;
+    }
+    return stats;
+  }
+
+  Map<String, Map<String, int>> get _bowlerStats {
+    final stats = <String, Map<String, int>>{};
+    for (final event in _events) {
+      final name = (event['bowler_name'] ?? 'Unknown bowler').toString();
+      final row = stats.putIfAbsent(name, () => {'runs': 0, 'balls': 0, 'wickets': 0});
+      final type = event['extra_type']?.toString() ?? 'none';
+      var conceded = event['batter_runs'] as int? ?? 0;
+      if (!['bye', 'leg_bye'].contains(type)) {
+        conceded += event['extra_runs'] as int? ?? 0;
+      }
+      row['runs'] = row['runs']! + conceded;
+      if (!['wide', 'no_ball'].contains(type)) row['balls'] = row['balls']! + 1;
+      if (event['is_wicket'] == true) row['wickets'] = row['wickets']! + 1;
+    }
+    return stats;
+  }
+
 
   Future<void> _load() async {
     setState(() => _busy = true);
@@ -258,6 +286,28 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
             IconButton(icon: const Icon(Icons.refresh), onPressed: _busy ? null : _load),
           ]),
         )),
+        if (_batterStats.isNotEmpty)
+          Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('BATTER STATS', style: TextStyle(fontWeight: FontWeight.bold)),
+              const SizedBox(height: 8),
+              for (final entry in _batterStats.entries)
+                ListTile(dense: true, title: Text(entry.key),
+                  trailing: Text('R ${entry.value['runs']}  •  B ${entry.value['balls']}')),
+            ],
+          ))),
+        if (_bowlerStats.isNotEmpty)
+          Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('BOWLER STATS', style: TextStyle(fontWeight: FontWeight.bold)),
+              const SizedBox(height: 8),
+              for (final entry in _bowlerStats.entries)
+                ListTile(dense: true, title: Text(entry.key),
+                  trailing: Text('O ${entry.value['balls']! ~/ 6}.${entry.value['balls']! % 6}  •  R ${entry.value['runs']}  •  W ${entry.value['wickets']}')),
+            ],
+          ))),
         SizedBox(height: 50, child: ElevatedButton.icon(
           onPressed: _busy ? null : _changeInnings,
           icon: const Icon(Icons.swap_horiz), label: const Text('Change Innings / Batting Team'),
