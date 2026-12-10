@@ -46,7 +46,8 @@ class _PointsTableScreenState extends State<PointsTableScreen> {
       for (final match in matches.where((m) => m['status'] == 'completed')) {
         final scores = <String, Map<String, int>>{};
         final inningsScores = <int, Map<String, Map<String, int>>>{};
-        for (var innings = 1; innings <= 4; innings++) {
+        final inningsPerTeam = match['innings_per_team'] as int? ?? 1;
+        for (var innings = 1; innings <= inningsPerTeam * 2; innings++) {
           final events = await _matchService.getBallEvents(match['id'].toString(), innings);
           if (events.isEmpty) continue;
           final inning = <String, Map<String, int>>{};
