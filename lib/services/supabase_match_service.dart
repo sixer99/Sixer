@@ -54,12 +54,13 @@ class SupabaseMatchService {
     }).eq('id', matchId);
   }
 
-  Future<List<Map<String, dynamic>>> getBallEvents(String matchId, int inningsNumber) async {
+  Future<List<Map<String, dynamic>>> getBallEvents(String matchId, int inningsNumber, {bool isSuperOver = false}) async {
     final rows = await _client
         .from('match_ball_events')
         .select()
         .eq('match_id', matchId)
-        .eq('innings_number', inningsNumber)
+         .eq('innings_number', inningsNumber)
+        .eq('is_super_over', isSuperOver)
         .order('created_at', ascending: true)
         // UUID ID provides deterministic tie-breaking when timestamps match.
         .order('id', ascending: true);
@@ -82,6 +83,7 @@ class SupabaseMatchService {
     bool isWicket = false,
     String? wicketType,
     bool isSuperBall = false,
+    bool isSuperOver = false,
     int penaltyRuns = 0,
     String? note,
   }) async {
@@ -101,6 +103,7 @@ class SupabaseMatchService {
       'is_wicket': isWicket,
       'wicket_type': wicketType,
       'is_super_ball': isSuperBall,
+      'is_super_over': isSuperOver,
       'penalty_runs': penaltyRuns,
       'note': note,
     }).select('id').single();
