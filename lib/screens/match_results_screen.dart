@@ -65,18 +65,30 @@ class _MatchResultsScreenState extends State<MatchResultsScreen> {
 
   Future<Map<String, Map<String, int>>> _scoresForMatch(String matchId, int inningsPerTeam) async {
     final scores = <String, Map<String, int>>{};
-    // Read each innings once, then aggregate the batting figures by team.
+    // Regular match innings only: Super Over data is isolated from normal score totals.
     for (var innings = 1; innings <= inningsPerTeam * 2; innings++) {
-      final events = await _matchesService.getBallEvents(matchId, innings);
+      final events = await _matchesService.getBallEvents(matchId, innings, isSuperOver: false);
       for (final event in events) {
         final teamId = event['batting_team_id'].toString();
-        final score = scores.putIfAbsent(teamId, () => {'runs': 0, 'wickets': 0, 'balls': 0});
+        final score = scores.putIfAbsent(teamId, () => {'runs': 0, 'wickets': 0, 'balls': 0, 'superOverRuns': 0});
         score['runs'] = score['runs']! +
             (event['batter_runs'] as int? ?? 0) +
             (event['extra_runs'] as int? ?? 0) -
             (event['penalty_runs'] as int? ?? 0);
         if (event['is_wicket'] == true) score['wickets'] = score['wickets']! + 1;
         if (!['wide', 'no_ball'].contains(event['extra_type'])) score['balls'] = score['balls']! + 1;
+      }
+    }
+    // Super Over totals are retained only for identifying the match winner.
+    for (var innings = 5; innings <= 6; innings++) {
+      final events = await _matchesService.getBallEvents(matchId, innings, isSuperOver: true);
+      for (final event in events) {
+        final teamId = event['batting_team_id'].toString();
+        final score = scores.putIfAbsent(teamId, () => {'runs': 0, 'wickets': 0, 'balls': 0, 'superOverRuns': 0});
+        score['superOverRuns'] = score['superOverRuns']! +
+            (event['batter_runs'] as int? ?? 0) +
+            (event['extra_runs'] as int? ?? 0) -
+            (event['penalty_runs'] as int? ?? 0);
       }
     }
     return scores;
@@ -91,7 +103,13 @@ class _MatchResultsScreenState extends State<MatchResultsScreen> {
   ) {
     final teamARuns = scores[teamAId]?['runs'] ?? 0;
     final teamBRuns = scores[teamBId]?['runs'] ?? 0;
-    if (teamARuns == teamBRuns) {\n      final aSuper = scores[teamAId]?['superOverRuns'] ?? 0;\n      final bSuper = scores[teamBId]?['superOverRuns'] ?? 0;\n      if (aSuper == bSuper) return 'Match tied (Super Over tied or not played)';\n      final winner = aSuper > bSuper ? teamAName : teamBName;\n      return '$winner won in the Super Over';\n    }
+    if (teamARuns == teamBRuns) {
+      final aSuper = scores[teamAId]?['superOverRuns'] ?? 0;
+      final bSuper = scores[teamBId]?['superOverRuns'] ?? 0;
+      if (aSuper == bSuper) return 'Match tied (Super Over tied or not played)';
+      final winner = aSuper > bSuper ? teamAName : teamBName;
+      return '$winner won in the Super Over';
+    }
     final winner = teamARuns > teamBRuns ? teamAName : teamBName;
     final margin = (teamARuns - teamBRuns).abs();
     return '$winner won by $margin runs';
