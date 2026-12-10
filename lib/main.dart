@@ -98,6 +98,17 @@ class SixerHomePage extends StatefulWidget {
 
 class _SixerHomePageState extends State<SixerHomePage> {
   int selectedIndex = 0;
+  late final Future<Map<String, dynamic>?> _roleFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _roleFuture = Supabase.instance.client
+        .from('user_roles')
+        .select('role')
+        .eq('user_id', Supabase.instance.client.auth.currentUser!.id)
+        .maybeSingle();
+  }
 
   void openPage(String title) {
     Navigator.push(
@@ -181,11 +192,7 @@ class _SixerHomePageState extends State<SixerHomePage> {
             ),
             const SizedBox(height: 12),
             FutureBuilder<Map<String, dynamic>?>(
-              future: Supabase.instance.client
-                  .from('user_roles')
-                  .select('role')
-                  .eq('user_id', Supabase.instance.client.auth.currentUser!.id)
-                  .maybeSingle(),
+              future: _roleFuture,
               builder: (context, snapshot) {
                 final role = snapshot.data?['role'] as String?;
                 final roleLabel = role == 'super_admin'
@@ -224,11 +231,7 @@ class _SixerHomePageState extends State<SixerHomePage> {
               },
             ),
             FutureBuilder<Map<String, dynamic>?>(
-              future: Supabase.instance.client
-                  .from('user_roles')
-                  .select('role')
-                  .eq('user_id', Supabase.instance.client.auth.currentUser!.id)
-                  .maybeSingle(),
+              future: _roleFuture,
               builder: (context, accessSnapshot) {
                 if (accessSnapshot.connectionState == ConnectionState.waiting) {
                   return const Padding(
