@@ -224,7 +224,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     await _record(
       wicket: true,
       penalty: deduction,
-      wicketType: 'out_with_penalty',
+      wicketType: 'out',
       superBallDelivery: false,
     );
   }
