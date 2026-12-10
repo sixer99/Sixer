@@ -176,7 +176,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     setState(() => _busy = true);
     try {
       await _service.deleteBallEvent(eventId);
-      final data = await _service.getBallEvents(widget.matchId, _innings);
+      final data = await _service.getBallEvents(widget.matchId, _innings, isSuperOver: _isSuperOver);
       if (mounted) setState(() => _events = data);
       _show('Last ball undone.');
     } catch (e) {
