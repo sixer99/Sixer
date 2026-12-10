@@ -52,7 +52,8 @@ class _MatchResultsScreenState extends State<MatchResultsScreen> {
       final teams = await _teamsService.getTeams(tournamentId);
       if (!mounted) return;
       setState(() {
-        _matches = matches;
+        // Match Results should list only finished matches; live and scheduled matches belong in their own views.
+        _matches = matches.where((match) => match['status'] == 'completed').toList();
         _scoreFutures.clear();
         _teamNames = {for (final team in teams) team['teamId'].toString(): team['teamName'].toString()};
         _loading = false;
@@ -117,7 +118,7 @@ class _MatchResultsScreenState extends State<MatchResultsScreen> {
                       ),
                       Expanded(
                         child: _matches.isEmpty
-                            ? const Center(child: Text('No matches found for this tournament.'))
+                            ? const Center(child: Text('No completed matches found for this tournament.'))
                             : ListView.builder(
                                 padding: const EdgeInsets.symmetric(horizontal: 16),
                                 itemCount: _matches.length,
