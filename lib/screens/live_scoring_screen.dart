@@ -295,7 +295,8 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
   @override
   void initState() {
     super.initState();
-    _superBall = widget.superBallEnabled;
+    // Super Ball rules may be enabled for the match, but apply only when the scorer toggles this ball on.
+    _superBall = false;
     _load();
   }
 
