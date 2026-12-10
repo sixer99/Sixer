@@ -25,7 +25,7 @@ create table if not exists public.matches (
 create table if not exists public.match_ball_events (
   id uuid primary key default gen_random_uuid(),
   match_id uuid not null references public.matches(id) on delete cascade,
-  innings_number integer not null check (innings_number between 1 and 4),
+  innings_number integer not null check (innings_number between 1 and 6),
   batting_team_id uuid not null references public.teams(id) on delete restrict,
   bowling_team_id uuid not null references public.teams(id) on delete restrict,
   over_number integer not null check (over_number >= 0),
@@ -39,6 +39,7 @@ create table if not exists public.match_ball_events (
   is_wicket boolean not null default false,
   wicket_type text,
   is_super_ball boolean not null default false,
+  is_super_over boolean not null default false,
   penalty_runs integer not null default 0 check (penalty_runs between 0 and 6),
   note text,
   created_at timestamptz not null default now()
@@ -83,3 +84,6 @@ create index if not exists matches_tournament_id_idx on public.matches(tournamen
 create index if not exists matches_status_idx on public.matches(status);
 create index if not exists match_ball_events_match_innings_idx
 on public.match_ball_events(match_id, innings_number, created_at);
+
+create index if not exists match_ball_events_super_over_idx
+on public.match_ball_events(match_id, is_super_over, innings_number, created_at);
