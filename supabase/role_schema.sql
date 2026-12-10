@@ -49,3 +49,6 @@ with check (public.is_sixer_super_admin());
 -- IMPORTANT: Bootstrap the first super_admin separately from the Supabase
 -- SQL Editor using the verified account's auth.users UUID. Do not expose
 -- role selection during public signup.
+-- SQL privileges are required in addition to RLS policies.
+-- RLS decides which rows are visible/mutable after table privileges allow access.
+grant select, insert, update, delete on table public.user_roles to authenticated;
