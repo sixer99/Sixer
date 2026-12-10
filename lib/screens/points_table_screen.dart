@@ -95,11 +95,16 @@ class _PointsTableScreenState extends State<PointsTableScreen> {
         final bScore = scores[b]?['runs'] ?? 0;
         for (final id in [a, b]) {
           rows[id]!['played'] = rows[id]!['played'] + 1;
-          rows[id]!['runsFor'] = rows[id]!['runsFor'] + (scores[id]?['runs'] ?? 0);
-          rows[id]!['ballsFor'] = rows[id]!['ballsFor'] + (scores[id]?['balls'] ?? 0);
-          final opponent = id == a ? b : a;
-          rows[id]!['runsAgainst'] = rows[id]!['runsAgainst'] + (scores[opponent]?['runs'] ?? 0);
-          rows[id]!['ballsAgainst'] = rows[id]!['ballsAgainst'] + (scores[opponent]?['balls'] ?? 0);
+          // Knockout fixtures count toward played/won/lost/points, but not group-stage NRR.
+          final stage = (match['match_stage'] ?? 'Group').toString().toLowerCase();
+          final isGroupMatch = stage == 'group';
+          if (isGroupMatch) {
+            rows[id]!['runsFor'] = rows[id]!['runsFor'] + (scores[id]?['runs'] ?? 0);
+            rows[id]!['ballsFor'] = rows[id]!['ballsFor'] + (scores[id]?['balls'] ?? 0);
+            final opponent = id == a ? b : a;
+            rows[id]!['runsAgainst'] = rows[id]!['runsAgainst'] + (scores[opponent]?['runs'] ?? 0);
+            rows[id]!['ballsAgainst'] = rows[id]!['ballsAgainst'] + (scores[opponent]?['balls'] ?? 0);
+          }
           final aResult = aScore == bScore
               ? (superOverScores[a] ?? 0).compareTo(superOverScores[b] ?? 0)
               : aScore.compareTo(bScore);
