@@ -108,6 +108,10 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
       _show('Please enter batter and bowler names.');
       return;
     }
+    if (_wickets >= 10) {
+      _show('All out: 10 wickets reached. Change innings to continue.');
+      return;
+    }
     if (_legalBalls >= widget.oversLimit * 6) {
       _show('Overs limit reached for this innings.');
       return;
