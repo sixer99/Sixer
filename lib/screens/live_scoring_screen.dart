@@ -62,7 +62,10 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     final stats = <String, Map<String, int>>{};
     for (final event in _events) {
       final name = (event['striker_name'] ?? 'Unknown batter').toString();
-      final row = stats.putIfAbsent(name, () => {'runs': 0, 'balls': 0});
+      final row = stats.putIfAbsent(name, () => {'runs': 0, 'balls': 0, 'fours': 0, 'sixes': 0});
+      final note = (event['note'] ?? '').toString();
+      if (note == 'boundary_4') row['fours'] = row['fours']! + 1;
+      if (note == 'boundary_6') row['sixes'] = row['sixes']! + 1;
       row['runs'] = row['runs']! + (event['batter_runs'] as int? ?? 0);
       if (event['extra_type'] != 'wide') row['balls'] = row['balls']! + 1;
     }
@@ -105,7 +108,8 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
   }
 
   Future<void> _record({int runs = 0, String extra = 'none', int extras = 0,
-    bool wicket = false, int penalty = 0, String? wicketType, bool? superBallDelivery}) async {
+    bool wicket = false, int penalty = 0, String? wicketType, bool? superBallDelivery,
+    bool boundary = false, String? note}) async {
     if (_busy) return;
     if (_striker.text.trim().isEmpty || _nonStriker.text.trim().isEmpty ||
         _bowler.text.trim().isEmpty) {
@@ -143,6 +147,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
         isSuperBall: deliveryIsSuperBall,
         isSuperOver: _isSuperOver,
         penaltyRuns: penalty,
+        note: note ?? (boundary ? 'boundary_$runs' : null),
       );
       final data = await _service.getBallEvents(widget.matchId, _innings, isSuperOver: _isSuperOver);
       if (mounted) setState(() => _events = data);
@@ -236,6 +241,51 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
       wicketType: 'out',
       superBallDelivery: false,
     );
+  }
+
+  Future<void> _manualRuns(int amount) async {
+    await _record(runs: amount, note: 'manual_run_entry');
+  }
+
+  Future<void> _selectByeRuns(String type) async {
+    final amount = await showDialog<int>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(type == 'bye' ? 'Bye runs' : 'Leg Bye runs'),
+        content: const Text('Select the completed runs to add to the team total.'),
+        actions: [for (int n = 1; n <= 7; n++)
+          TextButton(onPressed: () => Navigator.pop(context, n), child: Text('$n'))],
+      ),
+    );
+    if (amount == null || !mounted) return;
+    await _record(extra: type, extras: amount);
+  }
+
+  Future<void> _openMoreOptions() async {
+    final choice = await showModalBottomSheet<String>(context: context, builder: (context) => SafeArea(child: Wrap(children: [
+      ListTile(leading: const Icon(Icons.swap_horiz), title: const Text('Swap strike'), onTap: () => Navigator.pop(context, 'swap')),
+      if (widget.superBallEnabled) ListTile(leading: const Icon(Icons.bolt), title: const Text('Toggle Super Ball'), onTap: () => Navigator.pop(context, 'superball')),
+      ListTile(leading: const Icon(Icons.change_circle_outlined), title: const Text('Change innings'), onTap: () => Navigator.pop(context, 'innings')),
+      ListTile(leading: const Icon(Icons.flag), title: const Text('Finish match'), onTap: () => Navigator.pop(context, 'finish')),
+    ])));
+    if (!mounted || choice == null) return;
+    if (choice == 'swap') { final old = _striker.text; _striker.text = _nonStriker.text; _nonStriker.text = old; setState(() {}); }
+    else if (choice == 'superball') setState(() => _superBall = !_superBall);
+    else if (choice == 'innings') await _changeInnings();
+    else if (choice == 'finish') await _finishMatch();
+  }
+
+  Future<void> _openBallOptions() async {
+    final choice = await showDialog<String>(context: context, builder: (context) => AlertDialog(
+      title: const Text('Ball options'), content: const Text('Choose how to record the next delivery.'),
+      actions: [TextButton(onPressed: () => Navigator.pop(context, 'dot'), child: const Text('Dot ball')),
+        if (widget.superBallEnabled) TextButton(onPressed: () => Navigator.pop(context, 'super'), child: const Text('Super Ball')),
+        TextButton(onPressed: () => Navigator.pop(context, 'normal'), child: const Text('Normal ball'))],
+    ));
+    if (!mounted || choice == null) return;
+    if (choice == 'dot') await _record(runs: 0, superBallDelivery: false);
+    else if (choice == 'super') setState(() => _superBall = true);
+    else if (choice == 'normal') setState(() => _superBall = false);
   }
 
   Future<void> _extra(String type) async {
@@ -438,27 +488,43 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
         if (widget.superBallEnabled)
           SwitchListTile(title: const Text('Super Ball'), subtitle: const Text('Runs scored on this ball will be doubled'),
             value: _superBall, onChanged: (v) => setState(() => _superBall = v)),
-        Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(children: [
-          const Text('RUNS', style: TextStyle(fontWeight: FontWeight.bold)),
-          Wrap(spacing: 8, runSpacing: 8, children: [for (int n = 0; n <= 6; n++)
-            SizedBox(width: 64, height: 54, child: ElevatedButton(
-              onPressed: _busy ? null : () => _record(runs: n),
-              child: Text('$n', style: const TextStyle(fontSize: 20))))]),
-          const SizedBox(height: 12),
-          Wrap(spacing: 8, children: [
-            OutlinedButton(onPressed: _busy ? null : () => _extra('wide'), child: const Text('Wide')),
-            OutlinedButton(onPressed: _busy ? null : () => _extra('no_ball'), child: const Text('No Ball')),
-            OutlinedButton(onPressed: _busy ? null : () => _record(extra: 'bye', extras: 1), child: const Text('Bye +1')),
-            OutlinedButton(onPressed: _busy ? null : () => _record(extra: 'leg_bye', extras: 1), child: const Text('Leg Bye +1')),
-            ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: Colors.red, foregroundColor: Colors.white),
-              onPressed: _busy ? null : _wicket, child: const Text('WICKET')),
-            if (widget.outPenaltyEnabled)
-              ElevatedButton(
-                style: ElevatedButton.styleFrom(backgroundColor: Colors.deepOrange, foregroundColor: Colors.white),
-                onPressed: _busy ? null : _outWithPenalty,
-                child: const Text('Out with Penalty'),
-              ),
-          ]),
+        Card(color: const Color(0xFFFF9800), child: Padding(padding: const EdgeInsets.all(12), child: Column(children: [
+          const Text('SCORING KEYPAD', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
+          const SizedBox(height: 10),
+          GridView.count(crossAxisCount: 5, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
+            childAspectRatio: 1.35, mainAxisSpacing: 6, crossAxisSpacing: 6, children: [
+              for (final n in [1, 2, 3, 4, 6])
+                ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: Colors.orange.shade100, foregroundColor: Colors.black),
+                  onPressed: _busy ? null : () => _record(runs: n, boundary: n == 4 || n == 6),
+                  child: Text('$n', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold))),
+              for (final item in [('LB', 'leg_bye'), ('Bye', 'bye'), ('Wide', 'wide'), ('NB', 'no_ball'), ('•', 'dot')])
+                ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: Colors.orange.shade100, foregroundColor: Colors.black),
+                  onPressed: _busy ? null : () {
+                    if (item.$2 == 'wide' || item.$2 == 'no_ball') _extra(item.$2);
+                    else if (item.$2 == 'bye' || item.$2 == 'leg_bye') _selectByeRuns(item.$2);
+                    else _record(runs: 0, superBallDelivery: false);
+                  }, child: Text(item.$1, style: const TextStyle(fontWeight: FontWeight.bold))),
+              ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: Colors.orange.shade200, foregroundColor: Colors.black),
+                onPressed: _busy ? null : _openMoreOptions, child: const Text('More')),
+              ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: Colors.orange.shade200, foregroundColor: Colors.black),
+                onPressed: _busy ? null : _openBallOptions, child: const Icon(Icons.sports_cricket)),
+              ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: Colors.orange.shade200, foregroundColor: Colors.black),
+                onPressed: _busy ? null : () async {
+                  final amount = await showDialog<int>(context: context, builder: (context) => AlertDialog(
+                    title: const Text('Manual total runs'),
+                    content: const Text('Select 4, 5, 6 or 7 runs. This does not count as a boundary.'),
+                    actions: [for (final n in [4, 5, 6, 7]) TextButton(onPressed: () => Navigator.pop(context, n), child: Text('$n'))],
+                  ));
+                  if (amount != null && mounted) await _manualRuns(amount);
+                }, child: const Text('4 5 6 7')),
+              ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: Colors.orange.shade200, foregroundColor: Colors.black),
+                onPressed: _busy || _events.isEmpty ? null : _undoLastBall, child: const Text('Undo')),
+              ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: Colors.red.shade700, foregroundColor: Colors.white),
+                onPressed: _busy ? null : _wicket, child: const Text('Out')),
+            ]),
+          if (widget.outPenaltyEnabled) Padding(padding: const EdgeInsets.only(top: 8), child: ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.deepOrange.shade800, foregroundColor: Colors.white),
+            onPressed: _busy ? null : _outWithPenalty, child: const Text('Out with Penalty'))),
         ]))),
         Card(child: ListTile(
           title: Text('${_isSuperOver ? 'Super Over' : 'Innings $_innings'} ball events'),
