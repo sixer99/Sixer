@@ -494,6 +494,11 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
                   trailing: Text('O ${entry.value['balls']! ~/ 6}.${entry.value['balls']! % 6}  •  R ${entry.value['runs']}  •  W ${entry.value['wickets']}')),
             ],
           ))),
+        if (!_isSuperOver && _innings == widget.inningsPerTeam * 2)
+          SizedBox(height: 50, child: ElevatedButton.icon(
+            onPressed: _busy ? null : _startSuperOver,
+            icon: const Icon(Icons.bolt), label: const Text('Start Super Over (if match tied)'),
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.deepOrange, foregroundColor: Colors.white))),
         SizedBox(height: 50, child: ElevatedButton.icon(
           onPressed: _busy ? null : _changeInnings,
           icon: const Icon(Icons.swap_horiz), label: Text(_isSuperOver ? 'Change Super Over Innings' : 'Change Innings / Batting Team'),
