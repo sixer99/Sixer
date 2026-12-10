@@ -179,6 +179,50 @@ class _SixerHomePageState extends State<SixerHomePage> {
               'Manage tournaments and live cricket matches.',
               style: TextStyle(color: Colors.grey),
             ),
+            const SizedBox(height: 12),
+            FutureBuilder<Map<String, dynamic>?>(
+              future: Supabase.instance.client
+                  .from('user_roles')
+                  .select('role')
+                  .eq('user_id', Supabase.instance.client.auth.currentUser!.id)
+                  .maybeSingle(),
+              builder: (context, snapshot) {
+                final role = snapshot.data?['role'] as String?;
+                final roleLabel = role == 'super_admin'
+                    ? 'Super Admin'
+                    : role == 'tournament_organizer'
+                        ? 'Tournament Organizer'
+                        : role == 'scorer'
+                            ? 'Scorer'
+                            : snapshot.hasError
+                                ? 'Role verification failed'
+                                : snapshot.connectionState == ConnectionState.waiting
+                                    ? 'Checking account role...'
+                                    : 'Role not assigned';
+                final roleColor = role == 'super_admin'
+                    ? const Color(0xFF087F5B)
+                    : Colors.blueGrey;
+                return Card(
+                  color: roleColor.withValues(alpha: 0.10),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    child: Row(
+                      children: [
+                        Icon(Icons.verified_user, color: roleColor),
+                        const SizedBox(width: 10),
+                        const Text('Your Access: ', style: TextStyle(fontWeight: FontWeight.w600)),
+                        Expanded(
+                          child: Text(
+                            roleLabel,
+                            style: TextStyle(color: roleColor, fontWeight: FontWeight.bold),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
             const SizedBox(height: 24),
 
             DashboardCard(
