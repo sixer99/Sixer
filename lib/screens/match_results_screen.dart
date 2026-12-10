@@ -91,7 +91,7 @@ class _MatchResultsScreenState extends State<MatchResultsScreen> {
   ) {
     final teamARuns = scores[teamAId]?['runs'] ?? 0;
     final teamBRuns = scores[teamBId]?['runs'] ?? 0;
-    if (teamARuns == teamBRuns) return 'Match tied';
+    if (teamARuns == teamBRuns) {\n      final aSuper = scores[teamAId]?['superOverRuns'] ?? 0;\n      final bSuper = scores[teamBId]?['superOverRuns'] ?? 0;\n      if (aSuper == bSuper) return 'Match tied (Super Over tied or not played)';\n      final winner = aSuper > bSuper ? teamAName : teamBName;\n      return '$winner won in the Super Over';\n    }
     final winner = teamARuns > teamBRuns ? teamAName : teamBName;
     final margin = (teamARuns - teamBRuns).abs();
     return '$winner won by $margin runs';
