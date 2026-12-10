@@ -76,6 +76,18 @@ class _PointsTableScreenState extends State<PointsTableScreen> {
             row['balls'] = row['balls']! + balls;
           }
         }
+        final superOverScores = <String, int>{};
+        for (final superInnings in [5, 6]) {
+          final events = await _matchService.getBallEvents(
+            match['id'].toString(), superInnings, isSuperOver: true);
+          for (final event in events) {
+            final teamId = event['batting_team_id'].toString();
+            final runs = (event['batter_runs'] as int? ?? 0) +
+                (event['extra_runs'] as int? ?? 0) -
+                (event['penalty_runs'] as int? ?? 0);
+            superOverScores[teamId] = (superOverScores[teamId] ?? 0) + runs;
+          }
+        }
         final a = match['team_a_id'].toString();
         final b = match['team_b_id'].toString();
         if (!rows.containsKey(a) || !rows.containsKey(b)) continue;
