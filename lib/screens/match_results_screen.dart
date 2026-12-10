@@ -1,0 +1,164 @@
+import 'package:flutter/material.dart';
+import '../services/supabase_tournament_service.dart';
+import '../services/supabase_match_service.dart';
+import '../services/supabase_team_group_service.dart';
+
+class MatchResultsScreen extends StatefulWidget {
+  const MatchResultsScreen({super.key});
+
+  @override
+  State<MatchResultsScreen> createState() => _MatchResultsScreenState();
+}
+
+class _MatchResultsScreenState extends State<MatchResultsScreen> {
+  final _tournamentsService = SupabaseTournamentService();
+  final _matchesService = SupabaseMatchService();
+  final _teamsService = SupabaseTeamGroupService();
+  List<Map<String, dynamic>> _tournaments = [];
+  String? _selectedTournament;
+  List<Map<String, dynamic>> _matches = [];
+  Map<String, String> _teamNames = {};
+  final Map<String, Future<Map<String, Map<String, int>>>> _scoreFutures = {};
+  bool _loading = true;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _initialize();
+  }
+
+  Future<void> _initialize() async {
+    setState(() { _loading = true; _error = null; });
+    try {
+      final tournaments = await _tournamentsService.getTournaments();
+      if (!mounted) return;
+      setState(() {
+        _tournaments = tournaments;
+        _selectedTournament = tournaments.isEmpty
+            ? null : (_selectedTournament ?? tournaments.first['tournamentId'].toString());
+      });
+      if (_selectedTournament != null) await _loadTournamentMatches(_selectedTournament!);
+      else if (mounted) setState(() { _matches = []; _loading = false; });
+    } catch (e) {
+      if (mounted) setState(() { _error = e.toString(); _loading = false; });
+    }
+  }
+
+  Future<void> _loadTournamentMatches(String tournamentId) async {
+    setState(() { _loading = true; _error = null; });
+    try {
+      final matches = await _matchesService.getMatches(tournamentId);
+      final teams = await _teamsService.getTeams(tournamentId);
+      if (!mounted) return;
+      setState(() {
+        _matches = matches;
+        _scoreFutures.clear();
+        _teamNames = {for (final team in teams) team['teamId'].toString(): team['teamName'].toString()};
+        _loading = false;
+      });
+    } catch (e) {
+      if (mounted) setState(() { _error = e.toString(); _loading = false; });
+    }
+  }
+
+  Future<Map<String, Map<String, int>>> _scoresForMatch(String matchId) async {
+    final scores = <String, Map<String, int>>{};
+    // Read each innings once, then aggregate the batting figures by team.
+    for (var innings = 1; innings <= 4; innings++) {
+      final events = await _matchesService.getBallEvents(matchId, innings);
+      for (final event in events) {
+        final teamId = event['batting_team_id'].toString();
+        final score = scores.putIfAbsent(teamId, () => {'runs': 0, 'wickets': 0, 'balls': 0});
+        score['runs'] = score['runs']! +
+            (event['batter_runs'] as int? ?? 0) +
+            (event['extra_runs'] as int? ?? 0) -
+            (event['penalty_runs'] as int? ?? 0);
+        if (event['is_wicket'] == true) score['wickets'] = score['wickets']! + 1;
+        if (!['wide', 'no_ball'].contains(event['extra_type'])) score['balls'] = score['balls']! + 1;
+      }
+    }
+    return scores;
+  }
+
+  String _overs(int balls) => '${balls ~/ 6}.${balls % 6}';
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Match Results'),
+        backgroundColor: const Color(0xFF087F5B),
+        foregroundColor: Colors.white,
+        actions: [IconButton(icon: const Icon(Icons.refresh), onPressed: _initialize)],
+      ),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : _error != null
+              ? Center(child: Padding(padding: const EdgeInsets.all(20), child: Text('Unable to load results.\n$_error', textAlign: TextAlign.center)))
+              : _tournaments.isEmpty
+                  ? const Center(child: Text('Create a tournament first to view match scores.'))
+                  : Column(children: [
+                      Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: DropdownButtonFormField<String>(
+                          value: _selectedTournament,
+                          decoration: const InputDecoration(labelText: 'Tournament', border: OutlineInputBorder()),
+                          items: _tournaments.map((t) => DropdownMenuItem<String>(
+                            value: t['tournamentId'].toString(),
+                            child: Text(t['tournamentName'].toString()),
+                          )).toList(),
+                          onChanged: (value) {
+                            if (value == null) return;
+                            setState(() => _selectedTournament = value);
+                            _loadTournamentMatches(value);
+                          },
+                        ),
+                      ),
+                      Expanded(
+                        child: _matches.isEmpty
+                            ? const Center(child: Text('No matches found for this tournament.'))
+                            : ListView.builder(
+                                padding: const EdgeInsets.symmetric(horizontal: 16),
+                                itemCount: _matches.length,
+                                itemBuilder: (context, index) {
+                                  final match = _matches[index];
+                                  final matchId = match['id'].toString();
+                                  final teamAId = match['team_a_id'].toString();
+                                  final teamBId = match['team_b_id'].toString();
+                                  final teamAName = _teamNames[teamAId] ?? 'Team A';
+                                  final teamBName = _teamNames[teamBId] ?? 'Team B';
+                                  final scoreFuture = _scoreFutures.putIfAbsent(matchId, () => _scoresForMatch(matchId));
+                                  return Card(
+                                    margin: const EdgeInsets.only(bottom: 12),
+                                    child: Padding(
+                                      padding: const EdgeInsets.all(14),
+                                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                        Text((match['match_name'] ?? match['match_format'] ?? 'Match').toString(),
+                                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
+                                        const SizedBox(height: 6),
+                                        Text('Status: ${match['status']}  •  ${match['match_format']}'),
+                                        const Divider(),
+                                        FutureBuilder<Map<String, Map<String, int>>>(
+                                          future: scoreFuture,
+                                          builder: (context, snapshot) => Text(
+                                            '$teamAName  ${snapshot.hasData ? '${snapshot.data![teamAId]?['runs'] ?? 0}/${snapshot.data![teamAId]?['wickets'] ?? 0}  (${_overs(snapshot.data![teamAId]?['balls'] ?? 0)})' : 'Loading score…'}',
+                                            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                                        ),
+                                        const SizedBox(height: 5),
+                                        FutureBuilder<Map<String, Map<String, int>>>(
+                                          future: scoreFuture,
+                                          builder: (context, snapshot) => Text(
+                                            '$teamBName  ${snapshot.hasData ? '${snapshot.data![teamBId]?['runs'] ?? 0}/${snapshot.data![teamBId]?['wickets'] ?? 0}  (${_overs(snapshot.data![teamBId]?['balls'] ?? 0)})' : 'Loading score…'}',
+                                            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                                        ),
+                                      ]),
+                                    ),
+                                  );
+                                },
+                              ),
+                      ),
+                    ]),
+    );
+  }
+}

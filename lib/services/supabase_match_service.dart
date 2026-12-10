@@ -60,7 +60,9 @@ class SupabaseMatchService {
         .select()
         .eq('match_id', matchId)
         .eq('innings_number', inningsNumber)
-        .order('created_at');
+        .order('created_at', ascending: true)
+        // UUID ID provides deterministic tie-breaking when timestamps match.
+        .order('id', ascending: true);
     return (rows as List).map((row) => Map<String, dynamic>.from(row)).toList();
   }
 
@@ -102,6 +104,11 @@ class SupabaseMatchService {
       'penalty_runs': penaltyRuns,
       'note': note,
     }).select('id').single();
+    try {
+      await updateMatchStatus(matchId, 'live');
+    } catch (_) {
+      // The ball event is saved; status refresh is best-effort to avoid a false scoring error.
+    }
     return row['id'].toString();
   }
 

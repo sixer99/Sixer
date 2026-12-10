@@ -78,6 +78,7 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
         teamAName: teamA['teamName'].toString(),
         teamBName: teamB['teamName'].toString(),
         oversLimit: _overs,
+        inningsPerTeam: _inningsPerTeam,
         superBallEnabled: _superBall,
         outPenaltyEnabled: _outPenalty,
       )));

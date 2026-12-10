@@ -8,6 +8,9 @@ import 'screens/sixer_auth_screen.dart';
 import 'firebase_options.dart';
 import 'screens/create_tournament_screen.dart';
 import 'screens/tournament_list_screen.dart';
+import 'screens/match_results_screen.dart';
+import 'screens/live_matches_screen.dart';
+import 'screens/points_table_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -93,9 +96,9 @@ class _SixerHomePageState extends State<SixerHomePage> {
     if (index == 1) {
       openTournamentList();
     } else if (index == 2) {
-      openPage('Live Matches');
+      Navigator.push(context, MaterialPageRoute(builder: (_) => const LiveMatchesScreen()));
     } else if (index == 3) {
-      openPage('Points Table');
+      Navigator.push(context, MaterialPageRoute(builder: (_) => const PointsTableScreen()));
     }
   }
 
@@ -170,7 +173,7 @@ class _SixerHomePageState extends State<SixerHomePage> {
               subtitle: 'View completed matches',
               icon: Icons.scoreboard,
               color: Colors.orange,
-              onTap: () => openPage('Match Results'),
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MatchResultsScreen())),
             ),
             const SizedBox(height: 12),
 
@@ -179,7 +182,7 @@ class _SixerHomePageState extends State<SixerHomePage> {
               subtitle: 'View tournament standings',
               icon: Icons.table_chart,
               color: Colors.purple,
-              onTap: () => openPage('Points Table'),
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PointsTableScreen())),
             ),
             const SizedBox(height: 24),
 

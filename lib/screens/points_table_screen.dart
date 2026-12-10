@@ -1,0 +1,151 @@
+import 'package:flutter/material.dart';
+import '../services/supabase_tournament_service.dart';
+import '../services/supabase_match_service.dart';
+import '../services/supabase_team_group_service.dart';
+
+class PointsTableScreen extends StatefulWidget {
+  const PointsTableScreen({super.key});
+
+  @override
+  State<PointsTableScreen> createState() => _PointsTableScreenState();
+}
+
+class _PointsTableScreenState extends State<PointsTableScreen> {
+  final _tournamentService = SupabaseTournamentService();
+  final _matchService = SupabaseMatchService();
+  final _teamService = SupabaseTeamGroupService();
+  List<Map<String, dynamic>> _tournaments = [];
+  List<Map<String, dynamic>> _table = [];
+  String? _selectedTournament;
+  bool _loading = true;
+  String? _error;
+
+  @override
+  void initState() { super.initState(); _load(); }
+
+  Future<void> _load() async {
+    setState(() { _loading = true; _error = null; });
+    try {
+      final tournaments = await _tournamentService.getTournaments();
+      if (!mounted) return;
+      _tournaments = tournaments;
+      _selectedTournament ??= tournaments.isEmpty ? null : tournaments.first['tournamentId'].toString();
+      if (_selectedTournament == null) {
+        setState(() { _table = []; _loading = false; });
+        return;
+      }
+      final teams = await _teamService.getTeams(_selectedTournament!);
+      final matches = await _matchService.getMatches(_selectedTournament!);
+      final rows = <String, Map<String, dynamic>>{
+        for (final team in teams)
+          team['teamId'].toString(): {
+            'team': team['teamName'].toString(), 'played': 0, 'won': 0, 'lost': 0,
+            'tied': 0, 'points': 0, 'runsFor': 0, 'ballsFor': 0, 'runsAgainst': 0, 'ballsAgainst': 0,
+          }
+      };
+      for (final match in matches.where((m) => m['status'] == 'completed')) {
+        final scores = <String, Map<String, int>>{};
+        final inningsScores = <int, Map<String, Map<String, int>>>{};
+        for (var innings = 1; innings <= 4; innings++) {
+          final events = await _matchService.getBallEvents(match['id'].toString(), innings);
+          if (events.isEmpty) continue;
+          final inning = <String, Map<String, int>>{};
+          for (final event in events) {
+            final batId = event['batting_team_id'].toString();
+            final runs = (event['batter_runs'] as int? ?? 0) + (event['extra_runs'] as int? ?? 0) - (event['penalty_runs'] as int? ?? 0);
+            final legal = !['wide', 'no_ball'].contains(event['extra_type']);
+            final bat = inning.putIfAbsent(batId, () => {'runs': 0, 'balls': 0, 'wickets': 0});
+            bat['runs'] = bat['runs']! + runs;
+            if (legal) bat['balls'] = bat['balls']! + 1;
+            if (event['is_wicket'] == true) bat['wickets'] = bat['wickets']! + 1;
+          }
+          inningsScores[innings] = inning;
+        }
+        final allocatedBalls = ((match['overs_per_innings'] as int? ?? 0) * 6);
+        for (final inning in inningsScores.values) {
+          for (final entry in inning.entries) {
+            final id = entry.key;
+            final inningScore = entry.value;
+            final row = scores.putIfAbsent(id, () => {'runs': 0, 'balls': 0});
+            row['runs'] = row['runs']! + inningScore['runs']!;
+            // For NRR, an innings ending all out is charged the full allocated overs.
+            final balls = inningScore['wickets']! >= 10 && allocatedBalls > 0
+                ? allocatedBalls
+                : inningScore['balls']!;
+            row['balls'] = row['balls']! + balls;
+          }
+        }
+        final a = match['team_a_id'].toString();
+        final b = match['team_b_id'].toString();
+        if (!rows.containsKey(a) || !rows.containsKey(b)) continue;
+        final aScore = scores[a]?['runs'] ?? 0;
+        final bScore = scores[b]?['runs'] ?? 0;
+        for (final id in [a, b]) {
+          rows[id]!['played'] = rows[id]!['played'] + 1;
+          rows[id]!['runsFor'] = rows[id]!['runsFor'] + (scores[id]?['runs'] ?? 0);
+          rows[id]!['ballsFor'] = rows[id]!['ballsFor'] + (scores[id]?['balls'] ?? 0);
+          final opponent = id == a ? b : a;
+          rows[id]!['runsAgainst'] = rows[id]!['runsAgainst'] + (scores[opponent]?['runs'] ?? 0);
+          rows[id]!['ballsAgainst'] = rows[id]!['ballsAgainst'] + (scores[opponent]?['balls'] ?? 0);
+          if (aScore == bScore) {
+            rows[id]!['tied'] = rows[id]!['tied'] + 1;
+            rows[id]!['points'] = rows[id]!['points'] + 1;
+          } else if ((id == a && aScore > bScore) || (id == b && bScore > aScore)) {
+            rows[id]!['won'] = rows[id]!['won'] + 1;
+            rows[id]!['points'] = rows[id]!['points'] + 2;
+          } else {
+            rows[id]!['lost'] = rows[id]!['lost'] + 1;
+          }
+        }
+      }
+      final result = rows.values.toList();
+      double nrr(Map<String, dynamic> row) {
+        final forBalls = row['ballsFor'] as int;
+        final againstBalls = row['ballsAgainst'] as int;
+        final forRate = forBalls == 0 ? 0.0 : (row['runsFor'] as int) / (forBalls / 6.0);
+        final againstRate = againstBalls == 0 ? 0.0 : (row['runsAgainst'] as int) / (againstBalls / 6.0);
+        return forRate - againstRate;
+      }
+      result.sort((a, b) {
+        final pointsCompare = (b['points'] as int).compareTo(a['points'] as int);
+        return pointsCompare != 0 ? pointsCompare : nrr(b).compareTo(nrr(a));
+      });
+      if (mounted) setState(() { _table = result; _loading = false; });
+    } catch (e) {
+      if (mounted) setState(() { _error = e.toString(); _loading = false; });
+    }
+  }
+
+  String _nrr(Map<String, dynamic> row) {
+    final f = row['ballsFor'] as int, a = row['ballsAgainst'] as int;
+    final fr = f == 0 ? 0.0 : (row['runsFor'] as int) / (f / 6.0);
+    final ar = a == 0 ? 0.0 : (row['runsAgainst'] as int) / (a / 6.0);
+    final value = fr - ar;
+    return value >= 0 ? '+${value.toStringAsFixed(3)}' : value.toStringAsFixed(3);
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Points Table'), backgroundColor: const Color(0xFF087F5B), foregroundColor: Colors.white,
+      actions: [IconButton(icon: const Icon(Icons.refresh), onPressed: _load)]),
+    body: _loading ? const Center(child: CircularProgressIndicator())
+      : _error != null ? Center(child: Padding(padding: const EdgeInsets.all(20), child: Text('Unable to calculate standings.\n$_error', textAlign: TextAlign.center)))
+      : _tournaments.isEmpty ? const Center(child: Text('Create a tournament first.'))
+      : Column(children: [
+        Padding(padding: const EdgeInsets.all(16), child: DropdownButtonFormField<String>(
+          value: _selectedTournament, decoration: const InputDecoration(labelText: 'Tournament', border: OutlineInputBorder()),
+          items: _tournaments.map((t) => DropdownMenuItem<String>(value: t['tournamentId'].toString(), child: Text(t['tournamentName'].toString()))).toList(),
+          onChanged: (v) { if (v != null) { _selectedTournament = v; _load(); } })),
+        if (_table.isEmpty) const Expanded(child: Center(child: Text('Add teams to this tournament to build the points table.')))
+        else Expanded(child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: SingleChildScrollView(child: DataTable(
+          columns: const [DataColumn(label: Text('Team')), DataColumn(label: Text('P')), DataColumn(label: Text('W')), DataColumn(label: Text('L')), DataColumn(label: Text('T')), DataColumn(label: Text('Pts')), DataColumn(label: Text('NRR'))],
+          rows: [for (final row in _table) DataRow(cells: [
+            DataCell(Text(row['team'].toString())), DataCell(Text(row['played'].toString())),
+            DataCell(Text(row['won'].toString())), DataCell(Text(row['lost'].toString())),
+            DataCell(Text(row['tied'].toString())), DataCell(Text(row['points'].toString())),
+            DataCell(Text(_nrr(row))),
+          ])],
+        )))),
+      ]),
+  );
+}
