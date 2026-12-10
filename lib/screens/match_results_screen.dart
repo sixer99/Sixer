@@ -82,6 +82,21 @@ class _MatchResultsScreenState extends State<MatchResultsScreen> {
     return scores;
   }
 
+  String _resultLabel(
+    Map<String, Map<String, int>> scores,
+    String teamAId,
+    String teamBId,
+    String teamAName,
+    String teamBName,
+  ) {
+    final teamARuns = scores[teamAId]?['runs'] ?? 0;
+    final teamBRuns = scores[teamBId]?['runs'] ?? 0;
+    if (teamARuns == teamBRuns) return 'Match tied';
+    final winner = teamARuns > teamBRuns ? teamAName : teamBName;
+    final margin = (teamARuns - teamBRuns).abs();
+    return '$winner won by $margin runs';
+  }
+
   String _overs(int balls) => '${balls ~/ 6}.${balls % 6}';
 
   @override
@@ -153,6 +168,16 @@ class _MatchResultsScreenState extends State<MatchResultsScreen> {
                                           builder: (context, snapshot) => Text(
                                             '$teamBName  ${snapshot.hasData ? '${snapshot.data![teamBId]?['runs'] ?? 0}/${snapshot.data![teamBId]?['wickets'] ?? 0}  (${_overs(snapshot.data![teamBId]?['balls'] ?? 0)})' : 'Loading score…'}',
                                             style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                                        ),
+                                        const SizedBox(height: 8),
+                                        FutureBuilder<Map<String, Map<String, int>>>(
+                                          future: scoreFuture,
+                                          builder: (context, snapshot) => snapshot.hasData
+                                              ? Text(
+                                                  _resultLabel(snapshot.data!, teamAId, teamBId, teamAName, teamBName),
+                                                  style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF087F5B)),
+                                                )
+                                              : const Text('Calculating match result…'),
                                         ),
                                       ]),
                                     ),
