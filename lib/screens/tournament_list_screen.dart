@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../services/supabase_tournament_service.dart';
 import 'manage_teams_screen.dart';
@@ -85,7 +86,7 @@ class _TournamentListScreenState extends State<TournamentListScreen> {
     return Scaffold(
       backgroundColor: const Color(0xFFF4F6FA),
       appBar: AppBar(
-        title: const Text('My Tournaments', style: TextStyle(fontWeight: FontWeight.bold)),
+        title: const Text('Tournaments', style: TextStyle(fontWeight: FontWeight.bold)),
         backgroundColor: const Color(0xFF087F5B),
         foregroundColor: Colors.white,
         actions: [IconButton(icon: const Icon(Icons.refresh), onPressed: _refreshTournaments)],
@@ -115,7 +116,7 @@ class _TournamentListScreenState extends State<TournamentListScreen> {
                   SizedBox(height: 12),
                   Text('No tournaments found', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
                   SizedBox(height: 6),
-                  Text('Create your first tournament.'),
+                  Text('No tournaments available yet.'),
                 ],
               ),
             );
@@ -147,7 +148,9 @@ class _TournamentListScreenState extends State<TournamentListScreen> {
                       padding: const EdgeInsets.only(top: 6),
                       child: Text('Year: $year\nStart Date: $date'),
                     ),
-                    trailing: PopupMenuButton<String>(
+                    trailing: Supabase.instance.client.auth.currentUser == null
+                        ? const Icon(Icons.arrow_forward_ios, size: 16)
+                        : PopupMenuButton<String>(
                       onSelected: (value) {
                         if (value == 'open') {
                           _openTournament(tournament);
@@ -246,6 +249,7 @@ class TournamentDetailsScreen extends StatelessWidget {
             Text('Start Date: ${_formatDate(tournament['startDate'].toString())}', style: const TextStyle(fontSize: 17)),
             const SizedBox(height: 12),
             Text('Status: ${tournament['status']}', style: const TextStyle(fontSize: 17)),
+            if (Supabase.instance.client.auth.currentUser != null) ...[
             const SizedBox(height: 30),
             SizedBox(
               width: double.infinity,
@@ -292,10 +296,12 @@ class TournamentDetailsScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 16),
-            const Text(
-              'Manage tournament teams and group assignments here.',
-              style: TextStyle(fontSize: 16, color: Colors.grey),
-            ),
+            if (Supabase.instance.client.auth.currentUser != null)
+              const Text(
+                'Manage tournament teams and group assignments here.',
+                style: TextStyle(fontSize: 16, color: Colors.grey),
+              ),
+            ],
           ],
         ),
       ),
