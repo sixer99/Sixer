@@ -88,10 +88,13 @@ class _PointsTableScreenState extends State<PointsTableScreen> {
           final opponent = id == a ? b : a;
           rows[id]!['runsAgainst'] = rows[id]!['runsAgainst'] + (scores[opponent]?['runs'] ?? 0);
           rows[id]!['ballsAgainst'] = rows[id]!['ballsAgainst'] + (scores[opponent]?['balls'] ?? 0);
-          if (aScore == bScore) {
+          final aResult = aScore == bScore
+              ? (superOverScores[a] ?? 0).compareTo(superOverScores[b] ?? 0)
+              : aScore.compareTo(bScore);
+          if (aResult == 0) {
             rows[id]!['tied'] = rows[id]!['tied'] + 1;
             rows[id]!['points'] = rows[id]!['points'] + 1;
-          } else if ((id == a && aScore > bScore) || (id == b && bScore > aScore)) {
+          } else if ((id == a && aResult > 0) || (id == b && aResult < 0)) {
             rows[id]!['won'] = rows[id]!['won'] + 1;
             rows[id]!['points'] = rows[id]!['points'] + 2;
           } else {
