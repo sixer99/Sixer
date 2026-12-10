@@ -14,6 +14,39 @@ class _SixerAuthScreenState extends State<SixerAuthScreen> {
   bool _isSignUp = false;
   bool _busy = false;
 
+  Future<void> _resetPassword() async {
+    final email = _email.text.trim();
+    if (email.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please enter your email first.')),
+      );
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      await Supabase.instance.client.auth.resetPasswordForEmail(email);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Password reset email sent. Please check your inbox.')),
+        );
+      }
+    } on AuthException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.message)),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Password reset error: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _submit() async {
     final email = _email.text.trim();
     final password = _password.text;
@@ -93,7 +126,15 @@ class _SixerAuthScreenState extends State<SixerAuthScreen> {
                     child: Text(_busy ? 'Please wait...' : (_isSignUp ? 'Create Account' : 'Sign In')),
                   ),
                 ),
-                TextButton(onPressed: _busy ? null : () => setState(() => _isSignUp = !_isSignUp), child: Text(_isSignUp ? 'Already have an account? Sign in' : 'New to Sixer? Create account')),
+                if (!_isSignUp)
+                  TextButton(
+                    onPressed: _busy ? null : _resetPassword,
+                    child: const Text('Forgot password?'),
+                  ),
+                TextButton(
+                  onPressed: _busy ? null : () => setState(() => _isSignUp = !_isSignUp),
+                  child: Text(_isSignUp ? 'Already have an account? Sign in' : 'New to Sixer? Create account'),
+                ),
               ],
             ),
           ),
