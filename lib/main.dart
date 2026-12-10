@@ -223,50 +223,80 @@ class _SixerHomePageState extends State<SixerHomePage> {
                 );
               },
             ),
-            const SizedBox(height: 24),
-
-            DashboardCard(
-              title: 'Create Tournament',
-              subtitle: 'Create and manage your tournament',
-              icon: Icons.emoji_events,
-              color: const Color(0xFF087F5B),
-              onTap: openCreateTournament,
-            ),
-            const SizedBox(height: 12),
-
-            DashboardCard(
-              title: 'My Tournaments',
-              subtitle: 'View your saved tournaments',
-              icon: Icons.list_alt,
-              color: Colors.teal,
-              onTap: openTournamentList,
-            ),
-            const SizedBox(height: 12),
-
-            DashboardCard(
-              title: 'Live Scoring',
-              subtitle: 'Start a new cricket match',
-              icon: Icons.sports_cricket,
-              color: Colors.blue,
-              onTap: () => openPage('Live Scoring'),
-            ),
-            const SizedBox(height: 12),
-
-            DashboardCard(
-              title: 'Match Results',
-              subtitle: 'View completed matches',
-              icon: Icons.scoreboard,
-              color: Colors.orange,
-              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MatchResultsScreen())),
-            ),
-            const SizedBox(height: 12),
-
-            DashboardCard(
-              title: 'Points Table',
-              subtitle: 'View tournament standings',
-              icon: Icons.table_chart,
-              color: Colors.purple,
-              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PointsTableScreen())),
+            FutureBuilder<Map<String, dynamic>?>(
+              future: Supabase.instance.client
+                  .from('user_roles')
+                  .select('role')
+                  .eq('user_id', Supabase.instance.client.auth.currentUser!.id)
+                  .maybeSingle(),
+              builder: (context, accessSnapshot) {
+                if (accessSnapshot.connectionState == ConnectionState.waiting) {
+                  return const Padding(
+                    padding: EdgeInsets.all(24),
+                    child: Center(child: CircularProgressIndicator()),
+                  );
+                }
+                if (accessSnapshot.hasError) {
+                  return const Card(
+                    child: Padding(
+                      padding: EdgeInsets.all(16),
+                      child: Text('Unable to load your permissions. Refresh and try again.'),
+                    ),
+                  );
+                }
+                final role = accessSnapshot.data?['role'] as String?;
+                final canManageTournaments =
+                    role == 'super_admin' || role == 'tournament_organizer';
+                final canScoreMatches =
+                    canManageTournaments || role == 'scorer';
+                return Column(
+                  children: [
+                    if (canManageTournaments) ...[
+                      DashboardCard(
+                        title: 'Create Tournament',
+                        subtitle: 'Create and manage your tournament',
+                        icon: Icons.emoji_events,
+                        color: const Color(0xFF087F5B),
+                        onTap: openCreateTournament,
+                      ),
+                      const SizedBox(height: 12),
+                      DashboardCard(
+                        title: 'My Tournaments',
+                        subtitle: 'View your saved tournaments',
+                        icon: Icons.list_alt,
+                        color: Colors.teal,
+                        onTap: openTournamentList,
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+                    if (canScoreMatches) ...[
+                      DashboardCard(
+                        title: 'Live Scoring',
+                        subtitle: 'Start or score an assigned cricket match',
+                        icon: Icons.sports_cricket,
+                        color: Colors.blue,
+                        onTap: () => openPage('Live Scoring'),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+                    DashboardCard(
+                      title: 'Match Results',
+                      subtitle: 'View completed matches',
+                      icon: Icons.scoreboard,
+                      color: Colors.orange,
+                      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MatchResultsScreen())),
+                    ),
+                    const SizedBox(height: 12),
+                    DashboardCard(
+                      title: 'Points Table',
+                      subtitle: 'View tournament standings',
+                      icon: Icons.table_chart,
+                      color: Colors.purple,
+                      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PointsTableScreen())),
+                    ),
+                  ],
+                );
+              },
             ),
             const SizedBox(height: 24),
 
