@@ -150,6 +150,17 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
         note: note ?? (boundary ? 'boundary_$runs' : null),
       );
       final data = await _service.getBallEvents(widget.matchId, _innings, isSuperOver: _isSuperOver);
+      final isLegalDelivery = !['wide', 'no_ball'].contains(extra);
+      final deliveryRuns = actualRuns + extras - penalty;
+      final legalBallCount = data.where((event) =>
+          !['wide', 'no_ball'].contains(event['extra_type'])).length;
+      final rotateForRuns = deliveryRuns.isOdd;
+      final rotateAtOverEnd = isLegalDelivery && legalBallCount > 0 && legalBallCount % 6 == 0;
+      if (rotateForRuns != rotateAtOverEnd) {
+        final oldStriker = _striker.text;
+        _striker.text = _nonStriker.text;
+        _nonStriker.text = oldStriker;
+      }
       if (mounted) setState(() => _events = data);
     } catch (e) {
       _show('Could not record ball: $e');
