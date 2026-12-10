@@ -1,4 +1,4 @@
-name: Flutter Web Build Check
+name: Flutter Web Build and Cloudflare Pages Deploy
 
 on:
   push:
@@ -6,6 +6,10 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+
+permissions:
+  contents: read
+  deployments: write
 
 jobs:
   build:
@@ -22,3 +26,10 @@ jobs:
         run: flutter pub get
       - name: Build Flutter web
         run: flutter build web
+      - name: Deploy to Cloudflare Pages
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy build/web --project-name=${{ secrets.CLOUDFLARE_PROJECT_NAME }} --branch=main
