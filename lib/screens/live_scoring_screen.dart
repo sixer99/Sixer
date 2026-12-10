@@ -492,8 +492,56 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
           ]),
         )),
         Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(children: [
-          TextField(controller: _striker, decoration: const InputDecoration(labelText: 'Striker')),
-          TextField(controller: _nonStriker, decoration: const InputDecoration(labelText: 'Non-striker')),
+          Row(children: [
+            Expanded(child: InkWell(
+              onTap: _busy ? null : () => setState(() {
+                final oldName = _striker.text;
+                _striker.text = _nonStriker.text;
+                _nonStriker.text = oldName;
+              }),
+              borderRadius: BorderRadius.circular(8),
+              child: Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFE6F4EA),
+                  border: Border.all(color: const Color(0xFF087F5B), width: 2),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Row(children: [Icon(Icons.star, color: Color(0xFF087F5B), size: 16), SizedBox(width: 4),
+                    Text('STRIKER • TAP TO SWAP', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: Color(0xFF087F5B)))]),
+                  TextField(controller: _striker, decoration: const InputDecoration(labelText: 'Batsman on strike'),
+                    onTap: () => setState(() {
+                      final oldName = _striker.text;
+                      _striker.text = _nonStriker.text;
+                      _nonStriker.text = oldName;
+                    })),
+                ]),
+              ),
+            )),
+            const SizedBox(width: 8),
+            Expanded(child: InkWell(
+              onTap: _busy ? null : () => setState(() {
+                final oldName = _striker.text;
+                _striker.text = _nonStriker.text;
+                _nonStriker.text = oldName;
+              }),
+              borderRadius: BorderRadius.circular(8),
+              child: Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(color: Colors.blue.shade50, borderRadius: BorderRadius.circular(8)),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Text('NON-STRIKER • TAP TO SWAP', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: Colors.blue)),
+                  TextField(controller: _nonStriker, decoration: const InputDecoration(labelText: 'Non-striker'),
+                    onTap: () => setState(() {
+                      final oldName = _striker.text;
+                      _striker.text = _nonStriker.text;
+                      _nonStriker.text = oldName;
+                    })),
+                ]),
+              ),
+            )),
+          ]),
           TextField(controller: _bowler, decoration: const InputDecoration(labelText: 'Bowler')),
         ]))),
         if (widget.superBallEnabled)
