@@ -4,6 +4,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'supabase_config.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'screens/sixer_auth_screen.dart';
+import 'screens/sixer_auth_gate.dart';
 
 import 'firebase_options.dart';
 import 'screens/create_tournament_screen.dart';
@@ -38,12 +39,51 @@ class SixerApp extends StatelessWidget {
         ),
         useMaterial3: true,
       ),
-      home: StreamBuilder<AuthState>(
-        stream: Supabase.instance.client.auth.onAuthStateChange,
-        builder: (context, snapshot) {
-          final session = Supabase.instance.client.auth.currentSession;
-          return session == null ? const SixerAuthScreen() : const SixerHomePage();
-        },
+      home: const SixerAuthGate(
+        publicHome: SixerPublicHomePage(),
+        managementHome: SixerHomePage(),
+      ),
+    );
+  }
+}
+
+class SixerPublicHomePage extends StatelessWidget {
+  const SixerPublicHomePage({super.key});
+
+  void _open(BuildContext context, Widget page) {
+    Navigator.push(context, MaterialPageRoute(builder: (_) => page));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        backgroundColor: const Color(0xFF087F5B),
+        foregroundColor: Colors.white,
+        title: const Text('SIXER', style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 2)),
+        actions: [
+          TextButton.icon(
+            onPressed: () => _open(context, const SixerAuthScreen()),
+            icon: const Icon(Icons.login, color: Colors.white),
+            label: const Text('Organizer Login', style: TextStyle(color: Colors.white)),
+          ),
+        ],
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Cricket for Everyone', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 6),
+          const Text('View tournaments, live scores, match results and points tables without signing in.', style: TextStyle(color: Colors.grey)),
+          const SizedBox(height: 24),
+          DashboardCard(title: 'Tournaments', subtitle: 'Browse cricket tournaments', icon: Icons.emoji_events, color: const Color(0xFF087F5B), onTap: () => _open(context, const TournamentListScreen())),
+          const SizedBox(height: 12),
+          DashboardCard(title: 'Live Matches', subtitle: 'Follow matches currently in progress', icon: Icons.sports_cricket, color: Colors.red, onTap: () => _open(context, const LiveMatchesScreen())),
+          const SizedBox(height: 12),
+          DashboardCard(title: 'Match Results', subtitle: 'See completed match scores', icon: Icons.scoreboard, color: Colors.orange, onTap: () => _open(context, const MatchResultsScreen())),
+          const SizedBox(height: 12),
+          DashboardCard(title: 'Points Table', subtitle: 'View standings and net run rate', icon: Icons.table_chart, color: Colors.purple, onTap: () => _open(context, const PointsTableScreen())),
+        ]),
       ),
     );
   }
@@ -138,6 +178,50 @@ class _SixerHomePageState extends State<SixerHomePage> {
             const Text(
               'Manage tournaments and live cricket matches.',
               style: TextStyle(color: Colors.grey),
+            ),
+            const SizedBox(height: 12),
+            FutureBuilder<Map<String, dynamic>?>(
+              future: Supabase.instance.client
+                  .from('user_roles')
+                  .select('role')
+                  .eq('user_id', Supabase.instance.client.auth.currentUser!.id)
+                  .maybeSingle(),
+              builder: (context, snapshot) {
+                final role = snapshot.data?['role'] as String?;
+                final roleLabel = role == 'super_admin'
+                    ? 'Super Admin'
+                    : role == 'tournament_organizer'
+                        ? 'Tournament Organizer'
+                        : role == 'scorer'
+                            ? 'Scorer'
+                            : snapshot.hasError
+                                ? 'Role verification failed'
+                                : snapshot.connectionState == ConnectionState.waiting
+                                    ? 'Checking account role...'
+                                    : 'Role not assigned';
+                final roleColor = role == 'super_admin'
+                    ? const Color(0xFF087F5B)
+                    : Colors.blueGrey;
+                return Card(
+                  color: roleColor.withValues(alpha: 0.10),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    child: Row(
+                      children: [
+                        Icon(Icons.verified_user, color: roleColor),
+                        const SizedBox(width: 10),
+                        const Text('Your Access: ', style: TextStyle(fontWeight: FontWeight.w600)),
+                        Expanded(
+                          child: Text(
+                            roleLabel,
+                            style: TextStyle(color: roleColor, fontWeight: FontWeight.bold),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
             ),
             const SizedBox(height: 24),
 
