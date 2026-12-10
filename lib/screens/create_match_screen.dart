@@ -25,6 +25,7 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
   String? _teamA;
   String? _teamB;
   String _format = 'T10';
+  String _matchStage = 'Group';
   int _overs = 10;
   int _inningsPerTeam = 1;
   bool _superBall = false;
@@ -64,6 +65,7 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
         oversPerInnings: _overs,
         inningsPerTeam: _inningsPerTeam,
         matchName: _matchName.text,
+        matchStage: _matchStage,
         superBallEnabled: _superBall,
         outPenaltyEnabled: _outPenalty,
       );
@@ -135,6 +137,14 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
                   const SizedBox(height: 16),
                   TextField(controller: _matchName, decoration: const InputDecoration(
                     labelText: 'Match Name (optional)', hintText: 'e.g. Semi Final 1', border: OutlineInputBorder())),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    value: _matchStage,
+                    decoration: const InputDecoration(labelText: 'Match Stage', border: OutlineInputBorder()),
+                    items: const ['Group', 'Eliminator', 'Quarter Final', 'Semi Final', 'Final', 'Other Knockout']
+                      .map((stage) => DropdownMenuItem(value: stage, child: Text(stage))).toList(),
+                    onChanged: (v) => setState(() => _matchStage = v!),
+                  ),
                   const SizedBox(height: 12),
                   DropdownButtonFormField<String>(
                     value: _format,
