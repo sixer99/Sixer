@@ -151,7 +151,8 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
       );
       final data = await _service.getBallEvents(widget.matchId, _innings, isSuperOver: _isSuperOver);
       final isLegalDelivery = !['wide', 'no_ball'].contains(extra);
-      final deliveryRuns = actualRuns + extras - penalty;
+      // Penalty deductions affect the team total, not the physical runs completed for strike rotation.
+      final deliveryRuns = actualRuns + extras;
       final legalBallCount = data.where((event) =>
           !['wide', 'no_ball'].contains(event['extra_type'])).length;
       final rotateForRuns = deliveryRuns.isOdd;
