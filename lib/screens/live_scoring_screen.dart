@@ -249,11 +249,40 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
   }
 
   Future<void> _changeInnings() async {
+    if (_busy) return;
     final maxInnings = widget.inningsPerTeam * 2;
     if (_innings >= maxInnings) {
       _show('Maximum $maxInnings innings reached for this match.');
       return;
     }
+
+    final inningsClosedByOvers = _legalBalls >= widget.oversLimit * 6;
+    final inningsClosedByWickets = _wickets >= 10;
+    if (!inningsClosedByOvers && !inningsClosedByWickets) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('End this innings early?'),
+          content: Text(
+            'This innings has $_oversText overs and $_wickets wickets. '
+            'The ${widget.oversLimit}-over limit has not been reached. '
+            'Continue only if the innings is being ended early (for example, a declaration or tournament rule).',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Keep scoring'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('End innings'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !mounted) return;
+    }
+
     setState(() {
       _innings++;
       _teamABatting = !_teamABatting;
