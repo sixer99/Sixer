@@ -38,7 +38,11 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
   int _innings = 1;
   bool _teamABatting = true;
   bool _superBall = false;
+  bool _isSuperOver = false;
   bool _busy = false;
+
+  int get _effectiveOversLimit => _isSuperOver ? 1 : widget.oversLimit;
+  int get _maxWickets => _isSuperOver ? 2 : 10;
 
   String get _battingId => _teamABatting ? widget.teamAId : widget.teamBId;
   String get _bowlingId => _teamABatting ? widget.teamBId : widget.teamAId;
@@ -86,7 +90,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
   Future<void> _load() async {
     setState(() => _busy = true);
     try {
-      final data = await _service.getBallEvents(widget.matchId, _innings);
+      final data = await _service.getBallEvents(widget.matchId, _innings, isSuperOver: _isSuperOver);
       if (mounted) setState(() => _events = data);
     } catch (e) {
       _show('Unable to load score: $e');
@@ -108,11 +112,11 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
       _show('Please enter batter and bowler names.');
       return;
     }
-    if (_wickets >= 10) {
-      _show('All out: 10 wickets reached. Change innings to continue.');
+    if (_wickets >= _maxWickets) {
+      _show('All out: $_maxWickets wickets reached. Change innings to continue.');
       return;
     }
-    if (_legalBalls >= widget.oversLimit * 6) {
+    if (_legalBalls >= _effectiveOversLimit * 6) {
       _show('Overs limit reached for this innings.');
       return;
     }
@@ -137,9 +141,10 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
         isWicket: wicket,
         wicketType: wicketType,
         isSuperBall: deliveryIsSuperBall,
+        isSuperOver: _isSuperOver,
         penaltyRuns: penalty,
       );
-      final data = await _service.getBallEvents(widget.matchId, _innings);
+      final data = await _service.getBallEvents(widget.matchId, _innings, isSuperOver: _isSuperOver);
       if (mounted) setState(() => _events = data);
     } catch (e) {
       _show('Could not record ball: $e');
@@ -171,7 +176,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     setState(() => _busy = true);
     try {
       await _service.deleteBallEvent(eventId);
-      final data = await _service.getBallEvents(widget.matchId, _innings);
+      final data = await _service.getBallEvents(widget.matchId, _innings, isSuperOver: _isSuperOver);
       if (mounted) setState(() => _events = data);
       _show('Last ball undone.');
     } catch (e) {
@@ -247,13 +252,63 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     await _record(extra: type, extras: amount);
   }
 
+  Future<void> _startSuperOver() async {
+    if (_busy || _isSuperOver) return;
+    final regularInnings = widget.inningsPerTeam * 2;
+    var teamARuns = 0;
+    var teamBRuns = 0;
+    final battedTeams = <String>{};
+    for (var n = 1; n <= regularInnings; n++) {
+      final events = await _service.getBallEvents(widget.matchId, n);
+      for (final event in events) {
+        final teamId = event['batting_team_id']?.toString();
+        if (teamId != null) battedTeams.add(teamId);
+        final runs = (event['batter_runs'] as int? ?? 0) +
+            (event['extra_runs'] as int? ?? 0) -
+            (event['penalty_runs'] as int? ?? 0);
+        if (teamId == widget.teamAId) teamARuns += runs;
+        if (teamId == widget.teamBId) teamBRuns += runs;
+      }
+    }
+    if (!battedTeams.contains(widget.teamAId) || !battedTeams.contains(widget.teamBId)) {
+      _show('Both teams must complete their regular innings before a Super Over.');
+      return;
+    }
+    if (teamARuns != teamBRuns) {
+      _show('Super Over is available only when the regular match is tied.');
+      return;
+    }
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Start Super Over?'),
+        content: const Text('Regular match is tied. Team A will bat first for one over. Super Over stats and NRR are kept separate.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Start')),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() {
+      _isSuperOver = true;
+      _innings = 5;
+      _teamABatting = true;
+      _events = [];
+      _superBall = false;
+    });
+    await _load();
+  }
+
   Future<void> _finishMatch() async {
     if (_busy) return;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Finish match?'),
-        content: const Text('This will mark the match as completed and include it in Match Results and Points Table.'),
+        content: Text(_isSuperOver
+            ? 'This will finish the match using the Super Over result.'
+            : 'This will finish the regular match. If scores are tied, a Super Over must be played first.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Continue scoring')),
           TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Finish match')),
@@ -263,19 +318,44 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     if (confirmed != true || !mounted) return;
     setState(() => _busy = true);
     try {
-      // Only complete a match once both teams have actually batted at least once.
+      final regularInnings = widget.inningsPerTeam * 2;
+      var teamARuns = 0;
+      var teamBRuns = 0;
       final battingTeams = <String>{};
-      final maxInnings = widget.inningsPerTeam * 2;
-      for (var inningsNumber = 1; inningsNumber <= maxInnings; inningsNumber++) {
-        final events = await _service.getBallEvents(widget.matchId, inningsNumber);
+      for (var n = 1; n <= regularInnings; n++) {
+        final events = await _service.getBallEvents(widget.matchId, n, isSuperOver: false);
         for (final event in events) {
           final teamId = event['batting_team_id']?.toString();
           if (teamId != null && teamId.isNotEmpty) battingTeams.add(teamId);
+          final runs = (event['batter_runs'] as int? ?? 0) +
+              (event['extra_runs'] as int? ?? 0) -
+              (event['penalty_runs'] as int? ?? 0);
+          if (teamId == widget.teamAId) teamARuns += runs;
+          if (teamId == widget.teamBId) teamBRuns += runs;
         }
       }
       if (!battingTeams.contains(widget.teamAId) || !battingTeams.contains(widget.teamBId)) {
         _show('Cannot finish match yet: both teams must have at least one recorded batting innings.');
         return;
+      }
+      if (!_isSuperOver && teamARuns == teamBRuns) {
+        _show('Regular match is tied. Start the Super Over before finishing the match.');
+        return;
+      }
+      if (_isSuperOver) {
+        final first = await _service.getBallEvents(widget.matchId, 5, isSuperOver: true);
+        final second = await _service.getBallEvents(widget.matchId, 6, isSuperOver: true);
+        if (first.isEmpty || second.isEmpty) {
+          _show('Both teams must bat in the Super Over before finishing.');
+          return;
+        }
+        int score(List<Map<String, dynamic>> events) => events.fold<int>(
+            0, (sum, e) => sum + (e['batter_runs'] as int? ?? 0) +
+                (e['extra_runs'] as int? ?? 0) - (e['penalty_runs'] as int? ?? 0));
+        if (score(first) == score(second)) {
+          _show('Super Over is tied. Another tie-break Super Over is required; match cannot be finalized yet.');
+          return;
+        }
       }
       await _service.updateMatchStatus(widget.matchId, 'completed');
       _show('Match marked as completed.');
@@ -289,39 +369,27 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
 
   Future<void> _changeInnings() async {
     if (_busy) return;
-    final maxInnings = widget.inningsPerTeam * 2;
+    final maxInnings = _isSuperOver ? 6 : widget.inningsPerTeam * 2;
     if (_innings >= maxInnings) {
-      _show('Maximum $maxInnings innings reached for this match.');
+      _show(_isSuperOver ? 'Both Super Over innings are complete.' : 'Maximum $maxInnings innings reached for this match.');
       return;
     }
-
-    final inningsClosedByOvers = _legalBalls >= widget.oversLimit * 6;
-    final inningsClosedByWickets = _wickets >= 10;
+    final inningsClosedByOvers = _legalBalls >= _effectiveOversLimit * 6;
+    final inningsClosedByWickets = _wickets >= _maxWickets;
     if (!inningsClosedByOvers && !inningsClosedByWickets) {
       final confirmed = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
           title: const Text('End this innings early?'),
-          content: Text(
-            'This innings has $_oversText overs and $_wickets wickets. '
-            'The ${widget.oversLimit}-over limit has not been reached. '
-            'Continue only if the innings is being ended early (for example, a declaration or tournament rule).',
-          ),
+          content: Text('This innings has $_oversText overs and $_wickets wickets. The $_effectiveOversLimit-over limit has not been reached. Continue only if the innings is being ended early.'),
           actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Keep scoring'),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('End innings'),
-            ),
+            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Keep scoring')),
+            TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('End innings')),
           ],
         ),
       );
       if (confirmed != true || !mounted) return;
     }
-
     setState(() {
       _innings++;
       _teamABatting = !_teamABatting;
@@ -356,10 +424,10 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
       body: ListView(padding: const EdgeInsets.all(16), children: [
         Card(color: const Color(0xFF087F5B), child: Padding(
           padding: const EdgeInsets.all(18), child: Column(children: [
-            Text('Innings $_innings • $_battingName', style: const TextStyle(color: Colors.white, fontSize: 18)),
+            Text('${_isSuperOver ? 'SUPER OVER' : 'Innings $_innings'} • $_battingName', style: const TextStyle(color: Colors.white, fontSize: 18)),
             const SizedBox(height: 8),
             Text('$_total / $_wickets', style: const TextStyle(color: Colors.white, fontSize: 36, fontWeight: FontWeight.bold)),
-            Text('Overs $_oversText / ${widget.oversLimit}', style: const TextStyle(color: Colors.white, fontSize: 17)),
+            Text('Overs $_oversText / $_effectiveOversLimit', style: const TextStyle(color: Colors.white, fontSize: 17)),
           ]),
         )),
         Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(children: [
@@ -393,7 +461,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
           ]),
         ]))),
         Card(child: ListTile(
-          title: Text('Innings $_innings ball events'),
+          title: Text('${_isSuperOver ? 'Super Over' : 'Innings $_innings'} ball events'),
           subtitle: Text('${_events.length} events recorded'),
           trailing: Row(mainAxisSize: MainAxisSize.min, children: [
             IconButton(
@@ -426,9 +494,14 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
                   trailing: Text('O ${entry.value['balls']! ~/ 6}.${entry.value['balls']! % 6}  •  R ${entry.value['runs']}  •  W ${entry.value['wickets']}')),
             ],
           ))),
+        if (!_isSuperOver && _innings == widget.inningsPerTeam * 2)
+          SizedBox(height: 50, child: ElevatedButton.icon(
+            onPressed: _busy ? null : _startSuperOver,
+            icon: const Icon(Icons.bolt), label: const Text('Start Super Over (if match tied)'),
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.deepOrange, foregroundColor: Colors.white))),
         SizedBox(height: 50, child: ElevatedButton.icon(
           onPressed: _busy ? null : _changeInnings,
-          icon: const Icon(Icons.swap_horiz), label: const Text('Change Innings / Batting Team'),
+          icon: const Icon(Icons.swap_horiz), label: Text(_isSuperOver ? 'Change Super Over Innings' : 'Change Innings / Batting Team'),
           style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF087F5B), foregroundColor: Colors.white))),
         const SizedBox(height: 10),
         SizedBox(height: 50, child: ElevatedButton.icon(
