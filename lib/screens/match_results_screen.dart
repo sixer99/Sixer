@@ -62,10 +62,10 @@ class _MatchResultsScreenState extends State<MatchResultsScreen> {
     }
   }
 
-  Future<Map<String, Map<String, int>>> _scoresForMatch(String matchId) async {
+  Future<Map<String, Map<String, int>>> _scoresForMatch(String matchId, int inningsPerTeam) async {
     final scores = <String, Map<String, int>>{};
     // Read each innings once, then aggregate the batting figures by team.
-    for (var innings = 1; innings <= 4; innings++) {
+    for (var innings = 1; innings <= inningsPerTeam * 2; innings++) {
       final events = await _matchesService.getBallEvents(matchId, innings);
       for (final event in events) {
         final teamId = event['batting_team_id'].toString();
@@ -128,7 +128,8 @@ class _MatchResultsScreenState extends State<MatchResultsScreen> {
                                   final teamBId = match['team_b_id'].toString();
                                   final teamAName = _teamNames[teamAId] ?? 'Team A';
                                   final teamBName = _teamNames[teamBId] ?? 'Team B';
-                                  final scoreFuture = _scoreFutures.putIfAbsent(matchId, () => _scoresForMatch(matchId));
+                                  final inningsPerTeam = match['innings_per_team'] as int? ?? 1;
+                                  final scoreFuture = _scoreFutures.putIfAbsent(matchId, () => _scoresForMatch(matchId, inningsPerTeam));
                                   return Card(
                                     margin: const EdgeInsets.only(bottom: 12),
                                     child: Padding(
