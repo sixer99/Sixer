@@ -43,7 +43,7 @@ class _LiveMatchesScreenState extends State<LiveMatchesScreen> {
       final teams = await _teamService.getTeams(_selectedTournament!);
       if (!mounted) return;
       setState(() {
-        _matches = matches.where((m) => m['status'] == 'live').toList();
+        _matches = matches.where((m) => m['status'] == 'live' || m['status'] == 'scheduled').toList();
         _teamNames = {for (final t in teams) t['teamId'].toString(): t['teamName'].toString()};
         _loading = false;
       });
@@ -90,7 +90,7 @@ class _LiveMatchesScreenState extends State<LiveMatchesScreen> {
                         onChanged: (value) { if (value != null) { _selectedTournament = value; _load(); } },
                       )),
                       Expanded(child: _matches.isEmpty
-                          ? const Center(child: Text('No live matches at the moment.'))
+                          ? const Center(child: Text('No scheduled or live matches at the moment.'))
                           : ListView.builder(
                               padding: const EdgeInsets.symmetric(horizontal: 16),
                               itemCount: _matches.length,
@@ -99,10 +99,10 @@ class _LiveMatchesScreenState extends State<LiveMatchesScreen> {
                                 final a = match['team_a_id'].toString();
                                 final b = match['team_b_id'].toString();
                                 return Card(child: ListTile(
-                                  leading: const Icon(Icons.circle, color: Colors.red, size: 14),
+                                  leading: Icon(Icons.circle, color: match['status'] == 'live' ? Colors.red : Colors.blueGrey, size: 14),
                                   title: Text("${_teamNames[a] ?? 'Team A'} vs ${_teamNames[b] ?? 'Team B'}",
                                     style: const TextStyle(fontWeight: FontWeight.bold)),
-                                  subtitle: Text('${match['match_format']} • ${match['overs_per_innings']} overs'),
+                                  subtitle: Text('${match['status'] == 'live' ? 'LIVE' : 'SCHEDULED'} • ${match['match_format']} • ${match['overs_per_innings']} overs'),
                                   trailing: const Icon(Icons.arrow_forward_ios, size: 16),
                                   onTap: () => _openMatch(match),
                                 ));
