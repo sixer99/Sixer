@@ -13,6 +13,7 @@ class _SixerAuthScreenState extends State<SixerAuthScreen> {
   final _password = TextEditingController();
   bool _isSignUp = false;
   bool _busy = false;
+  bool _passwordVisible = false;
 
   Future<void> _resetPassword() async {
     final email = _email.text.trim();
@@ -32,15 +33,11 @@ class _SixerAuthScreenState extends State<SixerAuthScreen> {
       }
     } on AuthException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.message)),
-        );
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Password reset error: $e')),
-        );
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Password reset error: $e')));
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -59,32 +56,22 @@ class _SixerAuthScreenState extends State<SixerAuthScreen> {
     setState(() => _busy = true);
     try {
       if (_isSignUp) {
-        final result = await Supabase.instance.client.auth.signUp(
-          email: email,
-          password: password,
-        );
+        final result = await Supabase.instance.client.auth.signUp(email: email, password: password);
         if (mounted && result.session == null) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(content: Text('Signup submitted. Please check your email to confirm, then sign in.')),
           );
         }
       } else {
-        await Supabase.instance.client.auth.signInWithPassword(
-          email: email,
-          password: password,
-        );
+        await Supabase.instance.client.auth.signInWithPassword(email: email, password: password);
       }
     } on AuthException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.message)),
-        );
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Authentication error: $e')),
-        );
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Authentication error: $e')));
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -115,9 +102,27 @@ class _SixerAuthScreenState extends State<SixerAuthScreen> {
                 const SizedBox(height: 24),
                 Text(_isSignUp ? 'Create your account' : 'Sign in to Sixer', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
                 const SizedBox(height: 16),
-                TextField(controller: _email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Email', border: OutlineInputBorder())),
+                TextField(
+                  controller: _email,
+                  keyboardType: TextInputType.emailAddress,
+                  autofillHints: const [AutofillHints.email],
+                  decoration: const InputDecoration(labelText: 'Email', border: OutlineInputBorder()),
+                ),
                 const SizedBox(height: 12),
-                TextField(controller: _password, obscureText: true, decoration: const InputDecoration(labelText: 'Password (minimum 6 characters)', border: OutlineInputBorder())),
+                TextField(
+                  controller: _password,
+                  obscureText: !_passwordVisible,
+                  autofillHints: [_isSignUp ? AutofillHints.newPassword : AutofillHints.password],
+                  decoration: InputDecoration(
+                    labelText: 'Password (minimum 6 characters)',
+                    border: const OutlineInputBorder(),
+                    suffixIcon: IconButton(
+                      tooltip: _passwordVisible ? 'Hide password' : 'Show password',
+                      icon: Icon(_passwordVisible ? Icons.visibility_off : Icons.visibility),
+                      onPressed: () => setState(() => _passwordVisible = !_passwordVisible),
+                    ),
+                  ),
+                ),
                 const SizedBox(height: 16),
                 SizedBox(
                   width: double.infinity,
