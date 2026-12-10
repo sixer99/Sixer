@@ -101,7 +101,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
   }
 
   Future<void> _record({int runs = 0, String extra = 'none', int extras = 0,
-    bool wicket = false, int penalty = 0, String? wicketType}) async {
+    bool wicket = false, int penalty = 0, String? wicketType, bool? superBallDelivery}) async {
     if (_busy) return;
     if (_striker.text.trim().isEmpty || _nonStriker.text.trim().isEmpty ||
         _bowler.text.trim().isEmpty) {
@@ -114,7 +114,8 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     }
     setState(() => _busy = true);
     try {
-      final actualRuns = _superBall && widget.superBallEnabled ? runs * 2 : runs;
+      final deliveryIsSuperBall = superBallDelivery ?? (_superBall && widget.superBallEnabled);
+      final actualRuns = deliveryIsSuperBall ? runs * 2 : runs;
       final nextBall = _legalBalls;
       await _service.addBallEvent(
         matchId: widget.matchId,
@@ -131,7 +132,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
         extraRuns: extras,
         isWicket: wicket,
         wicketType: wicketType,
-        isSuperBall: _superBall,
+        isSuperBall: deliveryIsSuperBall,
         penaltyRuns: penalty,
       );
       final data = await _service.getBallEvents(widget.matchId, _innings);
@@ -176,22 +177,56 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     }
   }
 
+  Future<int?> _selectPenaltyRuns({required String title, required String prompt}) async {
+    return showDialog<int>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(title),
+        content: Text(prompt),
+        actions: [
+          for (int n = 1; n <= 6; n++)
+            TextButton(
+              onPressed: () => Navigator.pop(context, n),
+              child: Text('-$n'),
+            ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _wicket() async {
-    int deduction = 0;
-    if (widget.outPenaltyEnabled) {
-      final picked = await showDialog<int>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('Out penalty runs'),
-          content: const Text('Select runs to deduct (0–6).'),
-          actions: [for (int n = 0; n <= 6; n++)
-            TextButton(onPressed: () => Navigator.pop(context, n), child: Text('$n'))],
-        ),
+    // A wicket on a Super Ball uses its own mandatory 1–6 penalty selection.
+    if (_superBall && widget.superBallEnabled) {
+      final deduction = await _selectPenaltyRuns(
+        title: 'Super Ball: Wicket',
+        prompt: 'How many runs should be deducted from the team score?',
       );
-      if (picked == null) return;
-      deduction = picked;
+      if (deduction == null || !mounted) return;
+      await _record(
+        wicket: true,
+        penalty: deduction,
+        wicketType: 'out',
+        superBallDelivery: true,
+      );
+      return;
     }
-    await _record(wicket: true, penalty: deduction, wicketType: 'out');
+
+    await _record(wicket: true, wicketType: 'out', superBallDelivery: false);
+  }
+
+  Future<void> _outWithPenalty() async {
+    if (!widget.outPenaltyEnabled || _busy) return;
+    final deduction = await _selectPenaltyRuns(
+      title: 'Out with Penalty',
+      prompt: 'Select 1–6 runs to deduct from the team total.',
+    );
+    if (deduction == null || !mounted) return;
+    await _record(
+      wicket: true,
+      penalty: deduction,
+      wicketType: 'out',
+      superBallDelivery: false,
+    );
   }
 
   Future<void> _extra(String type) async {
@@ -345,6 +380,12 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
             OutlinedButton(onPressed: _busy ? null : () => _record(extra: 'leg_bye', extras: 1), child: const Text('Leg Bye +1')),
             ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: Colors.red, foregroundColor: Colors.white),
               onPressed: _busy ? null : _wicket, child: const Text('WICKET')),
+            if (widget.outPenaltyEnabled)
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(backgroundColor: Colors.deepOrange, foregroundColor: Colors.white),
+                onPressed: _busy ? null : _outWithPenalty,
+                child: const Text('Out with Penalty'),
+              ),
           ]),
         ]))),
         Card(child: ListTile(
