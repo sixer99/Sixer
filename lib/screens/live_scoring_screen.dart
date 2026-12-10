@@ -305,7 +305,9 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Finish match?'),
-        content: const Text('This will mark the match as completed and include it in Match Results and Points Table.'),
+        content: Text(_isSuperOver
+            ? 'This will finish the match using the Super Over result.'
+            : 'This will finish the regular match. If scores are tied, a Super Over must be played first.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Continue scoring')),
           TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Finish match')),
@@ -315,19 +317,44 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     if (confirmed != true || !mounted) return;
     setState(() => _busy = true);
     try {
-      // Only complete a match once both teams have actually batted at least once.
+      final regularInnings = widget.inningsPerTeam * 2;
+      var teamARuns = 0;
+      var teamBRuns = 0;
       final battingTeams = <String>{};
-      final maxInnings = widget.inningsPerTeam * 2;
-      for (var inningsNumber = 1; inningsNumber <= maxInnings; inningsNumber++) {
-        final events = await _service.getBallEvents(widget.matchId, inningsNumber);
+      for (var n = 1; n <= regularInnings; n++) {
+        final events = await _service.getBallEvents(widget.matchId, n, isSuperOver: false);
         for (final event in events) {
           final teamId = event['batting_team_id']?.toString();
           if (teamId != null && teamId.isNotEmpty) battingTeams.add(teamId);
+          final runs = (event['batter_runs'] as int? ?? 0) +
+              (event['extra_runs'] as int? ?? 0) -
+              (event['penalty_runs'] as int? ?? 0);
+          if (teamId == widget.teamAId) teamARuns += runs;
+          if (teamId == widget.teamBId) teamBRuns += runs;
         }
       }
       if (!battingTeams.contains(widget.teamAId) || !battingTeams.contains(widget.teamBId)) {
         _show('Cannot finish match yet: both teams must have at least one recorded batting innings.');
         return;
+      }
+      if (!_isSuperOver && teamARuns == teamBRuns) {
+        _show('Regular match is tied. Start the Super Over before finishing the match.');
+        return;
+      }
+      if (_isSuperOver) {
+        final first = await _service.getBallEvents(widget.matchId, 5, isSuperOver: true);
+        final second = await _service.getBallEvents(widget.matchId, 6, isSuperOver: true);
+        if (first.isEmpty || second.isEmpty) {
+          _show('Both teams must bat in the Super Over before finishing.');
+          return;
+        }
+        int score(List<Map<String, dynamic>> events) => events.fold<int>(
+            0, (sum, e) => sum + (e['batter_runs'] as int? ?? 0) +
+                (e['extra_runs'] as int? ?? 0) - (e['penalty_runs'] as int? ?? 0));
+        if (score(first) == score(second)) {
+          _show('Super Over is tied. Another tie-break Super Over is required; match cannot be finalized yet.');
+          return;
+        }
       }
       await _service.updateMatchStatus(widget.matchId, 'completed');
       _show('Match marked as completed.');
