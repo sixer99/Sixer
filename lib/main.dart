@@ -275,7 +275,7 @@ class _SixerHomePageState extends State<SixerHomePage> {
                         subtitle: 'Start or score an assigned cricket match',
                         icon: Icons.sports_cricket,
                         color: Colors.blue,
-                        onTap: () => openPage('Live Scoring'),
+                        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LiveMatchesScreen())),
                       ),
                       const SizedBox(height: 12),
                     ],
