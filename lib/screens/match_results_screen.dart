@@ -79,7 +79,7 @@ class _MatchResultsScreenState extends State<MatchResultsScreen> {
             (event['extra_runs'] as int? ?? 0) -
             (event['penalty_runs'] as int? ?? 0);
         if (event['is_wicket'] == true) score['wickets'] = score['wickets']! + 1;
-        if (!['wide', 'no_ball'].contains(event['extra_type'])) score['balls'] = score['balls']! + 1;
+        if (event['counts_as_legal_ball'] == true) score['balls'] = score['balls']! + 1;
       }
     }
     // Super Over totals are kept separately from regular stats. Scan round pairs
