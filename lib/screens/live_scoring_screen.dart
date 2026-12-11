@@ -494,7 +494,20 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
         )),
         Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(children: [
           TextField(controller: _striker, decoration: const InputDecoration(labelText: 'Striker')),
-          TextField(controller: _nonStriker, decoration: const InputDecoration(labelText: 'Non-striker')),
+          TextField(controller: _nonStriker, decoration: InputDecoration(
+            labelText: 'Non-striker',
+            helperText: 'Use the swap button to make this batter striker',
+            suffixIcon: IconButton(
+              tooltip: 'Swap strike',
+              icon: const Icon(Icons.swap_horiz, color: Color(0xFF087F5B)),
+              onPressed: _busy ? null : () {
+                final oldStriker = _striker.text;
+                _striker.text = _nonStriker.text;
+                _nonStriker.text = oldStriker;
+                setState(() {});
+              },
+            ),
+          )),
           TextField(controller: _bowler, decoration: const InputDecoration(labelText: 'Bowler')),
         ]))),
         if (widget.superBallEnabled)
