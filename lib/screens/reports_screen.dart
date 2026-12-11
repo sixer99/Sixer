@@ -267,7 +267,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
       final ballRows=<List<String>>[['Inn','Over','Ball','Batter','Bowler','Runs','Extras','Extra Type','Wicket','Dismissal','Dismissed Batter'],...(data['ballRows'] as List<List<String>>)];
       widgets.add(pw.TableHelper.fromTextArray(headers:ballRows.first,data:ballRows.skip(1).toList()));
     }
-    doc.addPage(pw.MultiPage(pageFormat:PdfPageFormat.a4,build:(ctx)=>widgets));
+    final reportPageFormat=(title=='Match Scorecard'||title=='Full Match Statistics')?PdfPageFormat.a4.landscape:PdfPageFormat.a4;
+    doc.addPage(pw.MultiPage(pageFormat:reportPageFormat,build:(ctx)=>widgets));
     await _savePdf(doc,'${_safeName(title)}_${_safeName(match['match_name']?.toString()??'Match')}');
   }
 
@@ -402,7 +403,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
     final rows=<List<String>>[['Rank','Team','P','W','L','T','NR','Pts','NRR']];
     for(final row in table){rows.add([row['rank'].toString(),row['team'].toString(),row['played'].toString(),row['won'].toString(),row['lost'].toString(),row['tied'].toString(),row['nr'].toString(),row['points'].toString(),(row['nrr'] as double).toStringAsFixed(2)]);}
     final doc=pw.Document();
-    doc.addPage(pw.MultiPage(pageFormat:PdfPageFormat.a4,build:(ctx)=>[
+    doc.addPage(pw.MultiPage(pageFormat:PdfPageFormat.a4.landscape,build:(ctx)=>[
       pw.Header(level:0,child:pw.Text('Points Table')),
       pw.Text(widget.tournamentName),
       pw.TableHelper.fromTextArray(headers:rows.first,data:rows.skip(1).toList()),
@@ -416,7 +417,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
       rows.add([(m['match_name']??'Match').toString(),_teamNames[m['team_a_id'].toString()]??'Team A',_teamNames[m['team_b_id'].toString()]??'Team B',(m['match_format']??'Other').toString(),(m['match_stage']??'Group').toString(),(m['status']??'scheduled').toString(),(m['created_at']??'').toString().split('T').first]);
     }
     final doc=pw.Document();
-    doc.addPage(pw.MultiPage(pageFormat:PdfPageFormat.a4,build:(ctx)=>[
+    doc.addPage(pw.MultiPage(pageFormat:PdfPageFormat.a4.landscape,build:(ctx)=>[
       pw.Header(level:0,child:pw.Text('Fixtures Schedule')),
       pw.Text(widget.tournamentName),
       pw.TableHelper.fromTextArray(headers:rows.first,data:rows.skip(1).toList()),
@@ -649,7 +650,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
       final b=totals[match['team_b_id'].toString()]??{'runs':0,'wickets':0};
       rows.add([(match['match_name']??'Match').toString(),_teamNames[match['team_a_id'].toString()]??'Team A','${a['runs']}/${a['wickets']}',_teamNames[match['team_b_id'].toString()]??'Team B','${b['runs']}/${b['wickets']}',(match['match_format']??'Other').toString(),(match['match_stage']??'Group').toString(),(match['status']??'scheduled').toString(),resultLabel]);
     }
-    final doc=pw.Document();doc.addPage(pw.MultiPage(pageFormat:PdfPageFormat.a4,build:(ctx)=>[
+    final doc=pw.Document();doc.addPage(pw.MultiPage(pageFormat:PdfPageFormat.a4.landscape,build:(ctx)=>[
       pw.Header(level:0,child:pw.Text('Tournament Results')),pw.Text(widget.tournamentName),
       pw.TableHelper.fromTextArray(headers:rows.first,data:rows.skip(1).toList()),
     ]));
@@ -660,7 +661,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
     final table=await _buildPointsTable();
     final rows=<List<String>>[['Team','Played','Won','Lost','Tied','No Result','Points','NRR']];
     for(final r in table){rows.add([r['team'].toString(),r['played'].toString(),r['won'].toString(),r['lost'].toString(),r['tied'].toString(),r['nr'].toString(),r['points'].toString(),(r['nrr'] as double).toStringAsFixed(2)]);}
-    final doc=pw.Document();doc.addPage(pw.MultiPage(pageFormat:PdfPageFormat.a4,build:(ctx)=>[
+    final doc=pw.Document();doc.addPage(pw.MultiPage(pageFormat:PdfPageFormat.a4.landscape,build:(ctx)=>[
       pw.Header(level:0,child:pw.Text('Team-wise Tournament Report')),pw.Text(widget.tournamentName),
       pw.TableHelper.fromTextArray(headers:rows.first,data:rows.skip(1).toList()),
     ]));
@@ -693,7 +694,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
     final pointsRows=<List<String>>[['Rank','Team','Played','Won','Lost','Tied','NR','Points','NRR']];
     for(final row in points){pointsRows.add([row['rank'].toString(),row['team'].toString(),row['played'].toString(),row['won'].toString(),row['lost'].toString(),row['tied'].toString(),row['nr'].toString(),row['points'].toString(),(row['nrr'] as double).toStringAsFixed(2)]);}
     final doc=pw.Document();
-    doc.addPage(pw.MultiPage(pageFormat:PdfPageFormat.a4,build:(ctx)=>[
+    doc.addPage(pw.MultiPage(pageFormat:PdfPageFormat.a4.landscape,build:(ctx)=>[
       pw.Header(level:0,child:pw.Text('Complete Tournament Report')),
       pw.Text(widget.tournamentName,style:pw.TextStyle(fontSize:14,fontWeight:pw.FontWeight.bold)),
       pw.SizedBox(height:12),
