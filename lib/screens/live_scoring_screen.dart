@@ -70,6 +70,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
   bool _isSuperOver = false;
   String? _superOverFirstBattingTeamId;
   bool _currentInningsCompleted=false;
+  String? _lastRecordedEventId;
   bool _busy = false;
 
   int get _effectiveOversLimit => _isSuperOver ? 1 : _oversLimit;
@@ -356,6 +357,23 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
   void _show(String message,{bool good=false}) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message),backgroundColor:good?Colors.green:Colors.red));
+  }
+
+  Future<void> _persistCurrentPlayers({bool saveAsOpening=false,bool clearOpening=false,String? eventId}) async {
+    await _service.updateCurrentPlayers(widget.matchId,
+      strikerPlayerId:_strikerPlayerId,strikerName:_striker.text.trim(),
+      nonStrikerPlayerId:_nonStrikerPlayerId,nonStrikerName:_nonStriker.text.trim(),
+      bowlerPlayerId:_bowlerPlayerId,bowlerName:_bowler.text.trim(),
+      saveAsOpening:saveAsOpening,clearOpening:clearOpening,
+    );
+    final snapshotId=eventId??_lastRecordedEventId;
+    if(snapshotId!=null&&snapshotId.isNotEmpty){
+      await _service.updateBallEventAfterState(snapshotId,
+        strikerPlayerId:_strikerPlayerId,strikerName:_striker.text.trim(),
+        nonStrikerPlayerId:_nonStrikerPlayerId,nonStrikerName:_nonStriker.text.trim(),
+        bowlerPlayerId:_bowlerPlayerId,bowlerName:_bowler.text.trim(),
+      );
+    }
   }
 
   Future<void> _record({int runs = 0, String extra = 'none', int extras = 0,
