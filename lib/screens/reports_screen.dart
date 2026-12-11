@@ -419,31 +419,35 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
   Future<List<Map<String,dynamic>>> _buildMvpRows() async {
     final players=<String,Map<String,dynamic>>{};
-    void ensure(String name){players.putIfAbsent(name,()=>{'runs':0,'balls':0,'wickets':0,'fielding':0,'battingPoints':0,'bowlingPoints':0,'total':0});}
+    Map<String,dynamic> ensure(String name)=>players.putIfAbsent(name,()=>{'name':name,'runs':0,'balls':0,'wickets':0,'fielding':0,'battingPoints':0,'bowlingPoints':0,'total':0});
     for(final match in _matchList){
       final data=await _matchData(match);
       for(final inning in data['innings'] as List<Map<String,dynamic>>){
         final batters=inning['batters'] as Map<String,Map<String,int>>;
-        for(final entry in batters.entries){ensure(entry.key);players[entry.key]!['runs']+=entry.value['runs']!;players[entry.key]!['balls']+=entry.value['balls']!;}
+        for(final entry in batters.entries){
+          final p=ensure(entry.key);final runs=entry.value['runs']!,balls=entry.value['balls']!;
+          p['runs']+=runs;p['balls']+=balls;
+          var battingPoints=runs>=10?runs~/10:0;
+          if(runs>=10 && balls>0 && runs*100/balls>=130)battingPoints++;
+          if(runs>=100)battingPoints+=3;else if(runs>=50)battingPoints++;
+          p['battingPoints']+=battingPoints;
+        }
         final bowlers=inning['bowlers'] as Map<String,Map<String,int>>;
-        for(final entry in bowlers.entries){ensure(entry.key);players[entry.key]!['wickets']+=entry.value['wickets']!;}
+        for(final entry in bowlers.entries){
+          final p=ensure(entry.key);final wickets=entry.value['wickets']!;
+          p['wickets']+=wickets;
+          p['bowlingPoints']+=wickets*2;
+        }
       }
       final fielding=data['fieldingStats'] as Map<String,int>;
-      for(final entry in fielding.entries){ensure(entry.key);players[entry.key]!['fielding']+=entry.value;}
+      for(final entry in fielding.entries){final p=ensure(entry.key);p['fielding']+=entry.value;}
     }
-    final result=<Map<String,dynamic>>[];
-    for(final entry in players.entries){
-      final p=entry.value;final runs=p['runs'] as int;final balls=p['balls'] as int;final wickets=p['wickets'] as int;final fielding=p['fielding'] as int;
-      var battingPoints=runs>=10?runs~/10:0;
-      if(runs>=10 && balls>0 && runs*100/balls>=130)battingPoints++;
-      if(runs>=100)battingPoints+=3;else if(runs>=50)battingPoints++;
-      final bowlingPoints=wickets*2;
-      p['battingPoints']=battingPoints;p['bowlingPoints']=bowlingPoints;p['total']=battingPoints+bowlingPoints+fielding;
-      result.add({'name':entry.key,...p});
-    }
+    final result=players.values.toList();
+    for(final p in result){p['total']=(p['battingPoints'] as int)+(p['bowlingPoints'] as int)+(p['fielding'] as int);}
     result.sort((a,b)=>(b['total'] as int).compareTo(a['total'] as int));
     return result;
   }
+
 
   Future<void> _exportMvpBreakdownExcel() async {
     final mvp=await _buildMvpRows();
