@@ -151,6 +151,23 @@ class _ReportsScreenState extends State<ReportsScreen> {
       if(winnerId==chasingId){final wicketsLeft=10-(winnerId==teamAId?a['wickets']!:b['wickets']!);resultLabel='$winnerName won by $wicketsLeft wickets';}
       else{resultLabel='$winnerName won by $margin runs';}
     }
+    if((match['innings_per_team'] as int? ?? 1)==1){
+      final correctedTarget=await _matches.getTargetCorrection(match['id'].toString(),2);
+      final secondInnings=(data['innings'] as List<Map<String,dynamic>>).where((i)=>i['innings']==2).toList();
+      if(correctedTarget!=null && secondInnings.isNotEmpty){
+        final chasingId=secondInnings.first['teamId'].toString();
+        final otherId=chasingId==teamAId?teamBId:teamAId;
+        final chasingScore=totals[chasingId]??{'runs':0,'wickets':0,'balls':0};
+        final winnerId=chasingScore['runs']!>=correctedTarget?chasingId:otherId;
+        final winnerName=winnerId==teamAId?aName:bName;
+        if(winnerId==chasingId){
+          final wicketsLeft=(match['wickets_limit'] as int? ?? 10)-chasingScore['wickets']!;
+          resultLabel='$winnerName won by $wicketsLeft wickets (corrected target)';
+        }else{
+          resultLabel='$winnerName won by ${correctedTarget-chasingScore['runs']!} runs (corrected target)';
+        }
+      }
+    }
     final widgets=<pw.Widget>[
       pw.Header(level:0,child:pw.Text(title)),
       pw.Text(widget.tournamentName,style:pw.TextStyle(fontSize:14,fontWeight:pw.FontWeight.bold)),
