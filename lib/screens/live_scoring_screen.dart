@@ -497,7 +497,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
           items:activeBatters.map((p)=>DropdownMenuItem(value:p['id'].toString(),child:Text(p['player_name'].toString()))).toList(),onChanged:(v)=>setDialogState(()=>outId=v)),
         DropdownButtonFormField<String>(value:fielder1Id,decoration:const InputDecoration(labelText:'Fielder 01 *'),
           items:fielding.map((p)=>DropdownMenuItem(value:p['id'].toString(),child:Text(p['player_name'].toString()))).toList(),
-          onChanged:(v)=>setDialogState(()=>{fielder1Id=v;if(fielder2Id==v)fielder2Id=null;})),
+          onChanged:(v)=>setDialogState(() { fielder1Id=v; if(fielder2Id==v) fielder2Id=null; })),
         SwitchListTile(title:const Text('Add Fielder 02 (optional)'),value:includeFielder2,onChanged:(v)=>setDialogState(()=>includeFielder2=v)),
         if(includeFielder2) DropdownButtonFormField<String>(value:fielder2Id,decoration:const InputDecoration(labelText:'Fielder 02'),
           items:fielding.where((p)=>p['id'].toString()!=fielder1Id).map((p)=>DropdownMenuItem(value:p['id'].toString(),child:Text(p['player_name'].toString()))).toList(),onChanged:(v)=>setDialogState(()=>fielder2Id=v)),
