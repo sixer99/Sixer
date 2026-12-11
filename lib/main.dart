@@ -12,6 +12,10 @@ import 'screens/tournament_list_screen.dart';
 import 'screens/match_results_screen.dart';
 import 'screens/live_matches_screen.dart';
 import 'screens/points_table_screen.dart';
+import 'screens/public_match_details_screen.dart';
+import 'services/supabase_tournament_service.dart';
+import 'services/supabase_match_service.dart';
+import 'services/supabase_team_group_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -99,15 +103,90 @@ class SixerHomePage extends StatefulWidget {
 class _SixerHomePageState extends State<SixerHomePage> {
   int selectedIndex = 0;
   late final Future<Map<String, dynamic>?> _roleFuture;
+  late final Future<List<Map<String, dynamic>>> _homeMatchesFuture;
+  final _homeTournamentService = SupabaseTournamentService();
+  final _homeMatchService = SupabaseMatchService();
+  final _homeTeamService = SupabaseTeamGroupService();
 
   @override
   void initState() {
     super.initState();
+    _homeMatchesFuture = _loadHomeMatches();
     _roleFuture = Supabase.instance.client
         .from('user_roles')
         .select('role')
         .eq('user_id', Supabase.instance.client.auth.currentUser!.id)
         .maybeSingle();
+  }
+
+  Future<List<Map<String, dynamic>>> _loadHomeMatches() async {
+    final tournaments = await _homeTournamentService.getTournaments();
+    final all = <Map<String, dynamic>>[];
+    for (final tournament in tournaments) {
+      final tournamentId = tournament['tournamentId'].toString();
+      final matches = await _homeMatchService.getMatches(tournamentId);
+      final teams = await _homeTeamService.getTeams(tournamentId);
+      final names = {for (final team in teams) team['teamId'].toString(): team['teamName'].toString()};
+      for (final match in matches) {
+        if (!['live', 'scheduled', 'completed', 'abandoned'].contains(match['status'])) continue;
+        all.add({...match, 'team_a_name': names[match['team_a_id'].toString()] ?? 'Team A',
+          'team_b_name': names[match['team_b_id'].toString()] ?? 'Team B',
+          'tournament_name': tournament['tournamentName'].toString()});
+      }
+    }
+    int rank(String? status) => status == 'live' ? 0 : status == 'scheduled' ? 1 : status == 'completed' ? 2 : 3;
+    all.sort((a,b) {
+      final byStatus = rank(a['status']?.toString()).compareTo(rank(b['status']?.toString()));
+      if (byStatus != 0) return byStatus;
+      return (b['created_at']?.toString() ?? '').compareTo(a['created_at']?.toString() ?? '');
+    });
+    final chosen = all.take(6).toList();
+    for (final match in chosen) {
+      final inningsPerTeam = match['innings_per_team'] as int? ?? 1;
+      final scores = <String, Map<String, int>>{};
+      final inningsByNumber = <int, Map<String, int>>{};
+      var lastInnings = 0;
+      for (var n=1; n<=inningsPerTeam*2; n++) {
+        final events = await _homeMatchService.getBallEvents(match['id'].toString(), n, isSuperOver:false);
+        if (events.isEmpty) continue;
+        lastInnings = n;
+        final teamId = events.first['batting_team_id'].toString();
+        final score = scores.putIfAbsent(teamId, ()=>{'runs':0,'wickets':0,'balls':0});
+        final inning = {'runs':0,'wickets':0,'balls':0};
+        for (final event in events) {
+          final runs=(event['batter_runs'] as int? ?? 0)+(event['extra_runs'] as int? ?? 0)-(event['penalty_runs'] as int? ?? 0);
+          score['runs']=score['runs']!+runs; inning['runs']=inning['runs']!+runs;
+          if(event['is_wicket']==true){score['wickets']=score['wickets']!+1;inning['wickets']=inning['wickets']!+1;}
+          if(!['wide','no_ball'].contains(event['extra_type'])){score['balls']=score['balls']!+1;inning['balls']=inning['balls']!+1;}
+        }
+        inningsByNumber[n]= {'team_id':0, ...inning};
+        inningsByNumber[n]!['team_id'] = teamId == match['team_a_id'].toString() ? 1 : 2;
+      }
+      final a=scores[match['team_a_id'].toString()] ?? {'runs':0,'wickets':0,'balls':0};
+      final b=scores[match['team_b_id'].toString()] ?? {'runs':0,'wickets':0,'balls':0};
+      final firstInning = inningsByNumber[1];
+      final secondInning = inningsByNumber[2];
+      final target = (firstInning?['runs'] ?? 0)+1;
+      final required = target-(secondInning?['runs'] ?? 0);
+      var label = match['status']=='scheduled' ? 'UPCOMING' : match['status']=='completed' ? 'COMPLETED' : match['status']=='abandoned' ? 'ABANDONED' : 'LIVE';
+      var detail = match['status']=='scheduled' ? 'Scheduled match' : 'In progress';
+      if(match['status']=='live' && secondInning==null && firstInning!=null) {
+        final oversLimit=match['overs_per_innings'] as int? ?? 10;
+        final inningsClosed=firstInning['balls']! >= oversLimit*6 || firstInning['wickets']! >= 10;
+        if(inningsClosed){label='STUMPS';detail='Innings break';}
+        else {detail='Innings 1 • ${firstInning['balls']! ~/ 6}.${firstInning['balls']! % 6} overs';}
+      } else if(match['status']=='live' && secondInning!=null) {
+        detail=required>0 ? 'Target $target • Required $required runs' : 'Chase complete • scorer to finish';
+      } else if(match['status']=='completed') {
+        detail='Final result';
+      }
+      match['home_team_a_score']='${a['runs']}/${a['wickets']}';
+      match['home_team_b_score']='${b['runs']}/${b['wickets']}';
+      match['home_status_label']=label;
+      match['home_status_detail']=detail;
+      match['home_last_innings']=lastInnings;
+    }
+    return chosen;
   }
 
   void openPage(String title) {
@@ -178,6 +257,57 @@ class _SixerHomePageState extends State<SixerHomePage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            FutureBuilder<List<Map<String, dynamic>>>(
+              future: _homeMatchesFuture,
+              builder: (context, snapshot) {
+                final matches = snapshot.data ?? [];
+                return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Text('Matches', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 8),
+                  if (snapshot.connectionState == ConnectionState.waiting)
+                    const SizedBox(height: 110, child: Center(child: CircularProgressIndicator()))
+                  else if (snapshot.hasError)
+                    const Card(child: Padding(padding: EdgeInsets.all(14), child: Text('Match cards could not be loaded.')))
+                  else if (matches.isEmpty)
+                    const Card(child: Padding(padding: EdgeInsets.all(14), child: Text('No matches scheduled yet.')))
+                  else
+                    SizedBox(height: 158, child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: matches.length,
+                      separatorBuilder: (_, __) => const SizedBox(width: 10),
+                      itemBuilder: (context, index) {
+                        final match=matches[index];
+                        final teamAId=match['team_a_id'].toString();
+                        final teamBId=match['team_b_id'].toString();
+                        final teamAName=match['team_a_name'].toString();
+                        final teamBName=match['team_b_name'].toString();
+                        return SizedBox(width: 285, child: Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(children: [
+                              Expanded(child: Text(match['home_status_label'].toString(), style: TextStyle(fontWeight: FontWeight.bold, color: match['status']=='live'?Colors.red:const Color(0xFF087F5B)))),
+                              Text((match['match_format'] ?? 'Other').toString(), style: const TextStyle(color: Colors.grey)),
+                            ]),
+                            const SizedBox(height: 4),
+                            Text('$teamAName  ${match['home_team_a_score']}', style: const TextStyle(fontWeight: FontWeight.bold)),
+                            Text('$teamBName  ${match['home_team_b_score']}', style: const TextStyle(fontWeight: FontWeight.bold)),
+                            Expanded(child: Text(match['home_status_detail'].toString(), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: Colors.grey))),
+                            Align(alignment: Alignment.centerRight, child: TextButton.icon(
+                              icon: const Icon(Icons.scoreboard, size: 16), label: const Text('Scorecard'),
+                              onPressed: ()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>PublicMatchDetailsScreen(
+                                matchId:match['id'].toString(),teamAId:teamAId,teamBId:teamBId,teamAName:teamAName,teamBName:teamBName,
+                                matchFormat:(match['match_format']??'Other').toString(),matchStatus:(match['status']??'scheduled').toString(),
+                                oversLimit:match['overs_per_innings'] as int? ?? 10,inningsPerTeam:match['innings_per_team'] as int? ?? 1,
+                              ))),
+                            )),
+                          ],
+                        ))));
+                      },
+                    )),
+                  const SizedBox(height: 16),
+                ]);
+              },
+            ),
             const Text(
               'Cricket Scoring App',
               style: TextStyle(
