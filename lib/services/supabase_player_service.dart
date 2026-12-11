@@ -3,11 +3,11 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 class SupabasePlayerService {
   final SupabaseClient _client = Supabase.instance.client;
 
-  Future<List<Map<String, dynamic>>> getPlayers({String query='',int limit=50}) async {
-    var request=_client.from('players').select('id,player_name,photo_url,batting_style,bowling_style,player_role').order('player_name');
+  Future<List<Map<String,dynamic>>> getPlayers({String query='',int limit=50}) async {
     final term=query.trim();
-    if(term.isNotEmpty)request=request.ilike('player_name','%$term%');
-    final rows=await request.limit(limit);
+    final rows=term.isNotEmpty
+      ? await _client.from('players').select('id,player_name,photo_url,batting_style,bowling_style,player_role').ilike('player_name','%$term%').order('player_name').limit(limit)
+      : await _client.from('players').select('id,player_name,photo_url,batting_style,bowling_style,player_role').order('player_name').limit(limit);
     return (rows as List).map((row)=>Map<String,dynamic>.from(row)).toList();
   }
 
