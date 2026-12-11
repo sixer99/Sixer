@@ -42,6 +42,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
   String? _nonStrikerPlayerId;
   String? _bowlerPlayerId;
   bool _lineupReady = false;
+  bool _replacementPending = false;
   List<Map<String, dynamic>> _events = [];
   int _innings = 1;
   bool _teamABatting = true;
@@ -123,7 +124,10 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
         _nonStrikerPlayerId = last['non_striker_player_id']?.toString();
         _bowlerPlayerId = last['bowler_player_id']?.toString();
         _lineupReady = true;
-        if (last['is_wicket'] == true) await _selectReplacementForDismissal(last);
+        if (last['is_wicket'] == true && _wickets < _maxWickets) {
+          _replacementPending = true;
+          await _selectReplacementForDismissal(last);
+        }
       }
     } catch (e) {
       _show('Unable to load team squads: $e');
@@ -161,6 +165,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
       _nonStriker.text = nonStriker['player_name'].toString(); _nonStrikerPlayerId = nonStrikerId;
       _bowler.text = bowler['player_name'].toString(); _bowlerPlayerId = bowlerId;
       _lineupReady = true;
+      _replacementPending = false;
     });
   }
 
@@ -215,7 +220,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     setState(() => _busy = true);
     try {
       final data = await _service.getBallEvents(widget.matchId, _innings, isSuperOver: _isSuperOver);
-      if (mounted) setState(() => _events = data);
+      if (mounted) setState(() { _events = data; if (wicket && _wickets < _maxWickets) _replacementPending = true; });
     } catch (e) {
       _show('Unable to load score: $e');
     } finally {
@@ -232,6 +237,10 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     bool wicket = false, int penalty = 0, String? wicketType, bool? superBallDelivery,
     bool boundary = false, String? note, String? dismissedBatterId, String? dismissedBatterName}) async {
     if (_busy) return;
+    if (_replacementPending) {
+      _show('Select the new batsman after the wicket before scoring again.');
+      return;
+    }
     if (!_lineupReady || _strikerPlayerId == null || _nonStrikerPlayerId == null || _bowlerPlayerId == null) {
       _show('Select opening players or replacement batsman before scoring.');
       return;
@@ -405,7 +414,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     }
 
     await _record(wicket: true, wicketType: dismissal, superBallDelivery: false, dismissedBatterId: outId, dismissedBatterName: outPlayer['player_name'].toString());
-    if (_events.isNotEmpty && _events.last['is_wicket']==true) await _selectReplacementForDismissal(_events.last);
+    if (_events.isNotEmpty && _events.last['is_wicket']==true && _wickets < _maxWickets) await _selectReplacementForDismissal(_events.last);
   }
 
   Future<void> _outWithPenalty() async {
