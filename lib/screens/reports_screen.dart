@@ -679,9 +679,28 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
   Future<void> _exportPlayerStatsExcel() async {
     final stats=await _exportPlayerStatsData();
-    final workbook=Excel.createExcel();workbook.rename('Sheet1','Player Stats');final sheet=workbook['Player Stats'];
-    sheet.appendRow(['Player','Runs','Balls Faced','4s','6s','Wickets','MVP Base Points'].map((v)=>TextCellValue(v)).toList());
-    for(final p in stats){final points=(p['runs'] as int)>=10?(p['runs'] as int)~/10:0;sheet.appendRow([TextCellValue(p['name']),IntCellValue(p['runs']),IntCellValue(p['balls']),IntCellValue(p['4s']),IntCellValue(p['6s']),IntCellValue(p['wickets']),IntCellValue(points+(p['wickets'] as int)*2)]);}
+    final workbook=Excel.createExcel();workbook.rename('Sheet1','Overview');
+    final overview=workbook['Overview'];
+    overview.appendRow(['Player','Matches','Batting Runs','Bowling Wickets','Catches','Run Outs','Stumpings'].map((v)=>TextCellValue(v)).toList());
+    for(final p in stats){overview.appendRow([TextCellValue(p['name']),IntCellValue(p['matches']),IntCellValue(p['runs']),IntCellValue(p['wickets']),IntCellValue(p['catches']),IntCellValue(p['runouts']),IntCellValue(p['stumpings'])]);}
+
+    final batting=workbook['Batting'];
+    batting.appendRow(['Player','Matches','Innings','Runs','Highest Score','Not Out','Average','Strike Rate','4s','6s','30s','50s','100s','Dots','Balls Faced'].map((v)=>TextCellValue(v)).toList());
+    for(final p in stats.where((p)=>(p['batInnings'] as int)>0)){
+      batting.appendRow([TextCellValue(p['name']),IntCellValue(p['batMatches'].length),IntCellValue(p['batInnings']),IntCellValue(p['runs']),IntCellValue(p['highest']),IntCellValue(p['notOut']),TextCellValue((p['battingAverage'] as double).toStringAsFixed(2)),TextCellValue((p['strikeRate'] as double).toStringAsFixed(2)),IntCellValue(p['4s']),IntCellValue(p['6s']),IntCellValue(p['30s']),IntCellValue(p['50s']),IntCellValue(p['100s']),IntCellValue(p['dots']),IntCellValue(p['balls'])]);
+    }
+
+    final bowling=workbook['Bowling'];
+    bowling.appendRow(['Player','Matches','Innings','Overs','Maidens','Runs Conceded','Wickets','Best Bowling','Average','Economy','Dot Balls','3W','5W','Wides','No Balls'].map((v)=>TextCellValue(v)).toList());
+    for(final p in stats.where((p)=>(p['bowlInnings'] as int)>0)){
+      bowling.appendRow([TextCellValue(p['name']),IntCellValue(p['bowlMatches'].length),IntCellValue(p['bowlInnings']),TextCellValue(p['overs']),IntCellValue(p['maidens']),IntCellValue(p['runsConceded']),IntCellValue(p['wickets']),TextCellValue(p['bestBowling']),TextCellValue((p['bowlingAverage'] as double).toStringAsFixed(2)),TextCellValue((p['economy'] as double).toStringAsFixed(2)),IntCellValue(p['dotBalls']),IntCellValue(p['3w']),IntCellValue(p['5w']),IntCellValue(p['wides']),IntCellValue(p['noBalls'])]);
+    }
+
+    final fielding=workbook['Fielding'];
+    fielding.appendRow(['Player','Catches','Run Outs','Stumpings'].map((v)=>TextCellValue(v)).toList());
+    for(final p in stats.where((p)=>(p['catches'] as int)>0||(p['runouts'] as int)>0||(p['stumpings'] as int)>0)){
+      fielding.appendRow([TextCellValue(p['name']),IntCellValue(p['catches']),IntCellValue(p['runouts']),IntCellValue(p['stumpings'])]);
+    }
     final bytes=workbook.save();if(bytes==null)throw Exception('Excel workbook could not be generated.');
     await _saveExcel(Uint8List.fromList(bytes),'Player_Stats_${_safeName(widget.tournamentName)}');
   }
