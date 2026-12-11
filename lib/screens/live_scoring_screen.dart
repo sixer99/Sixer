@@ -955,7 +955,8 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
         _show('Cannot finish match yet: both teams must have at least one recorded batting innings.');
         return;
       }
-      if (!_isSuperOver && teamARuns == teamBRuns) {
+      final correctedTarget=widget.inningsPerTeam==1?await _service.getTargetCorrection(widget.matchId,2):null;
+      if (!_isSuperOver && teamARuns == teamBRuns && correctedTarget==null) {
         _show('Regular match is tied. Start the Super Over before finishing the match.');
         return;
       }
