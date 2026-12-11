@@ -40,7 +40,7 @@ class _PointsTableScreenState extends State<PointsTableScreen> {
         for (final team in teams)
           team['teamId'].toString(): {
             'team': team['teamName'].toString(), 'played': 0, 'won': 0, 'lost': 0,
-            'tied': 0, 'nr': 0, 'points': 0, 'runsFor': 0, 'ballsFor': 0, 'runsAgainst': 0, 'ballsAgainst': 0,
+            'tied': 0, 'nr': 0, 'points': 0, 'runsFor': 0, 'ballsFor': 0, 'runsAgainst': 0, 'ballsAgainst': 0, 'history': <Map<String, dynamic>>[],
           }
       };
       for (final match in matches.where((m) => ['completed', 'abandoned'].contains(m['status']))) {
@@ -48,7 +48,10 @@ class _PointsTableScreenState extends State<PointsTableScreen> {
           final a = match['team_a_id'].toString();
           final b = match['team_b_id'].toString();
           if (rows.containsKey(a) && rows.containsKey(b)) {
+            final matchDate = DateTime.tryParse(match['created_at']?.toString() ?? '');
             for (final id in [a, b]) {
+              final opponentId = id == a ? b : a;
+              rows[id]!['history'].add({'date': matchDate, 'opponent': rows[opponentId]!['team'], 'result': 'NR', 'score': 'No Result'});
               rows[id]!['played'] = rows[id]!['played'] + 1;
               rows[id]!['nr'] = rows[id]!['nr'] + 1;
               rows[id]!['points'] = rows[id]!['points'] + 1;
@@ -129,6 +132,10 @@ class _PointsTableScreenState extends State<PointsTableScreen> {
           } else {
             rows[id]!['lost'] = rows[id]!['lost'] + 1;
           }
+          final opponentId = id == a ? b : a;
+          final resultLabel = aResult == 0 ? 'Tie' : (((id == a && aResult > 0) || (id == b && aResult < 0)) ? 'Win' : 'Loss');
+          final matchDate = DateTime.tryParse(match['created_at']?.toString() ?? '');
+          rows[id]!['history'].add({'date': matchDate, 'opponent': rows[opponentId]!['team'], 'result': resultLabel, 'score': '${scores[id]?['runs'] ?? 0} - ${scores[opponentId]?['runs'] ?? 0}'});
         }
       }
       final result = rows.values.toList();
@@ -157,6 +164,26 @@ class _PointsTableScreenState extends State<PointsTableScreen> {
     return value >= 0 ? '+${value.toStringAsFixed(3)}' : value.toStringAsFixed(3);
   }
 
+  void _showMatchHistory(Map<String, dynamic> row) {
+    final history = (row['history'] as List).cast<Map<String, dynamic>>();
+    showDialog<void>(context: context, builder: (context) => AlertDialog(
+      title: Text('${row['team']} - Match History'),
+      content: SizedBox(width: 420, child: history.isEmpty
+        ? const Text('No completed or abandoned matches yet.')
+        : ListView.separated(shrinkWrap: true, itemCount: history.length, separatorBuilder: (_, __) => const Divider(), itemBuilder: (context, index) {
+          final item = history[index];
+          final date = item['date'] as DateTime?;
+          final dateText = date == null ? 'Date unavailable' : '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}';
+          final result = item['result'].toString();
+          final color = result == 'Win' ? Colors.green : result == 'Loss' ? Colors.red : Colors.orange;
+          return ListTile(dense: true, contentPadding: EdgeInsets.zero,
+            title: Text('vs ${item['opponent']}'), subtitle: Text('$dateText  •  ${item['score']}'),
+            trailing: Text(result, style: TextStyle(color: color, fontWeight: FontWeight.bold)));
+        })),
+      actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close'))],
+    ));
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Points Table'), backgroundColor: const Color(0xFF087F5B), foregroundColor: Colors.white,
@@ -173,7 +200,7 @@ class _PointsTableScreenState extends State<PointsTableScreen> {
         else Expanded(child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: SingleChildScrollView(child: DataTable(
           columns: const [DataColumn(label: Text('Team')), DataColumn(label: Text('P')), DataColumn(label: Text('W')), DataColumn(label: Text('L')), DataColumn(label: Text('T')), DataColumn(label: Text('NR')), DataColumn(label: Text('Pts')), DataColumn(label: Text('NRR'))],
           rows: [for (final row in _table) DataRow(cells: [
-            DataCell(Text(row['team'].toString())), DataCell(Text(row['played'].toString())),
+            DataCell(Text(row['team'].toString()), onTap: () => _showMatchHistory(row)), DataCell(Text(row['played'].toString())),
             DataCell(Text(row['won'].toString())), DataCell(Text(row['lost'].toString())),
             DataCell(Text(row['tied'].toString())), DataCell(Text(row['nr'].toString())), DataCell(Text(row['points'].toString())),
             DataCell(Text(_nrr(row))),
