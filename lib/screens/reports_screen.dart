@@ -259,6 +259,18 @@ class _ReportsScreenState extends State<ReportsScreen> {
         rows[b]!['runsAgainst']+=aScore['runs']!;rows[b]!['ballsAgainst']+=aBalls;
       }
       var winnerId = aScore['runs']! > bScore['runs']! ? a : aScore['runs']! < bScore['runs']! ? b : null;
+      if((match['innings_per_team'] as int? ?? 1)==1){
+        final correctedTarget=await _matches.getTargetCorrection(match['id'].toString(),2);
+        if(correctedTarget!=null){
+          final secondEvents=await _matches.getBallEvents(match['id'].toString(),2,isSuperOver:false);
+          if(secondEvents.isNotEmpty){
+            final chasingId=secondEvents.first['batting_team_id'].toString();
+            final otherId=chasingId==a?b:a;
+            final chasingRuns=totals[chasingId]?['runs']??0;
+            winnerId=chasingRuns>=correctedTarget?chasingId:otherId;
+          }
+        }
+      }
       if(winnerId==null){
         for(var round=5;;round+=2){
           final first=await _matches.getBallEvents(match['id'].toString(),round,isSuperOver:true);
