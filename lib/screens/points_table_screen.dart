@@ -172,6 +172,13 @@ class _PointsTableScreenState extends State<PointsTableScreen> {
     return value >= 0 ? '+${value.toStringAsFixed(3)}' : value.toStringAsFixed(3);
   }
 
+  Widget _stat(String label, dynamic value) {
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      Text('$label ', style: const TextStyle(color: Colors.grey, fontWeight: FontWeight.w600)),
+      Text(value.toString(), style: const TextStyle(fontWeight: FontWeight.bold)),
+    ]);
+  }
+
   void _showMatchHistory(Map<String, dynamic> row) {
     final history = (row['history'] as List).cast<Map<String, dynamic>>();
     showDialog<void>(context: context, builder: (context) => AlertDialog(
@@ -205,15 +212,58 @@ class _PointsTableScreenState extends State<PointsTableScreen> {
           items: _tournaments.map((t) => DropdownMenuItem<String>(value: t['tournamentId'].toString(), child: Text(t['tournamentName'].toString()))).toList(),
           onChanged: (v) { if (v != null) { _selectedTournament = v; _load(); } })),
         if (_table.isEmpty) const Expanded(child: Center(child: Text('Add teams to this tournament to build the points table.')))
-        else Expanded(child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: SingleChildScrollView(child: DataTable(
-          columns: const [DataColumn(label: Text('Team')), DataColumn(label: Text('P')), DataColumn(label: Text('W')), DataColumn(label: Text('L')), DataColumn(label: Text('T')), DataColumn(label: Text('NR')), DataColumn(label: Text('Pts')), DataColumn(label: Text('NRR'))],
-          rows: [for (final row in _table) DataRow(cells: [
-            DataCell(Text(row['team'].toString()), onTap: () => _showMatchHistory(row)), DataCell(Text(row['played'].toString())),
-            DataCell(Text(row['won'].toString())), DataCell(Text(row['lost'].toString())),
-            DataCell(Text(row['tied'].toString())), DataCell(Text(row['nr'].toString())), DataCell(Text(row['points'].toString())),
-            DataCell(Text(_nrr(row))),
-          ])],
-        )))),
+        else Expanded(child: LayoutBuilder(builder: (context, constraints) {
+          if (constraints.maxWidth < 700) {
+            return ListView.builder(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              itemCount: _table.length,
+              itemBuilder: (context, index) {
+                final row = _table[index];
+                return Card(
+                  margin: const EdgeInsets.only(bottom: 10),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () => _showMatchHistory(row),
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Row(children: [
+                          CircleAvatar(radius: 16, child: Text('${index + 1}')),
+                          const SizedBox(width: 10),
+                          Expanded(child: Text(row['team'].toString(),
+                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16))),
+                          Text('${row['points']} Pts',
+                            style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF087F5B))),
+                        ]),
+                        const Divider(height: 20),
+                        Wrap(spacing: 16, runSpacing: 8, children: [
+                          _stat('P', row['played']), _stat('W', row['won']),
+                          _stat('L', row['lost']), _stat('T', row['tied']),
+                          _stat('NR', row['nr']), _stat('NRR', _nrr(row)),
+                        ]),
+                      ]),
+                    ),
+                  ),
+                );
+              },
+            );
+          }
+          return SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: DataTable(
+              columns: const [DataColumn(label: Text('Team')), DataColumn(label: Text('P')),
+                DataColumn(label: Text('W')), DataColumn(label: Text('L')), DataColumn(label: Text('T')),
+                DataColumn(label: Text('NR')), DataColumn(label: Text('Pts')), DataColumn(label: Text('NRR'))],
+              rows: [for (final row in _table) DataRow(cells: [
+                DataCell(Text(row['team'].toString()), onTap: () => _showMatchHistory(row)),
+                DataCell(Text(row['played'].toString())), DataCell(Text(row['won'].toString())),
+                DataCell(Text(row['lost'].toString())), DataCell(Text(row['tied'].toString())),
+                DataCell(Text(row['nr'].toString())), DataCell(Text(row['points'].toString())),
+                DataCell(Text(_nrr(row))),
+              ])],
+            ),
+          );
+        })),
       ]),
   );
 }
