@@ -1044,10 +1044,51 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
   Future<void> _changeInnings() async {
     if(_busy)return;
     final maxInnings=widget.inningsPerTeam*2;
-    if(!_isSuperOver && _innings>=maxInnings){_show('Maximum $maxInnings innings reached for this match. Finish the match or start a Super Over if tied.');return;}
     final inningsClosedByOvers=_legalBalls>=_effectiveOversLimit*6;
     final inningsClosedByWickets=_wickets>=_maxWickets;
-    if(!inningsClosedByOvers&&!inningsClosedByWickets){
+    var currentClosed=_currentInningsCompleted||inningsClosedByOvers||inningsClosedByWickets;
+
+    if(!_isSuperOver && _innings>=maxInnings){
+      if(!currentClosed){
+        final confirmed=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+          title:const Text('End final innings early?'),
+          content:Text('This final innings has $_oversText overs and $_wickets wickets. End it now?'),
+          actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Keep scoring')),TextButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('End innings'))],
+        ));
+        if(confirmed!=true||!mounted)return;
+      }
+      try{await _service.updateCurrentInnings(widget.matchId,_innings,false,inningsCompleted:true);}catch(e){_show('Could not save innings completion: $e');return;}
+      if(!mounted)return;
+      setState(()=>_currentInningsCompleted=true);
+      _show('Final innings ended. Finish the match or start a Super Over if tied.');
+      return;
+    }
+
+    if(_isSuperOver && !_innings.isOdd){
+      if(!currentClosed){
+        final confirmed=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+          title:const Text('End Super Over innings early?'),
+          content:Text('This Super Over innings has $_oversText overs and $_wickets wickets. End it now?'),
+          actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Keep scoring')),TextButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('End innings'))],
+        ));
+        if(confirmed!=true||!mounted)return;
+        currentClosed=true;
+      }
+      final roundStart=_innings-1;
+      final first=await _service.getBallEvents(widget.matchId,roundStart,isSuperOver:true);
+      final second=await _service.getBallEvents(widget.matchId,_innings,isSuperOver:true);
+      if(first.isEmpty||second.isEmpty){_show('Both Super Over innings must have recorded events before the round result can be checked.');return;}
+      int roundRuns(List<Map<String,dynamic>> events)=>events.fold<int>(0,(sum,e)=>sum+(e['batter_runs'] as int? ?? 0)+(e['extra_runs'] as int? ?? 0)-(e['penalty_runs'] as int? ?? 0));
+      if(roundRuns(first)!=roundRuns(second)){
+        try{await _service.updateCurrentInnings(widget.matchId,_innings,true,inningsCompleted:true,superOverFirstBattingTeamId:_superOverFirstBattingTeamId);}catch(e){_show('Could not save Super Over completion: $e');return;}
+        if(!mounted)return;
+        setState(()=>_currentInningsCompleted=true);
+        _show('Super Over winner decided. Finish the match to finalize the result.');
+        return;
+      }
+    }
+
+    if(!currentClosed){
       final confirmed=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
         title:const Text('End this innings early?'),
         content:Text('This innings has $_oversText overs and $_wickets wickets. The $_effectiveOversLimit-over limit has not been reached. Continue only if the innings is being ended early.'),
@@ -1055,6 +1096,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
       ));
       if(confirmed!=true||!mounted)return;
     }
+
     final nextInnings=_innings+1;
     final nextIsSuperOver=_isSuperOver;
     var nextTeamABatting=false;
@@ -1067,11 +1109,11 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
       nextTeamABatting=!_teamABatting;
     }
     try{
-      await _service.updateCurrentInnings(widget.matchId,nextInnings,nextIsSuperOver,superOverFirstBattingTeamId:_superOverFirstBattingTeamId);
+      await _service.updateCurrentInnings(widget.matchId,nextInnings,nextIsSuperOver,inningsCompleted:false,superOverFirstBattingTeamId:_superOverFirstBattingTeamId);
     }catch(e){_show('Could not save innings change: $e');return;}
     if(!mounted)return;
     setState(() {
-      _innings=nextInnings;_teamABatting=nextTeamABatting;_events=[];_superBall=false;
+      _innings=nextInnings;_teamABatting=nextTeamABatting;_events=[];_superBall=false;_currentInningsCompleted=false;
       _striker.clear();_nonStriker.clear();_bowler.clear();_strikerPlayerId=null;_nonStrikerPlayerId=null;_bowlerPlayerId=null;
       _lineupReady=false;_replacementPending=false;
     });
@@ -1079,7 +1121,6 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     if(mounted && _innings==2 && !_isSuperOver)await _refreshTarget();
     if(mounted && _events.isEmpty)await _chooseOpeningLineup();
   }
-
 
   @override
   void initState() {
