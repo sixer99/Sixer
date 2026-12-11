@@ -133,7 +133,6 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
         recentA=recent[0].map((p)=>p['id'].toString()).toList();recentB=recent[1].map((p)=>p['id'].toString()).toList();
       }catch(_){recentA=[];recentB=[];}
       if(!mounted)return;
-      setState(()=>{});
       setState(() {_teamASquad=squads[0];_teamBSquad=squads[1];_teamARecentIds=recentA;_teamBRecentIds=recentB;});
       await _load();
       if(!mounted)return;
