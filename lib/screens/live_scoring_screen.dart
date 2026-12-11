@@ -922,8 +922,10 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     var teamARuns = 0;
     var teamBRuns = 0;
     final battedTeams = <String>{};
+    String? lastRegularBattingTeamId;
     for (var n = 1; n <= regularInnings; n++) {
-      final events = await _service.getBallEvents(widget.matchId, n);
+      final events = await _service.getBallEvents(widget.matchId, n,isSuperOver:false);
+      if(events.isNotEmpty)lastRegularBattingTeamId=events.first['batting_team_id']?.toString();
       for (final event in events) {
         final teamId = event['batting_team_id']?.toString();
         if (teamId != null) battedTeams.add(teamId);
@@ -954,15 +956,24 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
       ),
     );
     if (confirmed != true || !mounted) return;
+    if(lastRegularBattingTeamId==null){
+      final matchInfo=await _service.getMatch(widget.matchId);
+      final firstId=matchInfo['batting_first_team_id']?.toString()??widget.teamAId;
+      lastRegularBattingTeamId=firstId==widget.teamAId?widget.teamBId:widget.teamAId;
+    }
+    try{await _service.updateCurrentInnings(widget.matchId,5,true,superOverFirstBattingTeamId:lastRegularBattingTeamId);}catch(e){_show('Could not start Super Over: $e');return;}
     setState(() {
       _isSuperOver = true;
       _innings = 5;
-      // ICC procedure: the side that batted second in the regular match bats first.
-      _teamABatting = false;
+      _superOverFirstBattingTeamId=lastRegularBattingTeamId;
+      _teamABatting = lastRegularBattingTeamId==widget.teamAId;
       _events = [];
       _superBall = false;
+      _striker.clear();_nonStriker.clear();_bowler.clear();_strikerPlayerId=null;_nonStrikerPlayerId=null;_bowlerPlayerId=null;
+      _lineupReady=false;_replacementPending=false;
     });
     await _load();
+    if(mounted && _events.isEmpty)await _chooseOpeningLineup();
   }
 
   Future<void> _finishMatch() async {
