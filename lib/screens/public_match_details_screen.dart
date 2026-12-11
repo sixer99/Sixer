@@ -100,7 +100,7 @@ class _PublicMatchDetailsScreenState extends State<PublicMatchDetailsScreen> {
       final runs = event['batter_runs'] as int? ?? 0;
       final extraType = (event['extra_type'] ?? 'none').toString();
       batter.battingRuns += runs;
-      if (extraType != 'wide') batter.ballsFaced++;
+      if (extraType != 'wide' && event['wicket_type'] != 'retired') batter.ballsFaced++;
       final bowlerName = (event['bowler_name'] ?? 'Unknown bowler').toString();
       final bowler = getPlayer(event['bowler_player_id']?.toString(), bowlerName);
       const creditedWickets = {'bowled','caught','lbw','stumped','hit_wicket'};
