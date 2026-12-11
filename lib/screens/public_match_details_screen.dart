@@ -34,6 +34,7 @@ class _PublicMatchDetailsScreenState extends State<PublicMatchDetailsScreen> {
   bool _loading = true;
   String? _error;
   List<_InningsScorecard> _innings = [];
+  List<_MvpScore> _mvpScores = [];
 
   @override
   void initState() {
@@ -48,9 +49,11 @@ class _PublicMatchDetailsScreenState extends State<PublicMatchDetailsScreen> {
     });
     try {
       final result = <_InningsScorecard>[];
+      final allEvents = <Map<String, dynamic>>[];
       for (var number = 1; number <= widget.inningsPerTeam * 2; number++) {
         final events = await _service.getBallEvents(widget.matchId, number);
         if (events.isEmpty) continue;
+        allEvents.addAll(events);
         final battingId = events.first['batting_team_id'].toString();
         final battingName = battingId == widget.teamAId
             ? widget.teamAName
@@ -65,6 +68,7 @@ class _PublicMatchDetailsScreenState extends State<PublicMatchDetailsScreen> {
       }
       if (mounted) setState(() {
         _innings = result;
+        _mvpScores = _calculateMvp(allEvents);
         _loading = false;
       });
     } catch (e) {
@@ -73,6 +77,28 @@ class _PublicMatchDetailsScreenState extends State<PublicMatchDetailsScreen> {
         _loading = false;
       });
     }
+  }
+
+  List<_MvpScore> _calculateMvp(List<Map<String, dynamic>> events) {
+    final scores = <String, _MvpScore>{};
+    _MvpScore getPlayer(String? id, String name) {
+      final key = id == null || id.isEmpty ? 'name:$name' : 'id:$id';
+      return scores.putIfAbsent(key, () => _MvpScore(name));
+    }
+    for (final event in events) {
+      final batterName = (event['striker_name'] ?? 'Unknown batter').toString();
+      final batter = getPlayer(event['striker_player_id']?.toString(), batterName);
+      final runs = event['batter_runs'] as int? ?? 0;
+      final extraType = (event['extra_type'] ?? 'none').toString();
+      batter.battingRuns += runs;
+      if (extraType != 'wide') batter.ballsFaced++;
+      final bowlerName = (event['bowler_name'] ?? 'Unknown bowler').toString();
+      final bowler = getPlayer(event['bowler_player_id']?.toString(), bowlerName);
+      const creditedWickets = {'bowled','caught','lbw','stumped','hit_wicket'};
+      if (event['is_wicket']==true && creditedWickets.contains(event['wicket_type'])) bowler.wickets++;
+    }
+    final result=scores.values.toList()..sort((a,b)=>b.points.compareTo(a.points));
+    return result.where((p)=>p.points>0).toList();
   }
 
   String _overs(int balls) => '${balls ~/ 6}.${balls % 6}';
@@ -119,6 +145,25 @@ class _PublicMatchDetailsScreenState extends State<PublicMatchDetailsScreen> {
                         ]),
                       ),
                     ),
+                    if (_mvpScores.isNotEmpty)
+                      Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('Player of the Match • MVP Points', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                          const SizedBox(height: 6),
+                          Text(_mvpScores.length > 1 && _mvpScores[0].points == _mvpScores[1].points
+                              ? 'MVP points are tied at ${_mvpScores[0].points}; scorer selection is needed.'
+                              : 'Leading MVP: ${_mvpScores.first.name} (${_mvpScores.first.points} points)',
+                            style: const TextStyle(color: Color(0xFF087F5B), fontWeight: FontWeight.w600)),
+                          const SizedBox(height: 8),
+                          for (final player in _mvpScores.take(3))
+                            ListTile(dense: true, contentPadding: EdgeInsets.zero,
+                              title: Text(player.name),
+                              trailing: Text('${player.points} pts', style: const TextStyle(fontWeight: FontWeight.bold))),
+                          const Text('Provisional points: batting and credited bowling wickets. Fielding points and wicket-haul bonuses are not included yet.',
+                            style: TextStyle(fontSize: 12, color: Colors.grey)),
+                        ],
+                      ))),
                     if (_innings.isEmpty)
                       const Card(child: Padding(
                         padding: EdgeInsets.all(18),
@@ -188,6 +233,22 @@ class _PublicMatchDetailsScreenState extends State<PublicMatchDetailsScreen> {
                   ],
                 ),
     );
+  }
+}
+
+class _MvpScore {
+  final String name;
+  int battingRuns = 0;
+  int ballsFaced = 0;
+  int wickets = 0;
+  _MvpScore(this.name);
+  int get points {
+    var result = battingRuns >= 10 ? battingRuns ~/ 10 : 0;
+    if (battingRuns >= 10 && ballsFaced > 0 && battingRuns * 100 / ballsFaced >= 130) result++;
+    if (battingRuns >= 100) result += 3;
+    else if (battingRuns >= 50) result++;
+    result += wickets * 2;
+    return result;
   }
 }
 
