@@ -103,6 +103,7 @@ class SupabaseMatchService {
     String? fielder2Name,
     String? wicketkeeperPlayerId,
     String? wicketkeeperName,
+    bool? countsAsLegalBall,
   }) async {
     final row = await _client.from('match_ball_events').insert({
       'match_id': matchId,
@@ -134,6 +135,7 @@ class SupabaseMatchService {
       'fielder2_name': fielder2Name,
       'wicketkeeper_player_id': wicketkeeperPlayerId,
       'wicketkeeper_name': wicketkeeperName,
+      'counts_as_legal_ball': countsAsLegalBall ?? !['wide','no_ball'].contains(extraType),
     }).select('id').single();
     try {
       await updateMatchStatus(matchId, 'live');
