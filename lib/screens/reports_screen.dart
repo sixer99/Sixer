@@ -57,6 +57,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
     final inningsCount=(match['innings_per_team'] as int? ?? 1)*2;
     final innings=<Map<String,dynamic>>[];
     final ballRows=<List<String>>[];
+    final partnershipRows=<List<String>>[];
     final teamTotals=<String,Map<String,int>>{};
     for(var n=1;n<=inningsCount;n++){
       final events=await _matches.getBallEvents(match['id'].toString(),n,isSuperOver:false);
@@ -65,15 +66,31 @@ class _ReportsScreenState extends State<ReportsScreen> {
       final summary={'runs':0,'wickets':0,'balls':0};
       final batters=<String,Map<String,int>>{};
       final bowlers=<String,Map<String,int>>{};
+      String? partnershipKey;
+      String partnershipLabel='';
+      var partnershipRuns=0;
+      var partnershipBalls=0;
+      var partnershipWickets=0;
+      void flushPartnership(){
+        if(partnershipKey==null)return;
+        partnershipRows.add([n.toString(),partnershipLabel,partnershipRuns.toString(),partnershipBalls.toString(),partnershipWickets.toString()]);
+        partnershipKey=null;partnershipLabel='';partnershipRuns=0;partnershipBalls=0;partnershipWickets=0;
+      }
       for(final e in events){
         final batter=(e['striker_name']??'Unknown').toString();
+        final nonStriker=(e['non_striker_name']??'Unknown').toString();
+        final pairMembers=[(e['striker_player_id']??batter).toString(),(e['non_striker_player_id']??nonStriker).toString()]..sort();
+        final pairKey=pairMembers.join('|');
+        if(partnershipKey!=pairKey){flushPartnership();partnershipKey=pairKey;partnershipLabel='$batter & $nonStriker';}
         final bowler=(e['bowler_name']??'Unknown').toString();
         final batterRuns=e['batter_runs'] as int? ?? 0;
         final extras=e['extra_runs'] as int? ?? 0;
         final penalty=e['penalty_runs'] as int? ?? 0;
         final runs=batterRuns+extras-penalty;
         summary['runs']=summary['runs']!+runs;
-        if(e['is_wicket']==true)summary['wickets']=summary['wickets']!+1;
+        partnershipRuns+=batterRuns+extras;
+        if(e['counts_as_legal_ball']==true)partnershipBalls++;
+        if(e['is_wicket']==true){summary['wickets']=summary['wickets']!+1;partnershipWickets++;flushPartnership();}
         if(e['counts_as_legal_ball']==true)summary['balls']=summary['balls']!+1;
         final bat=batters.putIfAbsent(batter,()=>{'runs':0,'balls':0,'4s':0,'6s':0});
         bat['runs']=bat['runs']!+batterRuns;
@@ -87,13 +104,14 @@ class _ReportsScreenState extends State<ReportsScreen> {
         if(e['is_wicket']==true && credited.contains(e['wicket_type']))bowl['wickets']=bowl['wickets']!+1;
         ballRows.add([n.toString(),e['over_number'].toString(),e['ball_number'].toString(),batter,bowler,batterRuns.toString(),extras.toString(),(e['extra_type']??'none').toString(),(e['is_wicket']==true?'W':'').toString(),(e['wicket_type']??'').toString(),(e['dismissed_batter_name']??'').toString()]);
       }
+      flushPartnership();
       final total=teamTotals.putIfAbsent(teamId,()=>{'runs':0,'wickets':0,'balls':0});
       total['runs']=total['runs']!+summary['runs']!;
       total['wickets']=total['wickets']!+summary['wickets']!;
       total['balls']=total['balls']!+summary['balls']!;
       innings.add({'innings':n,'teamId':teamId,'teamName':_teamNames[teamId]??'Team','runs':summary['runs'],'wickets':summary['wickets'],'balls':summary['balls'],'batters':batters,'bowlers':bowlers});
     }
-    return {'innings':innings,'ballRows':ballRows,'teamTotals':teamTotals};
+    return {'innings':innings,'ballRows':ballRows,'partnershipRows':partnershipRows,'teamTotals':teamTotals};
   }
 
   List<List<String>> _inningsRows(Map<String,dynamic> data) {
@@ -125,15 +143,36 @@ class _ReportsScreenState extends State<ReportsScreen> {
     final match=_selectedMatch;if(match==null)return;
     final data=await _matchData(match);
     final workbook=Excel.createExcel();
-    workbook.rename('Sheet1','Innings Summary');
-    final summary=workbook['Innings Summary'];
-    for(final row in _inningsRows(data)){summary.appendRow(row.map((v)=>TextCellValue(v)).toList());}
-    final balls=workbook['Ball by Ball'];
-    balls.appendRow(['Innings','Over','Ball','Batter','Bowler','Batter Runs','Extras','Extra Type','Wicket','Dismissal','Dismissed Batter'].map((v)=>TextCellValue(v)).toList());
-    for(final row in data['ballRows'] as List<List<String>>){balls.appendRow(row.map((v)=>TextCellValue(v)).toList());}
+    if(title=='Partnerships'){
+      workbook.rename('Sheet1','Partnerships');
+      final sheet=workbook['Partnerships'];
+      sheet.appendRow(['Innings','Batter Pair','Partnership Runs','Legal Balls','Wickets'].map((v)=>TextCellValue(v)).toList());
+      for(final row in data['partnershipRows'] as List<List<String>>){sheet.appendRow(row.map((v)=>TextCellValue(v)).toList());}
+    }else{
+      workbook.rename('Sheet1','Innings Summary');
+      final summary=workbook['Innings Summary'];
+      for(final row in _inningsRows(data)){summary.appendRow(row.map((v)=>TextCellValue(v)).toList());}
+      final balls=workbook['Ball by Ball'];
+      balls.appendRow(['Innings','Over','Ball','Batter','Bowler','Batter Runs','Extras','Extra Type','Wicket','Dismissal','Dismissed Batter'].map((v)=>TextCellValue(v)).toList());
+      for(final row in data['ballRows'] as List<List<String>>){balls.appendRow(row.map((v)=>TextCellValue(v)).toList());}
+    }
     final bytes=workbook.save();
     if(bytes==null)throw Exception('Excel workbook could not be generated.');
     await _saveExcel(Uint8List.fromList(bytes),'${_safeName(title)}_${_safeName(match['match_name']?.toString()??'Match')}');
+  }
+
+  Future<void> _exportPartnershipsPdf() async {
+    final match=_selectedMatch;if(match==null)return;
+    final data=await _matchData(match);
+    final rows=<List<String>>[['Innings','Batter Pair','Partnership Runs','Legal Balls','Wickets'],...(data['partnershipRows'] as List<List<String>>)];
+    final doc=pw.Document();
+    doc.addPage(pw.MultiPage(pageFormat:PdfPageFormat.a4,build:(ctx)=>[
+      pw.Header(level:0,child:pw.Text('Partnerships Report')),
+      pw.Text(widget.tournamentName),
+      pw.Text((match['match_name']??'Match').toString()),
+      pw.TableHelper.fromTextArray(headers:rows.first,data:rows.skip(1).toList()),
+    ]));
+    await _savePdf(doc,'Partnerships_${_safeName(match['match_name']?.toString()??'Match')}');
   }
 
   Future<void> _exportTournamentResultsExcel() async {
@@ -260,6 +299,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
           _exportButton('Match Result PDF',Icons.emoji_events,()=>_exportMatchPdf('Match Result'),matchRequired:true),
           _exportButton('Full Match Stats Excel',Icons.table_chart,()=>_exportMatchExcel('Full Match Statistics'),matchRequired:true),
           _exportButton('Partnerships Excel',Icons.handshake,()=>_exportMatchExcel('Partnerships'),matchRequired:true),
+          _exportButton('Partnerships PDF',Icons.picture_as_pdf,_exportPartnershipsPdf,matchRequired:true),
         ]),
       ]))),
       const SizedBox(height:12),
