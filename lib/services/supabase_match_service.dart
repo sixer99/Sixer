@@ -14,10 +14,11 @@ class SupabaseMatchService {
   }
 
   Future<void> cancelScheduledMatch(String matchId) async {
-    await _client.from('matches').update({
+    final rows=await _client.from('matches').update({
       'status': 'abandoned',
       'updated_at': DateTime.now().toUtc().toIso8601String(),
-    }).eq('id', matchId).eq('status', 'scheduled');
+    }).eq('id', matchId).eq('status', 'scheduled').select('id');
+    if((rows as List).isEmpty)throw StateError('This match is no longer scheduled.');
   }
 
   Future<Map<String, dynamic>> getMatch(String matchId) async {
