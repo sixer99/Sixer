@@ -26,6 +26,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
   List<Map<String,dynamic>> _matchList = [];
   List<Map<String,dynamic>> _teamList = [];
   String? _selectedMatchId;
+  Future<List<Map<String,dynamic>>>? _mvpFuture;
   Map<String,String> _teamNames = {};
 
   @override
@@ -45,6 +46,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
         _selectedMatchId=_matchList.isEmpty?null:_matchList.first['id'].toString();
         _loading=false;
       });
+      _mvpFuture=_buildMvpRows();
+      if(mounted)setState((){});
     }catch(e){if(mounted)setState(()=>_loading=false);_message('Could not load reports data: $e');}
   }
 
@@ -808,6 +811,32 @@ class _ReportsScreenState extends State<ReportsScreen> {
           _exportButton('Tournament MVP Breakdown Excel',Icons.emoji_events,_exportMvpBreakdownExcel),
           _exportButton('Tournament MVP Breakdown PDF',Icons.picture_as_pdf,_exportMvpBreakdownPdf),
         ]),
+      ]))),
+      const SizedBox(height:12),
+      Card(child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        const Text('Tournament MVP Leaderboard',style:TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
+        const SizedBox(height:8),
+        if(_mvpFuture==null)const Text('MVP points are being prepared.')
+        else FutureBuilder<List<Map<String,dynamic>>>(future:_mvpFuture,builder:(context,snapshot){
+          if(snapshot.connectionState==ConnectionState.waiting)return const Center(child:CircularProgressIndicator());
+          if(snapshot.hasError)return Text('Unable to load MVP leaderboard: ${snapshot.error}');
+          final players=snapshot.data??[];
+          if(players.isEmpty)return const Text('No player MVP points have been recorded yet.');
+          return Column(children:[
+            for(var i=0;i<players.length;i++)...[
+              ListTile(
+                dense:true,
+                leading:CircleAvatar(child:Text((i+1).toString())),
+                title:Text(players[i]['name'].toString(),style:const TextStyle(fontWeight:FontWeight.bold)),
+                subtitle:Text('Batting ${players[i]['battingPoints']} • Bowling ${players[i]['bowlingPoints']} • Fielding ${players[i]['fielding']}'),
+                trailing:Text(players[i]['total'].toString(),style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
+              ),
+              if(i<players.length-1)const Divider(height:1),
+            ],
+          ]);
+        }),
+        const SizedBox(height:6),
+        const Text('Provisional points exclude wicket-haul bonuses until their stacking rule is finalized.',style:TextStyle(fontSize:12,color:Colors.grey)),
       ]))),
       const SizedBox(height:12),
       const Text('Note: MVP breakdown is provisional; the bowling wicket-haul bonus stacking policy remains unspecified in the finalized project log.',style:TextStyle(color:Colors.grey,fontSize:12)),
