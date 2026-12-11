@@ -1151,7 +1151,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     setState(() {
       _innings=nextInnings;_teamABatting=nextTeamABatting;_events=[];_superBall=false;_currentInningsCompleted=false;
       _striker.clear();_nonStriker.clear();_bowler.clear();_strikerPlayerId=null;_nonStrikerPlayerId=null;_bowlerPlayerId=null;
-      _lineupReady=false;_replacementPending=false;
+      _lineupReady=false;_replacementPending=false;_lastRecordedEventId=null;
     });
     await _load();
     if(mounted && _innings==2 && !_isSuperOver)await _refreshTarget();
