@@ -167,7 +167,7 @@ class _SixerHomePageState extends State<SixerHomePage> {
       var detail = match['status']=='scheduled' ? 'Scheduled match' : 'Waiting for first ball';
       final lastScore = inningsByNumber[lastInnings];
       final oversLimit=match['overs_per_innings'] as int? ?? 10;
-      final inningsClosed=lastScore!=null && (lastScore['balls']! >= oversLimit*6 || lastScore['wickets']! >= 10);
+      final inningsClosed=lastScore!=null && (lastScore['balls']! >= oversLimit*6 || lastScore['wickets']! >= (match['wickets_limit'] as int? ?? 10));
       if(match['status']=='live' && lastScore!=null && inningsClosed) {
         label='STUMPS'; detail='Innings break';
       } else if(match['status']=='live' && lastInnings==1 && lastScore!=null) {
