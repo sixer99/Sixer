@@ -223,37 +223,51 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
   }
 
   Future<void> _chooseOpeningLineup() async {
-    final battingSquad = _teamABatting ? _teamASquad : _teamBSquad;
-    final bowlingSquad = _teamABatting ? _teamBSquad : _teamASquad;
-    if (battingSquad.length < 2 || bowlingSquad.isEmpty) {
+    final battingSquad=_teamABatting?_teamASquad:_teamBSquad;
+    final bowlingSquad=_teamABatting?_teamBSquad:_teamASquad;
+    final battingRecent=_teamABatting?_teamARecentIds:_teamBRecentIds;
+    final bowlingRecent=_teamABatting?_teamBRecentIds:_teamARecentIds;
+    if(battingSquad.length<2 || bowlingSquad.isEmpty){
       _show('Squad selection is required. Add at least 2 players to the batting team and 1 player to the bowling team in Manage Teams > Squad, then open scoring again.');
-      if (mounted) Navigator.pop(context);
-      return;
+      if(mounted)Navigator.pop(context);return;
     }
-    String? strikerId = battingSquad[0]['id'].toString();
-    String? nonStrikerId = battingSquad[1]['id'].toString();
-    String? bowlerId = bowlingSquad[0]['id'].toString();
-    final selected = await showDialog<bool>(context: context, barrierDismissible: false, builder: (ctx) => StatefulBuilder(builder: (ctx, setDialogState) => AlertDialog(
-      title: const Text('Select Opening Players'),
-      content: SizedBox(width: 420, child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Text('Batting: ${_battingName}', style: const TextStyle(fontWeight: FontWeight.bold)),
-        DropdownButtonFormField<String>(value: strikerId, decoration: const InputDecoration(labelText: 'Opening Batsman 1 *'), items: battingSquad.map((p)=>DropdownMenuItem(value:p['id'].toString(),child:Text(p['player_name'].toString()))).toList(), onChanged:(v)=>setDialogState(() { strikerId=v; if (nonStrikerId==v) nonStrikerId=battingSquad.firstWhere((p)=>p['id'].toString()!=v)['id'].toString(); })),
-        DropdownButtonFormField<String>(value: nonStrikerId, decoration: const InputDecoration(labelText: 'Opening Batsman 2 *'), items: battingSquad.where((p)=>p['id'].toString()!=strikerId).map((p)=>DropdownMenuItem(value:p['id'].toString(),child:Text(p['player_name'].toString()))).toList(), onChanged:(v)=>setDialogState(()=>nonStrikerId=v)),
-        Text('Bowling: ${_teamABatting ? widget.teamBName : widget.teamAName}', style: const TextStyle(fontWeight: FontWeight.bold)),
-        DropdownButtonFormField<String>(value: bowlerId, decoration: const InputDecoration(labelText: 'Opening Bowler *'), items: bowlingSquad.map((p)=>DropdownMenuItem(value:p['id'].toString(),child:Text(p['player_name'].toString()))).toList(), onChanged:(v)=>setDialogState(()=>bowlerId=v)),
+    String? strikerId=battingSquad[0]['id'].toString();
+    String? nonStrikerId=battingSquad[1]['id'].toString();
+    String? bowlerId=bowlingSquad[0]['id'].toString();
+    final selected=await showDialog<bool>(context:context,barrierDismissible:false,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialogState)=>AlertDialog(
+      title:const Text('Select Opening Players'),
+      content:SizedBox(width:440,child:Column(mainAxisSize:MainAxisSize.min,children:[
+        Text('Batting: $_battingName',style:const TextStyle(fontWeight:FontWeight.bold)),
+        const SizedBox(height:8),
+        OutlinedButton.icon(
+          icon:const Icon(Icons.person_search),
+          label:Text('Opening Batsman 1 *\n${battingSquad.firstWhere((p)=>p['id'].toString()==strikerId)['player_name']}'),
+          onPressed:() async {final id=await _pickSquadPlayer(battingSquad,title:'Opening Batsman 1',excludedIds:{if(nonStrikerId!=null)nonStrikerId!},recentIds:battingRecent);if(id!=null)setDialogState(()=>strikerId=id);},
+        ),
+        OutlinedButton.icon(
+          icon:const Icon(Icons.person_search),
+          label:Text('Opening Batsman 2 *\n${battingSquad.firstWhere((p)=>p['id'].toString()==nonStrikerId)['player_name']}'),
+          onPressed:() async {final id=await _pickSquadPlayer(battingSquad,title:'Opening Batsman 2',excludedIds:{if(strikerId!=null)strikerId!},recentIds:battingRecent);if(id!=null)setDialogState(()=>nonStrikerId=id);},
+        ),
+        const SizedBox(height:8),
+        Text('Bowling: ${_teamABatting?widget.teamBName:widget.teamAName}',style:const TextStyle(fontWeight:FontWeight.bold)),
+        OutlinedButton.icon(
+          icon:const Icon(Icons.sports_cricket),
+          label:Text('Opening Bowler *\n${bowlingSquad.firstWhere((p)=>p['id'].toString()==bowlerId)['player_name']}'),
+          onPressed:() async {final id=await _pickSquadPlayer(bowlingSquad,title:'Opening Bowler',recentIds:bowlingRecent);if(id!=null)setDialogState(()=>bowlerId=id);},
+        ),
       ])),
-      actions: [FilledButton(onPressed: strikerId != null && nonStrikerId != null && bowlerId != null && strikerId != nonStrikerId ? ()=>Navigator.pop(ctx,true) : null, child: const Text('Start Scoring'))],
+      actions:[FilledButton(onPressed:strikerId!=null&&nonStrikerId!=null&&bowlerId!=null&&strikerId!=nonStrikerId?()=>Navigator.pop(ctx,true):null,child:const Text('Start Scoring'))],
     )));
-    if (selected != true || !mounted) return;
-    final striker = battingSquad.firstWhere((p)=>p['id'].toString()==strikerId);
-    final nonStriker = battingSquad.firstWhere((p)=>p['id'].toString()==nonStrikerId);
-    final bowler = bowlingSquad.firstWhere((p)=>p['id'].toString()==bowlerId);
-    setState(() {
-      _striker.text = striker['player_name'].toString(); _strikerPlayerId = strikerId;
-      _nonStriker.text = nonStriker['player_name'].toString(); _nonStrikerPlayerId = nonStrikerId;
-      _bowler.text = bowler['player_name'].toString(); _bowlerPlayerId = bowlerId;
-      _lineupReady = true;
-      _replacementPending = false;
+    if(selected!=true||!mounted)return;
+    final striker=battingSquad.firstWhere((p)=>p['id'].toString()==strikerId);
+    final nonStriker=battingSquad.firstWhere((p)=>p['id'].toString()==nonStrikerId);
+    final bowler=bowlingSquad.firstWhere((p)=>p['id'].toString()==bowlerId);
+    setState(()=>{
+      _striker.text=striker['player_name'].toString();_strikerPlayerId=strikerId;
+      _nonStriker.text=nonStriker['player_name'].toString();_nonStrikerPlayerId=nonStrikerId;
+      _bowler.text=bowler['player_name'].toString();_bowlerPlayerId=bowlerId;
+      _lineupReady=true;_replacementPending=false;
     });
   }
 
