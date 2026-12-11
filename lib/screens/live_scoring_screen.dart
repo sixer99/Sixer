@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../services/supabase_match_service.dart';
+import '../services/supabase_player_service.dart';
 
 class LiveScoringScreen extends StatefulWidget {
   final String matchId;
@@ -31,9 +32,16 @@ class LiveScoringScreen extends StatefulWidget {
 
 class _LiveScoringScreenState extends State<LiveScoringScreen> {
   final _service = SupabaseMatchService();
-  final _striker = TextEditingController(text: 'Batsman 1');
-  final _nonStriker = TextEditingController(text: 'Batsman 2');
-  final _bowler = TextEditingController(text: 'Bowler 1');
+  final _playerService = SupabasePlayerService();
+  final _striker = TextEditingController();
+  final _nonStriker = TextEditingController();
+  final _bowler = TextEditingController();
+  List<Map<String, dynamic>> _teamASquad = [];
+  List<Map<String, dynamic>> _teamBSquad = [];
+  String? _strikerPlayerId;
+  String? _nonStrikerPlayerId;
+  String? _bowlerPlayerId;
+  bool _lineupReady = false;
   List<Map<String, dynamic>> _events = [];
   int _innings = 1;
   bool _teamABatting = true;
@@ -94,6 +102,101 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
   }
 
 
+  Future<void> _prepareLineup() async {
+    try {
+      final squads = await Future.wait([
+        _playerService.getTeamSquad(widget.teamAId),
+        _playerService.getTeamSquad(widget.teamBId),
+      ]);
+      if (!mounted) return;
+      setState(() { _teamASquad = squads[0]; _teamBSquad = squads[1]; });
+      await _load();
+      if (!mounted) return;
+      if (_events.isEmpty) {
+        await _chooseOpeningLineup();
+      } else {
+        final last = _events.last;
+        _striker.text = (last['striker_name'] ?? '').toString();
+        _nonStriker.text = (last['non_striker_name'] ?? '').toString();
+        _bowler.text = (last['bowler_name'] ?? '').toString();
+        _strikerPlayerId = last['striker_player_id']?.toString();
+        _nonStrikerPlayerId = last['non_striker_player_id']?.toString();
+        _bowlerPlayerId = last['bowler_player_id']?.toString();
+        _lineupReady = true;
+        if (last['is_wicket'] == true) await _selectReplacementForDismissal(last);
+      }
+    } catch (e) {
+      _show('Unable to load team squads: $e');
+    }
+  }
+
+  Future<void> _chooseOpeningLineup() async {
+    final battingSquad = _teamABatting ? _teamASquad : _teamBSquad;
+    final bowlingSquad = _teamABatting ? _teamBSquad : _teamASquad;
+    if (battingSquad.length < 2 || bowlingSquad.isEmpty) {
+      _show('Squad selection is required. Add at least 2 players to the batting team and 1 player to the bowling team in Manage Teams > Squad, then open scoring again.');
+      if (mounted) Navigator.pop(context);
+      return;
+    }
+    String? strikerId = battingSquad[0]['id'].toString();
+    String? nonStrikerId = battingSquad[1]['id'].toString();
+    String? bowlerId = bowlingSquad[0]['id'].toString();
+    final selected = await showDialog<bool>(context: context, barrierDismissible: false, builder: (ctx) => StatefulBuilder(builder: (ctx, setDialogState) => AlertDialog(
+      title: const Text('Select Opening Players'),
+      content: SizedBox(width: 420, child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Text('Batting: ${_battingName}', style: const TextStyle(fontWeight: FontWeight.bold)),
+        DropdownButtonFormField<String>(value: strikerId, decoration: const InputDecoration(labelText: 'Opening Batsman 1 *'), items: battingSquad.map((p)=>DropdownMenuItem(value:p['id'].toString(),child:Text(p['player_name'].toString()))).toList(), onChanged:(v)=>setDialogState(()=>strikerId=v)),
+        DropdownButtonFormField<String>(value: nonStrikerId, decoration: const InputDecoration(labelText: 'Opening Batsman 2 *'), items: battingSquad.where((p)=>p['id'].toString()!=strikerId).map((p)=>DropdownMenuItem(value:p['id'].toString(),child:Text(p['player_name'].toString()))).toList(), onChanged:(v)=>setDialogState(()=>nonStrikerId=v)),
+        Text('Bowling: ${_teamABatting ? widget.teamBName : widget.teamAName}', style: const TextStyle(fontWeight: FontWeight.bold)),
+        DropdownButtonFormField<String>(value: bowlerId, decoration: const InputDecoration(labelText: 'Opening Bowler *'), items: bowlingSquad.map((p)=>DropdownMenuItem(value:p['id'].toString(),child:Text(p['player_name'].toString()))).toList(), onChanged:(v)=>setDialogState(()=>bowlerId=v)),
+      ])),
+      actions: [FilledButton(onPressed: strikerId != null && nonStrikerId != null && bowlerId != null && strikerId != nonStrikerId ? ()=>Navigator.pop(ctx,true) : null, child: const Text('Start Scoring'))],
+    )));
+    if (selected != true || !mounted) return;
+    final striker = battingSquad.firstWhere((p)=>p['id'].toString()==strikerId);
+    final nonStriker = battingSquad.firstWhere((p)=>p['id'].toString()==nonStrikerId);
+    final bowler = bowlingSquad.firstWhere((p)=>p['id'].toString()==bowlerId);
+    setState(() {
+      _striker.text = striker['player_name'].toString(); _strikerPlayerId = strikerId;
+      _nonStriker.text = nonStriker['player_name'].toString(); _nonStrikerPlayerId = nonStrikerId;
+      _bowler.text = bowler['player_name'].toString(); _bowlerPlayerId = bowlerId;
+      _lineupReady = true;
+    });
+  }
+
+  Future<void> _selectReplacementForDismissal(Map<String, dynamic> event) async {
+    final dismissedId = event['dismissed_batter_player_id']?.toString();
+    final dismissedName = (event['dismissed_batter_name'] ?? '').toString();
+    if (dismissedId == null || dismissedId.isEmpty) {
+      _show('Choose the dismissed batter and replacement before continuing scoring.');
+      return;
+    }
+    final battingSquad = _teamABatting ? _teamASquad : _teamBSquad;
+    final alreadyDismissed = _events.where((e)=>e['is_wicket']==true).map((e)=>e['dismissed_batter_player_id']?.toString()).whereType<String>().toSet();
+    final currentIds = {_strikerPlayerId, _nonStrikerPlayerId};
+    final available = battingSquad.where((p) {
+      final id=p['id'].toString();
+      return !alreadyDismissed.contains(id) && (!currentIds.contains(id) || id==dismissedId);
+    }).toList();
+    if (available.isEmpty) { _show('No eligible replacement remains in this squad. Add the remaining players to the team squad.'); return; }
+    String? replacementId = available.first['id'].toString();
+    final chosen = await showDialog<bool>(context: context, barrierDismissible: false, builder: (ctx)=>StatefulBuilder(builder:(ctx,setDialogState)=>AlertDialog(
+      title: const Text('Select New Batsman'),
+      content: TextFormField(readOnly:true, controller:TextEditingController(text: dismissedName), decoration:const InputDecoration(labelText:'Dismissed Batsman')),
+      actions: [
+        DropdownButton<String>(value:replacementId, items:available.map((p)=>DropdownMenuItem(value:p['id'].toString(),child:Text(p['player_name'].toString()))).toList(), onChanged:(v)=>setDialogState(()=>replacementId=v)),
+        FilledButton(onPressed:replacementId==null?null:()=>Navigator.pop(ctx,true),child:const Text('Confirm Replacement')),
+      ],
+    )));
+    if (chosen != true || !mounted || replacementId==null) return;
+    final replacement=available.firstWhere((p)=>p['id'].toString()==replacementId);
+    setState(() {
+      if (_strikerPlayerId==dismissedId) { _strikerPlayerId=replacementId; _striker.text=replacement['player_name'].toString(); }
+      else if (_nonStrikerPlayerId==dismissedId) { _nonStrikerPlayerId=replacementId; _nonStriker.text=replacement['player_name'].toString(); }
+      else { _show('Dismissed batter could not be matched to the active pair.'); }
+    });
+  }
+
   Future<void> _load() async {
     setState(() => _busy = true);
     try {
@@ -113,8 +216,12 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
 
   Future<void> _record({int runs = 0, String extra = 'none', int extras = 0,
     bool wicket = false, int penalty = 0, String? wicketType, bool? superBallDelivery,
-    bool boundary = false, String? note}) async {
+    bool boundary = false, String? note, String? dismissedBatterId, String? dismissedBatterName}) async {
     if (_busy) return;
+    if (!_lineupReady || _strikerPlayerId == null || _nonStrikerPlayerId == null || _bowlerPlayerId == null) {
+      _show('Select opening players or replacement batsman before scoring.');
+      return;
+    }
     if (_striker.text.trim().isEmpty || _nonStriker.text.trim().isEmpty ||
         _bowler.text.trim().isEmpty) {
       _show('Please enter batter and bowler names.');
@@ -152,6 +259,11 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
         isSuperOver: _isSuperOver,
         penaltyRuns: penalty,
         note: note ?? (boundary ? 'boundary_$runs' : null),
+        strikerPlayerId: _strikerPlayerId,
+        nonStrikerPlayerId: _nonStrikerPlayerId,
+        bowlerPlayerId: _bowlerPlayerId,
+        dismissedBatterPlayerId: dismissedBatterId,
+        dismissedBatterName: dismissedBatterName,
       );
       final data = await _service.getBallEvents(widget.matchId, _innings, isSuperOver: _isSuperOver);
       final isLegalDelivery = !['wide', 'no_ball'].contains(extra);
@@ -246,6 +358,16 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
   Future<void> _wicket() async {
     final dismissal = await _selectWicketType();
     if (dismissal == null || !mounted) return;
+    final outId = await showDialog<String>(context: context, builder: (ctx)=>AlertDialog(
+      title: const Text('Select dismissed batsman'),
+      content: const Text('Choose which batter is out.'),
+      actions: [
+        TextButton(onPressed:()=>Navigator.pop(ctx,_strikerPlayerId), child:Text('Striker: ${_striker.text}')),
+        TextButton(onPressed:()=>Navigator.pop(ctx,_nonStrikerPlayerId), child:Text('Non-striker: ${_nonStriker.text}')),
+      ],
+    ));
+    if (outId==null || !mounted) return;
+    final outPlayer = (_teamABatting ? _teamASquad : _teamBSquad).firstWhere((p)=>p['id'].toString()==outId);
     // A wicket on a Super Ball uses its own mandatory 1–6 penalty selection.
     if (_superBall && widget.superBallEnabled) {
       final deduction = await _selectPenaltyRuns(
@@ -258,11 +380,15 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
         penalty: deduction,
         wicketType: dismissal,
         superBallDelivery: true,
+        dismissedBatterId: outId,
+        dismissedBatterName: outPlayer['player_name'].toString(),
       );
+      if (_events.isNotEmpty && _events.last['is_wicket']==true) await _selectReplacementForDismissal(_events.last);
       return;
     }
 
-    await _record(wicket: true, wicketType: dismissal, superBallDelivery: false);
+    await _record(wicket: true, wicketType: dismissal, superBallDelivery: false, dismissedBatterId: outId, dismissedBatterName: outPlayer['player_name'].toString());
+    if (_events.isNotEmpty && _events.last['is_wicket']==true) await _selectReplacementForDismissal(_events.last);
   }
 
   Future<void> _outWithPenalty() async {
@@ -274,12 +400,14 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
       prompt: 'Select 1–6 runs to deduct from the team total.',
     );
     if (deduction == null || !mounted) return;
-    await _record(
-      wicket: true,
-      penalty: deduction,
-      wicketType: dismissal,
-      superBallDelivery: false,
-    );
+    final outId = await showDialog<String>(context: context, builder: (ctx)=>AlertDialog(
+      title: const Text('Select dismissed batsman'), content: const Text('Choose which batter is out.'),
+      actions: [TextButton(onPressed:()=>Navigator.pop(ctx,_strikerPlayerId),child:Text('Striker: ${_striker.text}')),TextButton(onPressed:()=>Navigator.pop(ctx,_nonStrikerPlayerId),child:Text('Non-striker: ${_nonStriker.text'))],
+    ));
+    if (outId==null || !mounted) return;
+    final outPlayer = (_teamABatting ? _teamASquad : _teamBSquad).firstWhere((p)=>p['id'].toString()==outId);
+    await _record(wicket: true, penalty: deduction, wicketType: dismissal, superBallDelivery: false, dismissedBatterId: outId, dismissedBatterName: outPlayer['player_name'].toString());
+    if (_events.isNotEmpty && _events.last['is_wicket']==true) await _selectReplacementForDismissal(_events.last);
   }
 
   Future<void> _manualRuns(int amount) async {
@@ -505,6 +633,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
       _superBall = false;
     });
     await _load();
+    if (mounted && _events.isEmpty) await _chooseOpeningLineup();
   }
 
   @override
@@ -512,7 +641,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     super.initState();
     // Super Ball rules may be enabled for the match, but apply only when the scorer toggles this ball on.
     _superBall = false;
-    _load();
+    _prepareLineup();
   }
 
   @override
