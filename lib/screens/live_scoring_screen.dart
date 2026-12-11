@@ -695,11 +695,10 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
         actions:[TextButton(onPressed:()=>Navigator.pop(ctx,null),child:const Text('Cancel')),FilledButton(onPressed:replacementId==null?null:()=>Navigator.pop(ctx,replacementId),child:const Text('Select'))],
       )));
       if(id==null || !mounted)return;
-      final oldBowlerId=_bowlerPlayerId,oldBowlerName=_bowler.text;
       await _record(wicket:false,countsAsLegalBall:false,note:'retired_hurt_bowler',allowAfterInningsLimit:true);
       if(_events.isNotEmpty && _events.last['note']=='retired_hurt_bowler'){
         final replacement=available.firstWhere((p)=>p['id'].toString()==id);
-        setState(()=>{_bowlerPlayerId=id;_bowler.text=replacement['player_name'].toString();});
+        setState(() { _bowlerPlayerId=id; _bowler.text=replacement['player_name'].toString(); });
       }
     }
   }
