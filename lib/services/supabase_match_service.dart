@@ -13,6 +13,13 @@ class SupabaseMatchService {
     return (rows as List).map((row) => Map<String, dynamic>.from(row)).toList();
   }
 
+  Future<void> cancelScheduledMatch(String matchId) async {
+    await _client.from('matches').update({
+      'status': 'abandoned',
+      'updated_at': DateTime.now().toUtc().toIso8601String(),
+    }).eq('id', matchId).eq('status', 'scheduled');
+  }
+
   Future<Map<String, dynamic>> getMatch(String matchId) async {
     final row = await _client.from('matches')
         .select('id,status,match_format,overs_per_innings,innings_per_team,motm_player_id,motm_player_name,toss_winner_team_id,toss_decision,super_ball_enabled,out_penalty_enabled')
