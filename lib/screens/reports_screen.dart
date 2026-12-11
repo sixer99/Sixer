@@ -431,6 +431,61 @@ class _ReportsScreenState extends State<ReportsScreen> {
     return stats.values.toList()..sort((a,b)=>(b['runs'] as int).compareTo(a['runs'] as int));
   }
 
+  Future<String> _resultLabelForMatch(Map<String,dynamic> match,Map<String,dynamic> data) async {
+    final status=(match['status']??'scheduled').toString();
+    if(status=='abandoned')return 'No Result';
+    if(status=='scheduled')return 'Upcoming';
+    if(status=='live')return 'Live';
+    final teamAId=match['team_a_id'].toString(),teamBId=match['team_b_id'].toString();
+    final teamAName=_teamNames[teamAId]??'Team A',teamBName=_teamNames[teamBId]??'Team B';
+    if(match['result_type']=='walkover'){
+      final winner=match['walkover_winner_team_id']?.toString();
+      return '${winner==teamAId?teamAName:teamBName} • W/O';
+    }
+    final totals=data['teamTotals'] as Map<String,Map<String,int>>;
+    final a=totals[teamAId]??{'runs':0,'wickets':0,'balls':0};
+    final b=totals[teamBId]??{'runs':0,'wickets':0,'balls':0};
+    if((match['innings_per_team'] as int? ?? 1)==1){
+      final corrected=await _matches.getTargetCorrection(match['id'].toString(),2);
+      final second=(data['innings'] as List<Map<String,dynamic>>).where((i)=>i['innings']==2).toList();
+      if(corrected!=null && second.isNotEmpty){
+        final chasingId=second.first['teamId'].toString();
+        final otherId=chasingId==teamAId?teamBId:teamAId;
+        final chase=totals[chasingId]??{'runs':0,'wickets':0,'balls':0};
+        final winnerId=chase['runs']!>=corrected?chasingId:otherId;
+        if(winnerId==chasingId){
+          final wicketsLeft=(match['wickets_limit'] as int? ?? 10)-chase['wickets']!;
+          return '${winnerId==teamAId?teamAName:teamBName} won by $wicketsLeft wickets (corrected target)';
+        }
+        return '${winnerId==teamAId?teamAName:teamBName} won by ${corrected-chase['runs']!} runs (corrected target)';
+      }
+    }
+    if(a['runs']!==b['runs']!){
+      final winnerId=a['runs']!>b['runs']!?teamAId:teamBId;
+      final winnerName=winnerId==teamAId?teamAName:teamBName;
+      final battingFirst=match['batting_first_team_id']?.toString();
+      final firstId=battingFirst??teamAId;
+      final chasingId=firstId==teamAId?teamBId:teamAId;
+      if(winnerId==chasingId){
+        final wicketsLost=winnerId==teamAId?a['wickets']!:b['wickets']!;
+        return '$winnerName won by ${(match['wickets_limit'] as int? ?? 10)-wicketsLost} wickets';
+      }
+      return '$winnerName won by ${(a['runs']!-b['runs']!).abs()} runs';
+    }
+    for(var round=5;;round+=2){
+      final first=await _matches.getBallEvents(match['id'].toString(),round,isSuperOver:true);
+      final second=await _matches.getBallEvents(match['id'].toString(),round+1,isSuperOver:true);
+      if(first.isEmpty||second.isEmpty)break;
+      int score(List<Map<String,dynamic>> events)=>events.fold<int>(0,(sum,e)=>sum+(e['batter_runs'] as int? ?? 0)+(e['extra_runs'] as int? ?? 0)-(e['penalty_runs'] as int? ?? 0));
+      final firstRuns=score(first),secondRuns=score(second);
+      if(firstRuns!=secondRuns){
+        final winnerId=firstRuns>secondRuns?first.first['batting_team_id'].toString():second.first['batting_team_id'].toString();
+        return '${winnerId==teamAId?teamAName:teamBName} won in Super Over';
+      }
+    }
+    return 'Match tied';
+  }
+
   Future<void> _exportTournamentResultsExcel() async {
     final workbook=Excel.createExcel();workbook.rename('Sheet1','Match Results');
     final sheet=workbook['Match Results'];
