@@ -53,7 +53,7 @@ class _MatchResultsScreenState extends State<MatchResultsScreen> {
       if (!mounted) return;
       setState(() {
         // Match Results should list only finished matches; live and scheduled matches belong in their own views.
-        _matches = matches.where((match) => match['status'] == 'completed').toList();
+        _matches = matches.where((match) => ['completed', 'abandoned'].contains(match['status'])).toList();
         _scoreFutures.clear();
         _teamNames = {for (final team in teams) team['teamId'].toString(): team['teamName'].toString()};
         _loading = false;
@@ -163,7 +163,8 @@ class _MatchResultsScreenState extends State<MatchResultsScreen> {
                                   final teamAName = _teamNames[teamAId] ?? 'Team A';
                                   final teamBName = _teamNames[teamBId] ?? 'Team B';
                                   final inningsPerTeam = match['innings_per_team'] as int? ?? 1;
-                                  final scoreFuture = _scoreFutures.putIfAbsent(matchId, () => _scoresForMatch(matchId, inningsPerTeam));
+                                  final isAbandoned = match['status'] == 'abandoned';
+                                  final scoreFuture = isAbandoned ? null : _scoreFutures.putIfAbsent(matchId, () => _scoresForMatch(matchId, inningsPerTeam));
                                   return Card(
                                     margin: const EdgeInsets.only(bottom: 12),
                                     child: Padding(
@@ -173,8 +174,9 @@ class _MatchResultsScreenState extends State<MatchResultsScreen> {
                                           style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
                                         const SizedBox(height: 6),
                                         Text('Status: ${match['status']}  •  ${match['match_format']}'),
+                                        if (isAbandoned) const Padding(padding: EdgeInsets.only(top: 8), child: Text('No Result — match abandoned', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.orange))),
                                         const Divider(),
-                                        FutureBuilder<Map<String, Map<String, int>>>(
+                                        if (!isAbandoned) if (!isAbandoned) if (!isAbandoned) FutureBuilder<Map<String, Map<String, int>>>(
                                           future: scoreFuture,
                                           builder: (context, snapshot) => Text(
                                             '$teamAName  ${snapshot.hasData ? '${snapshot.data![teamAId]?['runs'] ?? 0}/${snapshot.data![teamAId]?['wickets'] ?? 0}  (${_overs(snapshot.data![teamAId]?['balls'] ?? 0)})' : 'Loading score…'}',
