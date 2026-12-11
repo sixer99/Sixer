@@ -379,7 +379,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
       strikerPlayerId:_strikerPlayerId,strikerName:_striker.text.trim(),
       nonStrikerPlayerId:_nonStrikerPlayerId,nonStrikerName:_nonStriker.text.trim(),
       bowlerPlayerId:_bowlerPlayerId,bowlerName:_bowler.text.trim(),
-      saveAsOpening:saveAsOpening,clearOpening:clearOpening,
+      saveAsOpening:saveAsOpening||((eventId==null&&_lastRecordedEventId==null&&_events.isEmpty)&&!clearOpening),clearOpening:clearOpening,
     );
     final snapshotId=eventId??_lastRecordedEventId;
     if(snapshotId!=null&&snapshotId.isNotEmpty){
