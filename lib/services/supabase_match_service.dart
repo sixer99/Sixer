@@ -7,10 +7,25 @@ class SupabaseMatchService {
   Future<List<Map<String, dynamic>>> getMatches(String tournamentId) async {
     final rows = await _client
         .from('matches')
-        .select('id, tournament_id, team_a_id, team_b_id, match_name, match_format, overs_per_innings, innings_per_team, status, match_stage, toss_winner_team_id, toss_decision, super_ball_enabled, out_penalty_enabled, created_at')
+        .select('id, tournament_id, team_a_id, team_b_id, match_name, match_format, overs_per_innings, innings_per_team, status, match_stage, toss_winner_team_id, toss_decision, super_ball_enabled, out_penalty_enabled, motm_player_id, motm_player_name, created_at')
         .eq('tournament_id', tournamentId)
         .order('created_at', ascending: false);
     return (rows as List).map((row) => Map<String, dynamic>.from(row)).toList();
+  }
+
+  Future<Map<String, dynamic>> getMatch(String matchId) async {
+    final row = await _client.from('matches')
+        .select('id,status,match_format,overs_per_innings,innings_per_team,motm_player_id,motm_player_name,toss_winner_team_id,toss_decision,super_ball_enabled,out_penalty_enabled')
+        .eq('id', matchId).single();
+    return Map<String, dynamic>.from(row);
+  }
+
+  Future<void> updateManOfTheMatch(String matchId, {String? playerId, required String playerName}) async {
+    await _client.from('matches').update({
+      'motm_player_id': playerId,
+      'motm_player_name': playerName,
+      'updated_at': DateTime.now().toUtc().toIso8601String(),
+    }).eq('id', matchId);
   }
 
   Future<String> createMatch({
