@@ -3,9 +3,11 @@ import '../services/supabase_tournament_service.dart';
 import '../services/supabase_match_service.dart';
 import '../services/supabase_team_group_service.dart';
 import 'public_match_details_screen.dart';
+import 'live_scoring_screen.dart';
 
 class MatchResultsScreen extends StatefulWidget {
-  const MatchResultsScreen({super.key});
+  final bool readOnly;
+  const MatchResultsScreen({super.key, this.readOnly = false});
 
   @override
   State<MatchResultsScreen> createState() => _MatchResultsScreenState();
@@ -210,21 +212,62 @@ class _MatchResultsScreenState extends State<MatchResultsScreen> {
                                               : const Text('Calculating match result…'),
                                         ),
                                         const SizedBox(height: 8),
-                                        OutlinedButton.icon(
-                                          icon: const Icon(Icons.scoreboard),
-                                          label: const Text('View Complete Scorecard'),
-                                          onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => PublicMatchDetailsScreen(
-                                            matchId: matchId,
-                                            teamAId: teamAId,
-                                            teamBId: teamBId,
-                                            teamAName: teamAName,
-                                            teamBName: teamBName,
-                                            matchFormat: (match['match_format'] ?? 'Other').toString(),
-                                            matchStatus: (match['status'] ?? 'completed').toString(),
-                                            oversLimit: match['overs_per_innings'] as int? ?? 10,
-                                            inningsPerTeam: inningsPerTeam,
-                                          ))),
-                                        ),
+                                        Wrap(spacing: 8, runSpacing: 8, children: [
+                                          OutlinedButton.icon(
+                                            icon: const Icon(Icons.scoreboard),
+                                            label: const Text('View Complete Scorecard'),
+                                            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => PublicMatchDetailsScreen(
+                                              matchId: matchId,
+                                              teamAId: teamAId,
+                                              teamBId: teamBId,
+                                              teamAName: teamAName,
+                                              teamBName: teamBName,
+                                              matchFormat: (match['match_format'] ?? 'Other').toString(),
+                                              matchStatus: (match['status'] ?? 'completed').toString(),
+                                              oversLimit: match['overs_per_innings'] as int? ?? 10,
+                                              inningsPerTeam: inningsPerTeam,
+                                            ))),
+                                          ),
+                                          if (!widget.readOnly)
+                                            OutlinedButton.icon(
+                                              icon: const Icon(Icons.edit_note),
+                                              label: const Text('Edit Scoring / Result'),
+                                              onPressed: () async {
+                                                var editInnings = 1;
+                                                var editIsSuperOver = false;
+                                                Map<String, dynamic>? lastEvent;
+                                                for (var n = 1; n <= inningsPerTeam * 2; n++) {
+                                                  final events = await _matchesService.getBallEvents(matchId, n, isSuperOver: false);
+                                                  if (events.isNotEmpty) { editInnings = n; lastEvent = events.last; }
+                                                }
+                                                for (var n = 5; ; n++) {
+                                                  final events = await _matchesService.getBallEvents(matchId, n, isSuperOver: true);
+                                                  if (events.isEmpty) break;
+                                                  editInnings = n; editIsSuperOver = true; lastEvent = events.last;
+                                                }
+                                                final tossWinner = match['toss_winner_team_id']?.toString();
+                                                final tossDecision = (match['toss_decision'] ?? 'bat').toString();
+                                                final defaultTeamABatting = (tossWinner == teamAId && tossDecision == 'bat') || (tossWinner == teamBId && tossDecision == 'bowl');
+                                                final teamABatting = lastEvent == null ? defaultTeamABatting : lastEvent['batting_team_id']?.toString() == teamAId;
+                                                if (!mounted) return;
+                                                await Navigator.push(context, MaterialPageRoute(builder: (_) => LiveScoringScreen(
+                                                  matchId: matchId,
+                                                  teamAId: teamAId,
+                                                  teamBId: teamBId,
+                                                  teamAName: teamAName,
+                                                  teamBName: teamBName,
+                                                  oversLimit: match['overs_per_innings'] as int? ?? 10,
+                                                  inningsPerTeam: inningsPerTeam,
+                                                  superBallEnabled: match['super_ball_enabled'] == true,
+                                                  outPenaltyEnabled: match['out_penalty_enabled'] == true,
+                                                  initialTeamABatting: teamABatting,
+                                                  initialInnings: editInnings,
+                                                  initialIsSuperOver: editIsSuperOver,
+                                                )));
+                                                if (mounted && _selectedTournament != null) await _loadTournamentMatches(_selectedTournament!);
+                                              },
+                                            ),
+                                        ]),
                                       ]),
                                     ),
                                   );
