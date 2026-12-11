@@ -58,6 +58,70 @@ class _LiveMatchesScreenState extends State<LiveMatchesScreen> {
   Future<void> _openMatch(Map<String, dynamic> match) async {
     final teamAId = match['team_a_id'].toString();
     final teamBId = match['team_b_id'].toString();
+    final inningsPerTeam=match['innings_per_team'] as int? ?? 1;
+    final maxRegularInnings=inningsPerTeam*2;
+    final oversLimit=match['overs_per_innings'] as int? ?? 10;
+    final tossWinner=match['toss_winner_team_id']?.toString();
+    final tossDecision=(match['toss_decision']??'bat').toString();
+    var initialTeamABatting=(tossWinner==teamAId&&tossDecision=='bat')||(tossWinner==teamBId&&tossDecision=='bowl');
+    var initialInnings=1;
+    var initialIsSuperOver=false;
+    Map<String,dynamic>? lastEvent;
+    for(var innings=1;innings<=maxRegularInnings;innings++){
+      final events=await _matchService.getBallEvents(match['id'].toString(),innings,isSuperOver:false);
+      if(events.isEmpty)continue;
+      initialInnings=innings;lastEvent=events.last;
+      initialTeamABatting=lastEvent['batting_team_id']?.toString()==teamAId;
+    }
+    if(!widget.readOnly && match['status']=='live' && lastEvent!=null && initialInnings<maxRegularInnings){
+      final regularEvents=await _matchService.getBallEvents(match['id'].toString(),initialInnings,isSuperOver:false);
+      final legalBalls=regularEvents.where((e)=>e['counts_as_legal_ball']==true).length;
+      final wickets=regularEvents.where((e)=>e['is_wicket']==true).length;
+      if(legalBalls>=oversLimit*6 || wickets>=10){
+        initialInnings++;
+        initialTeamABatting=!initialTeamABatting;
+        lastEvent=null;
+      }
+    }
+    if(!widget.readOnly && match['status']=='live'){
+      for(var roundStart=5;;roundStart+=2){
+        final first=await _matchService.getBallEvents(match['id'].toString(),roundStart,isSuperOver:true);
+        if(first.isEmpty)break;
+        final second=await _matchService.getBallEvents(match['id'].toString(),roundStart+1,isSuperOver:true);
+        final firstTeam=first.first['batting_team_id']?.toString();
+        final firstRuns=first.fold<int>(0,(sum,e)=>sum+(e['batter_runs'] as int? ?? 0)+(e['extra_runs'] as int? ?? 0)-(e['penalty_runs'] as int? ?? 0));
+        final firstBalls=first.where((e)=>e['counts_as_legal_ball']==true).length;
+        final firstWickets=first.where((e)=>e['is_wicket']==true).length;
+        if(second.isEmpty){
+          initialIsSuperOver=true;
+          if(firstBalls>=6 || firstWickets>=2){
+            initialInnings=roundStart+1;
+            initialTeamABatting=firstTeam!=teamAId;
+            lastEvent=null;
+          }else{
+            initialInnings=roundStart;
+            initialTeamABatting=firstTeam==teamAId;
+            lastEvent=first.last;
+          }
+          break;
+        }
+        final secondTeam=second.first['batting_team_id']?.toString();
+        final secondRuns=second.fold<int>(0,(sum,e)=>sum+(e['batter_runs'] as int? ?? 0)+(e['extra_runs'] as int? ?? 0)-(e['penalty_runs'] as int? ?? 0));
+        final secondBalls=second.where((e)=>e['counts_as_legal_ball']==true).length;
+        final secondWickets=second.where((e)=>e['is_wicket']==true).length;
+        initialIsSuperOver=true;
+        if(secondBalls<6 && secondWickets<2){
+          initialInnings=roundStart+1;initialTeamABatting=secondTeam==teamAId;lastEvent=second.last;break;
+        }
+        if(firstRuns!=secondRuns){
+          initialInnings=roundStart+1;initialTeamABatting=secondTeam==teamAId;lastEvent=second.last;break;
+        }
+        final nextRound=roundStart+2;
+        final roundNumber=((nextRound-5)~/2)+1;
+        final firstNextRoundTeamA=roundNumber.isEven;
+        initialInnings=nextRound;initialTeamABatting=firstNextRoundTeamA;lastEvent=null;break;
+      }
+    }
     if (widget.readOnly) {
       await Navigator.push(context, MaterialPageRoute(builder: (_) => PublicMatchDetailsScreen(
         matchId: match['id'].toString(),
@@ -79,10 +143,13 @@ class _LiveMatchesScreenState extends State<LiveMatchesScreen> {
       teamBId: teamBId,
       teamAName: _teamNames[teamAId] ?? 'Team A',
       teamBName: _teamNames[teamBId] ?? 'Team B',
-      oversLimit: match['overs_per_innings'] as int? ?? 10,
-      inningsPerTeam: match['innings_per_team'] as int? ?? 1,
+      oversLimit: oversLimit,
+      inningsPerTeam: inningsPerTeam,
       superBallEnabled: match['super_ball_enabled'] == true,
       outPenaltyEnabled: match['out_penalty_enabled'] == true,
+      initialTeamABatting: initialTeamABatting,
+      initialInnings: initialInnings,
+      initialIsSuperOver: initialIsSuperOver,
     )));
     if (mounted) _load();
   }
