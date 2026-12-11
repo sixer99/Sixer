@@ -296,6 +296,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
       _bowler.text=bowler['player_name'].toString();_bowlerPlayerId=bowlerId;
       _lineupReady=true;_replacementPending=false;
     });
+    try{await _persistCurrentPlayers(saveAsOpening:true);}catch(e){_show('Could not save opening lineup: $e');if(mounted)setState(()=>_lineupReady=false);}
   }
 
   Future<void> _selectBowler() async {
