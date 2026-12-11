@@ -59,7 +59,7 @@ class SupabaseMatchService {
 
   Future<void> updateCurrentPlayers(String matchId,{
     String? strikerPlayerId,String? strikerName,String? nonStrikerPlayerId,String? nonStrikerName,String? bowlerPlayerId,String? bowlerName,
-    bool saveAsOpening=false,bool clearOpening=false,
+    bool saveAsOpening=false,bool clearOpening=false,int? inningsNumber,bool? isSuperOver,
   }) async {
     final values=<String,dynamic>{
       'current_striker_player_id':strikerPlayerId,'current_striker_name':strikerName,
@@ -78,6 +78,20 @@ class SupabaseMatchService {
       values['innings_start_bowler_player_id']=null;values['innings_start_bowler_name']=null;
     }
     await _client.from('matches').update(values).eq('id',matchId);
+    if(saveAsOpening&&inningsNumber!=null&&isSuperOver!=null){
+      await _client.from('match_innings_lineups').upsert({
+        'match_id':matchId,'innings_number':inningsNumber,'is_super_over':isSuperOver,
+        'striker_player_id':strikerPlayerId,'striker_name':strikerName,
+        'non_striker_player_id':nonStrikerPlayerId,'non_striker_name':nonStrikerName,
+        'bowler_player_id':bowlerPlayerId,'bowler_name':bowlerName,
+        'updated_at':DateTime.now().toUtc().toIso8601String(),
+      },onConflict:'match_id,innings_number,is_super_over');
+    }
+  }
+
+  Future<Map<String,dynamic>?> getInningsLineup(String matchId,int inningsNumber,{bool isSuperOver=false}) async {
+    final row=await _client.from('match_innings_lineups').select('*').eq('match_id',matchId).eq('innings_number',inningsNumber).eq('is_super_over',isSuperOver).maybeSingle();
+    return row==null?null:Map<String,dynamic>.from(row);
   }
 
   Future<void> updateBallEventAfterState(String eventId,{
