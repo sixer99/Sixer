@@ -171,6 +171,30 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     });
   }
 
+  Future<void> _selectBowler() async {
+    final bowlingSquad = _teamABatting ? _teamBSquad : _teamASquad;
+    if (bowlingSquad.isEmpty) {
+      _show('The bowling team has no squad players configured.');
+      return;
+    }
+    String? selectedId = _bowlerPlayerId != null && bowlingSquad.any((p)=>p['id'].toString()==_bowlerPlayerId)
+        ? _bowlerPlayerId
+        : bowlingSquad.first['id'].toString();
+    final chosenId = await showDialog<String>(context: context, builder: (ctx)=>StatefulBuilder(builder:(ctx,setDialogState)=>AlertDialog(
+      title: const Text('Select Bowler'),
+      content: DropdownButtonFormField<String>(
+        value: selectedId,
+        decoration: const InputDecoration(labelText: 'Bowler *'),
+        items: bowlingSquad.map((p)=>DropdownMenuItem(value:p['id'].toString(),child:Text(p['player_name'].toString()))).toList(),
+        onChanged:(v)=>setDialogState(()=>selectedId=v),
+      ),
+      actions: [TextButton(onPressed:()=>Navigator.pop(ctx,null),child:const Text('Cancel')),FilledButton(onPressed:selectedId==null?null:()=>Navigator.pop(ctx,selectedId),child:const Text('Select'))],
+    )));
+    if (chosenId==null || !mounted) return;
+    final player=bowlingSquad.firstWhere((p)=>p['id'].toString()==chosenId);
+    setState(() { _bowlerPlayerId=chosenId; _bowler.text=player['player_name'].toString(); });
+  }
+
   Future<void> _selectReplacementForDismissal(Map<String, dynamic> event) async {
     final dismissedId = event['dismissed_batter_player_id']?.toString();
     final dismissedName = (event['dismissed_batter_name'] ?? '').toString();
@@ -698,8 +722,8 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
           ]),
         )),
         Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(children: [
-          TextField(controller: _striker, decoration: const InputDecoration(labelText: 'Striker')),
-          TextField(controller: _nonStriker, decoration: InputDecoration(
+          TextField(controller: _striker, readOnly: true, decoration: const InputDecoration(labelText: 'Striker')),
+          TextField(controller: _nonStriker, readOnly: true, decoration: InputDecoration(
             labelText: 'Non-striker',
             helperText: 'Use the swap button to make this batter striker',
             suffixIcon: IconButton(
@@ -716,7 +740,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
               },
             ),
           )),
-          TextField(controller: _bowler, decoration: const InputDecoration(labelText: 'Bowler')),
+          TextField(controller: _bowler, readOnly: true, onTap: _selectBowler, decoration: const InputDecoration(labelText: 'Bowler', suffixIcon: Icon(Icons.edit))),
         ]))),
         if (widget.superBallEnabled)
           SwitchListTile(title: const Text('Super Ball'), subtitle: const Text('Runs scored on this ball will be doubled'),
