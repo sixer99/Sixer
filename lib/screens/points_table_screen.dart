@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../services/supabase_tournament_service.dart';
 import '../services/supabase_match_service.dart';
+import 'reports_screen.dart';
 import '../services/supabase_team_group_service.dart';
 
 class PointsTableScreen extends StatefulWidget {
@@ -223,7 +224,10 @@ class _PointsTableScreenState extends State<PointsTableScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Points Table'), backgroundColor: const Color(0xFF087F5B), foregroundColor: Colors.white,
-      actions: [IconButton(icon: const Icon(Icons.refresh), onPressed: _load)]),
+      actions: [
+        IconButton(tooltip:'Reports & Downloads',icon:const Icon(Icons.analytics),onPressed:_selectedTournament==null?null:(){final tournament=_tournaments.firstWhere((t)=>t['tournamentId'].toString()==_selectedTournament);Navigator.push(context,MaterialPageRoute(builder:(_)=>ReportsScreen(tournamentId:_selectedTournament!,tournamentName:tournament['tournamentName'].toString())));}),
+        IconButton(icon: const Icon(Icons.refresh), onPressed: _load),
+      ]),
     body: _loading ? const Center(child: CircularProgressIndicator())
       : _error != null ? Center(child: Padding(padding: const EdgeInsets.all(20), child: Text('Unable to calculate standings.\n$_error', textAlign: TextAlign.center)))
       : _tournaments.isEmpty ? const Center(child: Text('Create a tournament first.'))
