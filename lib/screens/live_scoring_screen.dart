@@ -218,7 +218,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     final currentIds = {_strikerPlayerId, _nonStrikerPlayerId};
     final available = battingSquad.where((p) {
       final id=p['id'].toString();
-      return !alreadyDismissed.contains(id) && (!currentIds.contains(id) || id==dismissedId);
+      return !alreadyDismissed.contains(id) && !currentIds.contains(id);
     }).toList();
     if (available.isEmpty) {
       _show('No eligible replacement remains in this squad. Add the remaining players to the team squad.');
@@ -662,6 +662,46 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     ));
     controller.dispose();
     return amount;
+  }
+
+  Future<void> _retiredHurt() async {
+    if(_busy || !_lineupReady)return;
+    final choice=await showDialog<String>(context:context,builder:(ctx)=>AlertDialog(
+      title:const Text('Retired Hurt'),
+      content:const Text('Select who must be replaced. No ball will be counted.'),
+      actions:[
+        TextButton(onPressed:()=>Navigator.pop(ctx,'batter'),child:const Text('Current Batsman')),
+        TextButton(onPressed:()=>Navigator.pop(ctx,'bowler'),child:const Text('Current Bowler')),
+      ],
+    ));
+    if(choice==null || !mounted)return;
+    if(choice=='batter'){
+      final out=await _selectOutBatter();
+      if(out==null || !mounted)return;
+      await _record(wicket:false,countsAsLegalBall:false,note:'retired_hurt_batter',dismissedBatterId:out['id'].toString(),dismissedBatterName:out['name'].toString(),allowAfterInningsLimit:true);
+      if(_events.isNotEmpty && _events.last['note']=='retired_hurt_batter'){
+        setState(()=>_replacementPending=true);
+        await _selectReplacementForDismissal(_events.last);
+      }
+    }else{
+      final bowlingSquad=_teamABatting?_teamBSquad:_teamASquad;
+      final available=bowlingSquad.where((p)=>p['id'].toString()!=_bowlerPlayerId).toList();
+      if(available.isEmpty){_show('No replacement bowler is available in the bowling squad.');return;}
+      String? replacementId=available.first['id'].toString();
+      final id=await showDialog<String>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialogState)=>AlertDialog(
+        title:const Text('Select Replacement Bowler'),
+        content:DropdownButtonFormField<String>(value:replacementId,decoration:const InputDecoration(labelText:'Replacement Bowler *'),
+          items:available.map((p)=>DropdownMenuItem(value:p['id'].toString(),child:Text(p['player_name'].toString()))).toList(),onChanged:(v)=>setDialogState(()=>replacementId=v)),
+        actions:[TextButton(onPressed:()=>Navigator.pop(ctx,null),child:const Text('Cancel')),FilledButton(onPressed:replacementId==null?null:()=>Navigator.pop(ctx,replacementId),child:const Text('Select'))],
+      )));
+      if(id==null || !mounted)return;
+      final oldBowlerId=_bowlerPlayerId,oldBowlerName=_bowler.text;
+      await _record(wicket:false,countsAsLegalBall:false,note:'retired_hurt_bowler',allowAfterInningsLimit:true);
+      if(_events.isNotEmpty && _events.last['note']=='retired_hurt_bowler'){
+        final replacement=available.firstWhere((p)=>p['id'].toString()==id);
+        setState(()=>{_bowlerPlayerId=id;_bowler.text=replacement['player_name'].toString();});
+      }
+    }
   }
 
   Future<void> _manualAddRuns() async {
