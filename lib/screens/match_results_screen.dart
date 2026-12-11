@@ -190,7 +190,8 @@ class _MatchResultsScreenState extends State<MatchResultsScreen> {
       if(chasingRuns==correctedTarget-1){
         final aSuper=scores[teamAId]?['superOverRuns']??0,bSuper=scores[teamBId]?['superOverRuns']??0;
         if(aSuper==bSuper)return 'Match tied (Super Over tied or not played)';
-        final superWinnerId=aSuper>bSuper?teamAId:teamBId,superWinnerName=superWinnerId==teamAId?teamAName:teamBName;
+        final superWinnerId=aSuper>bSuper?teamAId:teamBId;
+        final superWinnerName=superWinnerId==teamAId?teamAName:teamBName;
         final winnerBattedFirst=scores[superWinnerId]?['superOverBattingFirst']==1;
         if(winnerBattedFirst)return '$superWinnerName won in the Super Over by ${(aSuper-bSuper).abs()} runs';
         final superWickets=scores[superWinnerId]?['superOverWickets']??0;
