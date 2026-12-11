@@ -1392,7 +1392,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
             IconButton(
               tooltip: 'Undo last ball',
               icon: const Icon(Icons.undo, color: Colors.deepOrange),
-              onPressed: _busy || _events.isEmpty ? null : _undoLastBall,
+              onPressed: _busy || _matchEventCount==0 ? null : _undoLastBall,
             ),
             IconButton(icon: const Icon(Icons.refresh), onPressed: _busy ? null : _load),
           ]),
