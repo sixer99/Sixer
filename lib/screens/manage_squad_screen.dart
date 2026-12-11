@@ -57,7 +57,7 @@ class _ManageSquadScreenState extends State<ManageSquadScreen> {
         if(!mounted)return;
         final ids=_squad.map((p)=>p['id'].toString()).toSet();
         final available=rows.where((p)=>!ids.contains(p['id'].toString())).toList();
-        setState(()=>{_directory=rows;_selectedPlayer=available.isEmpty?null:available.first['id'].toString();_searching=false;});
+        setState(() {_directory=rows;_selectedPlayer=available.isEmpty?null:available.first['id'].toString();_searching=false;});
       }catch(e){if(mounted){setState(()=>_searching=false);_message('Player search failed: $e');}}
     });
   }
