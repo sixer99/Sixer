@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../services/supabase_player_service.dart';
 
@@ -14,6 +15,9 @@ class _ManageSquadScreenState extends State<ManageSquadScreen> {
   final _search = TextEditingController();
   List<Map<String, dynamic>> _directory = [];
   List<Map<String, dynamic>> _squad = [];
+  List<Map<String, dynamic>> _recentPlayers = [];
+  Timer? _searchDebounce;
+  bool _searching = false;
   String? _selectedPlayer;
   bool _loading = true;
   bool _busy = false;
@@ -24,10 +28,10 @@ class _ManageSquadScreenState extends State<ManageSquadScreen> {
   Future<void> _load() async {
     setState(() => _loading = true);
     try {
-      final results = await Future.wait([_service.getPlayers(), _service.getTeamSquad(widget.teamId)]);
+      final results = await Future.wait([_service.getPlayers(query:_search.text,limit:50), _service.getTeamSquad(widget.teamId), _service.getRecentlyUsedPlayersForTeam(widget.teamId,limit:10)]);
       if (!mounted) return;
       setState(() {
-        _directory = results[0]; _squad = results[1];
+        _directory = results[0]; _squad = results[1]; _recentPlayers=results[2]; _searching=false;
         final ids = _squad.map((p) => p['id'].toString()).toSet();
         final available = _directory.where((p) => !ids.contains(p['id'].toString())).toList();
         _selectedPlayer = available.isEmpty ? null : available.first['id'].toString();
@@ -37,6 +41,33 @@ class _ManageSquadScreenState extends State<ManageSquadScreen> {
       if (mounted) setState(() => _loading = false);
       _message('Unable to load squad: $e');
     }
+  }
+
+  List<Map<String,dynamic>> get _recentAvailable {
+    final ids=_squad.map((p)=>p['id'].toString()).toSet();
+    return _recentPlayers.where((p)=>!ids.contains(p['id'].toString())).toList();
+  }
+
+  void _onSearchChanged(String value) {
+    _searchDebounce?.cancel();
+    setState(()=>_searching=true);
+    _searchDebounce=Timer(const Duration(milliseconds:300),() async {
+      try{
+        final rows=await _service.getPlayers(query:value,limit:50);
+        if(!mounted)return;
+        final ids=_squad.map((p)=>p['id'].toString()).toSet();
+        final available=rows.where((p)=>!ids.contains(p['id'].toString())).toList();
+        setState(()=>{_directory=rows;_selectedPlayer=available.isEmpty?null:available.first['id'].toString();_searching=false;});
+      }catch(e){if(mounted){setState(()=>_searching=false);_message('Player search failed: $e');}}
+    });
+  }
+
+  Future<void> _assignRecent(Map<String,dynamic> player) async {
+    if(_busy)return;
+    setState(()=>_busy=true);
+    try{await _service.assignPlayer(widget.teamId,player['id'].toString());await _load();_message('Recently used player assigned.',success:true);}
+    catch(e){_message('Could not assign player: $e');}
+    finally{if(mounted)setState(()=>_busy=false);}
   }
 
   List<Map<String, dynamic>> get _available {
@@ -95,7 +126,7 @@ class _ManageSquadScreenState extends State<ManageSquadScreen> {
   }
 
   @override
-  void dispose() { _search.dispose(); super.dispose(); }
+  void dispose() { _searchDebounce?.cancel(); _search.dispose(); super.dispose(); }
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -105,9 +136,21 @@ class _ManageSquadScreenState extends State<ManageSquadScreen> {
       Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('Assign existing player', style: Theme.of(context).textTheme.titleMedium),
         const SizedBox(height: 8),
-        TextField(controller: _search, decoration: const InputDecoration(labelText: 'Search player directory', prefixIcon: Icon(Icons.search), border: OutlineInputBorder()), onChanged: (_) => setState(() {
-          final a = _available; _selectedPlayer = a.isEmpty ? null : a.first['id'].toString();
-        })),
+        if(_recentAvailable.isNotEmpty)...[
+          const Text('Recently Used Players',style:TextStyle(fontWeight:FontWeight.bold)),
+          const SizedBox(height:4),
+          for(final player in _recentAvailable)ListTile(
+            dense:true,
+            leading:const CircleAvatar(child:Icon(Icons.history)),
+            title:Text(player['player_name'].toString()),
+            subtitle:Text([player['player_role'],player['batting_style'],player['bowling_style']].where((v)=>v!=null&&v.toString().isNotEmpty).join(' • ')),
+            trailing:IconButton(tooltip:'Add to squad',icon:const Icon(Icons.person_add_alt_1,color:Color(0xFF087F5B)),onPressed:_busy?null:()=>_assignRecent(player)),
+          ),
+          const Divider(),
+        ],
+        TextField(controller: _search, decoration: const InputDecoration(labelText: 'Search player directory (up to 50 results)', prefixIcon: Icon(Icons.search), border: OutlineInputBorder()), onChanged: _onSearchChanged),
+        if(_searching)const Padding(padding:EdgeInsets.symmetric(vertical:8),child:LinearProgressIndicator()),
+
         const SizedBox(height: 8),
         if (_available.isEmpty) const Text('No unassigned players match. Add a new player or clear the search.')
         else DropdownButtonFormField<String>(value: _available.any((p)=>p['id'].toString()==_selectedPlayer) ? _selectedPlayer : _available.first['id'].toString(), decoration: const InputDecoration(labelText: 'Player'), items: _available.map((p)=>DropdownMenuItem(value:p['id'].toString(),child:Text(p['player_name'].toString()))).toList(), onChanged:(v)=>setState(()=>_selectedPlayer=v)),
