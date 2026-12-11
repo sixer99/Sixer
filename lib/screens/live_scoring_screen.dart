@@ -300,28 +300,16 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
   }
 
   Future<void> _selectBowler() async {
-    final bowlingSquad = _teamABatting ? _teamBSquad : _teamASquad;
-    if (bowlingSquad.isEmpty) {
-      _show('The bowling team has no squad players configured.');
-      return;
-    }
-    String? selectedId = _bowlerPlayerId != null && bowlingSquad.any((p)=>p['id'].toString()==_bowlerPlayerId)
-        ? _bowlerPlayerId
-        : bowlingSquad.first['id'].toString();
-    final chosenId = await showDialog<String>(context: context, builder: (ctx)=>StatefulBuilder(builder:(ctx,setDialogState)=>AlertDialog(
-      title: const Text('Select Bowler'),
-      content: DropdownButtonFormField<String>(
-        value: selectedId,
-        decoration: const InputDecoration(labelText: 'Bowler *'),
-        items: bowlingSquad.map((p)=>DropdownMenuItem(value:p['id'].toString(),child:Text(p['player_name'].toString()))).toList(),
-        onChanged:(v)=>setDialogState(()=>selectedId=v),
-      ),
-      actions: [TextButton(onPressed:()=>Navigator.pop(ctx,null),child:const Text('Cancel')),FilledButton(onPressed:selectedId==null?null:()=>Navigator.pop(ctx,selectedId),child:const Text('Select'))],
-    )));
-    if (chosenId==null || !mounted) return;
+    final bowlingSquad=_teamABatting?_teamBSquad:_teamASquad;
+    if(bowlingSquad.isEmpty){_show('The bowling team has no squad players configured.');return;}
+    final recentIds=_teamABatting?_teamBRecentIds:_teamARecentIds;
+    final chosenId=await _pickSquadPlayer(bowlingSquad,title:'Select Bowler',recentIds:recentIds);
+    if(chosenId==null||!mounted)return;
     final player=bowlingSquad.firstWhere((p)=>p['id'].toString()==chosenId);
-    setState(() { _bowlerPlayerId=chosenId; _bowler.text=player['player_name'].toString(); });
+    setState(() {_bowlerPlayerId=chosenId;_bowler.text=player['player_name'].toString();});
+    try{await _persistCurrentPlayers();}catch(e){_show('Could not save bowler selection: $e');}
   }
+
 
   Future<void> _selectReplacementForDismissal(Map<String,dynamic> event) async {
     final dismissedId=event['dismissed_batter_player_id']?.toString();
