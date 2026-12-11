@@ -3,9 +3,12 @@ import '../services/supabase_tournament_service.dart';
 import '../services/supabase_match_service.dart';
 import '../services/supabase_team_group_service.dart';
 import 'live_scoring_screen.dart';
+import 'public_match_details_screen.dart';
 
 class LiveMatchesScreen extends StatefulWidget {
-  const LiveMatchesScreen({super.key});
+  final bool readOnly;
+
+  const LiveMatchesScreen({super.key, this.readOnly = false});
 
   @override
   State<LiveMatchesScreen> createState() => _LiveMatchesScreenState();
@@ -55,6 +58,21 @@ class _LiveMatchesScreenState extends State<LiveMatchesScreen> {
   Future<void> _openMatch(Map<String, dynamic> match) async {
     final teamAId = match['team_a_id'].toString();
     final teamBId = match['team_b_id'].toString();
+    if (widget.readOnly) {
+      await Navigator.push(context, MaterialPageRoute(builder: (_) => PublicMatchDetailsScreen(
+        matchId: match['id'].toString(),
+        teamAId: teamAId,
+        teamBId: teamBId,
+        teamAName: _teamNames[teamAId] ?? 'Team A',
+        teamBName: _teamNames[teamBId] ?? 'Team B',
+        matchFormat: (match['match_format'] ?? 'Other').toString(),
+        matchStatus: (match['status'] ?? 'scheduled').toString(),
+        oversLimit: match['overs_per_innings'] as int? ?? 10,
+        inningsPerTeam: match['innings_per_team'] as int? ?? 1,
+      )));
+      if (mounted) _load();
+      return;
+    }
     await Navigator.push(context, MaterialPageRoute(builder: (_) => LiveScoringScreen(
       matchId: match['id'].toString(),
       teamAId: teamAId,
