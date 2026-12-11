@@ -273,7 +273,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     bool wicket = false, int penalty = 0, String? wicketType, bool? superBallDelivery,
     bool boundary = false, String? note, String? dismissedBatterId, String? dismissedBatterName,
     String? fielderPlayerId,String? fielderName,String? fielder2PlayerId,String? fielder2Name,
-    String? wicketkeeperPlayerId,String? wicketkeeperName,bool? countsAsLegalBall}) async {
+    String? wicketkeeperPlayerId,String? wicketkeeperName,bool? countsAsLegalBall,bool allowAfterInningsLimit=false}) async {
     if (_busy) return;
     if (_replacementPending) {
       _show('Select the new batsman after the wicket before scoring again.');
@@ -288,11 +288,11 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
       _show('Please enter batter and bowler names.');
       return;
     }
-    if (_wickets >= _maxWickets) {
+    if (_wickets >= _maxWickets && !allowAfterInningsLimit) {
       _show('All out: $_maxWickets wickets reached. Change innings to continue.');
       return;
     }
-    if (_legalBalls >= _effectiveOversLimit * 6) {
+    if (_legalBalls >= _effectiveOversLimit * 6 && !allowAfterInningsLimit) {
       _show('Overs limit reached for this innings.');
       return;
     }
@@ -643,6 +643,39 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     );
     if (amount == null || !mounted) return;
     await _record(extra: type, extras: amount);
+  }
+
+  Future<int?> _selectNumericAmount({required String title,required String prompt}) async {
+    final controller=TextEditingController();
+    final amount=await showDialog<int>(context:context,builder:(ctx)=>AlertDialog(
+      title:Text(title),
+      content:Column(mainAxisSize:MainAxisSize.min,children:[
+        Text(prompt),
+        const SizedBox(height:12),
+        TextField(controller:controller,keyboardType:TextInputType.number,autofocus:true,decoration:const InputDecoration(labelText:'Runs (numeric only)',border:OutlineInputBorder())),
+      ]),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx,null),child:const Text('Cancel')),FilledButton(onPressed:(){
+        final value=int.tryParse(controller.text.trim());
+        if(value==null||value<1){ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(content:Text('Enter a positive numeric value.')));}
+        else Navigator.pop(ctx,value);
+      },child:const Text('Confirm'))],
+    ));
+    controller.dispose();
+    return amount;
+  }
+
+  Future<void> _manualAddRuns() async {
+    if(_busy)return;
+    final amount=await _selectNumericAmount(title:'Add Runs',prompt:'Add runs to the team total only. These runs are not credited to a batter.');
+    if(amount==null||!mounted)return;
+    await _record(extras:amount,extra:'none',countsAsLegalBall:false,note:'manual_add_runs',allowAfterInningsLimit:true);
+  }
+
+  Future<void> _manualPenalty() async {
+    if(_busy)return;
+    final amount=await _selectNumericAmount(title:'Penalty',prompt:'Deduct the entered runs from the team score.');
+    if(amount==null||!mounted)return;
+    await _record(penalty:amount,countsAsLegalBall:false,note:'manual_penalty',allowAfterInningsLimit:true);
   }
 
   Future<void> _openMatchSettings() async {
