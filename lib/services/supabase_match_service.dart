@@ -7,7 +7,7 @@ class SupabaseMatchService {
   Future<List<Map<String, dynamic>>> getMatches(String tournamentId) async {
     final rows = await _client
         .from('matches')
-        .select('id, tournament_id, team_a_id, team_b_id, match_name, match_format, overs_per_innings, innings_per_team, status, match_stage, super_ball_enabled, out_penalty_enabled, created_at')
+        .select('id, tournament_id, team_a_id, team_b_id, match_name, match_format, overs_per_innings, innings_per_team, status, match_stage, toss_winner_team_id, toss_decision, super_ball_enabled, out_penalty_enabled, created_at')
         .eq('tournament_id', tournamentId)
         .order('created_at', ascending: false);
     return (rows as List).map((row) => Map<String, dynamic>.from(row)).toList();
