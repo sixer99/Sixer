@@ -126,40 +126,61 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
 
   Future<void> _prepareLineup() async {
     try {
-      final squads = await Future.wait([
-        _playerService.getTeamSquad(widget.teamAId),
-        _playerService.getTeamSquad(widget.teamBId),
-      ]);
+      final squads=await Future.wait([_playerService.getTeamSquad(widget.teamAId),_playerService.getTeamSquad(widget.teamBId)]);
       List<String> recentA=[],recentB=[];
       try{
         final recent=await Future.wait([_playerService.getRecentlyUsedPlayersForTeam(widget.teamAId,limit:20),_playerService.getRecentlyUsedPlayersForTeam(widget.teamBId,limit:20)]);
         recentA=recent[0].map((p)=>p['id'].toString()).toList();recentB=recent[1].map((p)=>p['id'].toString()).toList();
       }catch(_){recentA=[];recentB=[];}
-      if (!mounted) return;
-      setState(() { _teamASquad = squads[0]; _teamBSquad = squads[1]; _teamARecentIds=recentA;_teamBRecentIds=recentB; });
+      if(!mounted)return;
+      setState(()=>{});
+      setState(() {_teamASquad=squads[0];_teamBSquad=squads[1];_teamARecentIds=recentA;_teamBRecentIds=recentB;});
       await _load();
-      if (!mounted) return;
-      if (_innings==2 && !_isSuperOver) await _refreshTarget();
-      if (_events.isEmpty) {
+      if(!mounted)return;
+      if(_innings==2&&!_isSuperOver)await _refreshTarget();
+      final matchInfo=await _service.getMatch(widget.matchId);
+      _currentInningsCompleted=matchInfo['current_innings_completed']==true;
+      final strikerId=matchInfo['current_striker_player_id']?.toString();
+      final nonStrikerId=matchInfo['current_non_striker_player_id']?.toString();
+      final bowlerId=matchInfo['current_bowler_player_id']?.toString();
+      final strikerName=(matchInfo['current_striker_name']??'').toString();
+      final nonStrikerName=(matchInfo['current_non_striker_name']??'').toString();
+      final bowlerName=(matchInfo['current_bowler_name']??'').toString();
+      final hasPersistedPlayers=strikerId!=null&&nonStrikerId!=null&&bowlerId!=null&&strikerName.isNotEmpty&&nonStrikerName.isNotEmpty&&bowlerName.isNotEmpty;
+      if(hasPersistedPlayers){
+        setState(() {
+          _striker.text=strikerName;_strikerPlayerId=strikerId;
+          _nonStriker.text=nonStrikerName;_nonStrikerPlayerId=nonStrikerId;
+          _bowler.text=bowlerName;_bowlerPlayerId=bowlerId;
+          _lineupReady=true;
+        });
+      }else if(_events.isEmpty){
+        setState(() {_striker.clear();_nonStriker.clear();_bowler.clear();_strikerPlayerId=null;_nonStrikerPlayerId=null;_bowlerPlayerId=null;_lineupReady=false;_replacementPending=false;});
         await _chooseOpeningLineup();
-      } else {
-        final last = _events.last;
-        _striker.text = (last['striker_name'] ?? '').toString();
-        _nonStriker.text = (last['non_striker_name'] ?? '').toString();
-        _bowler.text = (last['bowler_name'] ?? '').toString();
-        _strikerPlayerId = last['striker_player_id']?.toString();
-        _nonStrikerPlayerId = last['non_striker_player_id']?.toString();
-        _bowlerPlayerId = last['bowler_player_id']?.toString();
-        _lineupReady = true;
-        if (last['is_wicket'] == true && _wickets < _maxWickets) {
-          _replacementPending = true;
-          await _selectReplacementForDismissal(last);
-        }
+      }else{
+        final last=_events.last;
+        setState(() {
+          _striker.text=(last['striker_name']??'').toString();_strikerPlayerId=last['striker_player_id']?.toString();
+          _nonStriker.text=(last['non_striker_name']??'').toString();_nonStrikerPlayerId=last['non_striker_player_id']?.toString();
+          _bowler.text=(last['bowler_name']??'').toString();_bowlerPlayerId=last['bowler_player_id']?.toString();
+          _lineupReady=true;
+        });
       }
-    } catch (e) {
-      _show('Unable to load team squads: $e');
-    }
+      if(!mounted||_events.isEmpty)return;
+      final last=_events.last;
+      final dismissedId=last['dismissed_batter_player_id']?.toString();
+      if(last['is_wicket']==true&&_wickets<_maxWickets&&dismissedId!=null&&(_strikerPlayerId==dismissedId||_nonStrikerPlayerId==dismissedId)){
+        setState(()=>_replacementPending=true);
+        await _selectReplacementForDismissal(last);
+      }else if(last['note']=='retired_hurt_batter'&&dismissedId!=null&&(_strikerPlayerId==dismissedId||_nonStrikerPlayerId==dismissedId)){
+        setState(()=>_replacementPending=true);
+        await _selectReplacementForDismissal(last);
+      }else if(last['note']=='retired_hurt_bowler'&&last['bowler_player_id']?.toString()==_bowlerPlayerId){
+        await _selectReplacementBowlerForRetiredHurt(last);
+      }
+    }catch(e){_show('Unable to load team squads: $e');}
   }
+
 
   Future<void> _refreshTarget() async {
     if(_isSuperOver || _innings!=2)return;
