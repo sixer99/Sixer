@@ -172,6 +172,13 @@ class _PointsTableScreenState extends State<PointsTableScreen> {
     return value >= 0 ? '+${value.toStringAsFixed(3)}' : value.toStringAsFixed(3);
   }
 
+  Widget _stat(String label, dynamic value) {
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      Text('$label ', style: const TextStyle(color: Colors.grey, fontWeight: FontWeight.w600)),
+      Text(value.toString(), style: const TextStyle(fontWeight: FontWeight.bold)),
+    ]);
+  }
+
   void _showMatchHistory(Map<String, dynamic> row) {
     final history = (row['history'] as List).cast<Map<String, dynamic>>();
     showDialog<void>(context: context, builder: (context) => AlertDialog(
