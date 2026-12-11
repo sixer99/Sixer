@@ -168,11 +168,16 @@ class _ReportsScreenState extends State<ReportsScreen> {
         }
       }
     }
+    final firstInnings=(data['innings'] as List<Map<String,dynamic>>).where((i)=>i['innings']==1).toList();
+    final targetCorrection=await _matches.getTargetCorrection(match['id'].toString(),2);
+    final targetValue=targetCorrection??(firstInnings.isNotEmpty?(firstInnings.first['runs'] as int)+1:null);
+    final secondInningsExists=(data['innings'] as List<Map<String,dynamic>>).any((i)=>i['innings']==2);
     final widgets=<pw.Widget>[
       pw.Header(level:0,child:pw.Text(title)),
       pw.Text(widget.tournamentName,style:pw.TextStyle(fontSize:14,fontWeight:pw.FontWeight.bold)),
       pw.Text('$aName vs $bName'),
       pw.Text('Format: ${match['match_format']??'Other'} • Status: ${match['status']??'scheduled'}'),
+      if(targetValue!=null && (secondInningsExists || match['status']=='live'))pw.Text('Second Innings Target: $targetValue${targetCorrection!=null?' (Corrected • Old Scoring Mistake)':''}'),
       if(title=='Match Result')pw.Text(resultLabel,style:pw.TextStyle(fontSize:15,fontWeight:pw.FontWeight.bold)),
       pw.SizedBox(height:12),
       pw.TableHelper.fromTextArray(headers:rows.first,data:rows.skip(1).toList()),
