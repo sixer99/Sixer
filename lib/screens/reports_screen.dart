@@ -550,6 +550,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
     final rows=<List<String>>[['Match','Team A','Score A','Team B','Score B','Status','Result']];
     for(final match in _matchList){
       final data=await _matchData(match);
+      final resultLabel=await _resultLabelForMatch(match,data);
       final totals=data['teamTotals'] as Map<String,Map<String,int>>;
       final a=totals[match['team_a_id'].toString()]??{'runs':0,'wickets':0};
       final b=totals[match['team_b_id'].toString()]??{'runs':0,'wickets':0};
