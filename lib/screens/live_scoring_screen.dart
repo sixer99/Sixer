@@ -263,7 +263,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     final striker=battingSquad.firstWhere((p)=>p['id'].toString()==strikerId);
     final nonStriker=battingSquad.firstWhere((p)=>p['id'].toString()==nonStrikerId);
     final bowler=bowlingSquad.firstWhere((p)=>p['id'].toString()==bowlerId);
-    setState(()=>{
+    setState(() {
       _striker.text=striker['player_name'].toString();_strikerPlayerId=strikerId;
       _nonStriker.text=nonStriker['player_name'].toString();_nonStrikerPlayerId=nonStrikerId;
       _bowler.text=bowler['player_name'].toString();_bowlerPlayerId=bowlerId;
