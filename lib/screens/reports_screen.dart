@@ -500,7 +500,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
   Future<List<Map<String,dynamic>>> _exportPlayerStatsData() async {
     final stats=<String,Map<String,dynamic>>{};
-    Map<String,dynamic> ensure(String name)=>stats.putIfAbsent(name,()=>{
+    Map<String,dynamic> ensure(String key,String name)=>stats.putIfAbsent(key,()=>{
       'name':name,'matches':<String>{},'batMatches':<String>{},'bowlMatches':<String>{},
       'batInnings':0,'runs':0,'highest':0,'notOut':0,'balls':0,'4s':0,'6s':0,'dots':0,'30s':0,'50s':0,'100s':0,
       'bowlInnings':0,'bowlBalls':0,'maidens':0,'runsConceded':0,'wickets':0,'bestWickets':0,'bestRuns':999999,'dotBalls':0,'3w':0,'5w':0,'wides':0,'noBalls':0,
@@ -509,10 +509,11 @@ class _ReportsScreenState extends State<ReportsScreen> {
     for(final match in _matchList){
       final matchId=match['id'].toString();
       final data=await _matchData(match);
+      final playerNames=data['playerNames'] as Map<String,String>;
       for(final inning in data['innings'] as List<Map<String,dynamic>>){
         final batters=inning['batters'] as Map<String,Map<String,int>>;
         for(final entry in batters.entries){
-          final row=ensure(entry.key);
+          final row=ensure(entry.key,playerNames[entry.key]??entry.key);
           (row['matches'] as Set<String>).add(matchId);(row['batMatches'] as Set<String>).add(matchId);
           row['batInnings']+=entry.value['innings']!;
           row['runs']+=entry.value['runs']!;
@@ -524,7 +525,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
         }
         final bowlers=inning['bowlers'] as Map<String,Map<String,int>>;
         for(final entry in bowlers.entries){
-          final row=ensure(entry.key);
+          final row=ensure(entry.key,playerNames[entry.key]??entry.key);
           (row['matches'] as Set<String>).add(matchId);(row['bowlMatches'] as Set<String>).add(matchId);
           row['bowlInnings']+=1;row['bowlBalls']+=entry.value['balls']!;row['maidens']+=entry.value['maidens']!;
           row['runsConceded']+=entry.value['runs']!;row['wickets']+=entry.value['wickets']!;row['dotBalls']+=entry.value['dotBalls']!;
@@ -535,7 +536,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
       }
       final fielding=data['fieldingCounts'] as Map<String,Map<String,int>>;
       for(final entry in fielding.entries){
-        final row=ensure(entry.key);(row['matches'] as Set<String>).add(matchId);
+        final row=ensure(entry.key,playerNames[entry.key]??entry.key);(row['matches'] as Set<String>).add(matchId);
         row['catches']+=entry.value['catches']!;row['runouts']+=entry.value['runouts']!;row['stumpings']+=entry.value['stumpings']!;
       }
     }
