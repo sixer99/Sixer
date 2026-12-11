@@ -85,7 +85,7 @@ class _PointsTableScreenState extends State<PointsTableScreen> {
             final row = scores.putIfAbsent(id, () => {'runs': 0, 'balls': 0});
             row['runs'] = row['runs']! + inningScore['runs']!;
             // For NRR, an innings ending all out is charged the full allocated overs.
-            final balls = inningScore['wickets']! >= 10 && allocatedBalls > 0
+            final balls = inningScore['wickets']! >= (match['wickets_limit'] as int? ?? 10) && allocatedBalls > 0
                 ? allocatedBalls
                 : inningScore['balls']!;
             row['balls'] = row['balls']! + balls;
