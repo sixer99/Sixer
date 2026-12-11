@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:image_picker/image_picker.dart';
 import '../services/supabase_team_group_service.dart';
+import 'manage_squad_screen.dart';
 
 class ManageTeamsScreen extends StatefulWidget {
   final String tournamentId;
@@ -124,7 +125,10 @@ class _ManageTeamsScreenState extends State<ManageTeamsScreen> {
             leading: logo.isNotEmpty ? Image.network(logo, width: 48, height: 48, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Icon(Icons.groups)) : const Icon(Icons.groups, size: 40, color: Color(0xFF087F5B)),
             title: Text(team['teamName'].toString(), style: const TextStyle(fontWeight: FontWeight.bold)),
             subtitle: Text('Short Name: ${team['shortName']}'),
-            trailing: IconButton(icon: const Icon(Icons.delete_outline, color: Colors.red), onPressed: () => _deleteTeam(id, team['teamName'].toString())),
+            trailing: Wrap(spacing: 0, children: [
+              IconButton(tooltip: 'Manage squad', icon: const Icon(Icons.groups_2, color: Color(0xFF087F5B)), onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ManageSquadScreen(teamId: id, teamName: team['teamName'].toString())))),
+              IconButton(tooltip: 'Delete team', icon: const Icon(Icons.delete_outline, color: Colors.red), onPressed: () => _deleteTeam(id, team['teamName'].toString())),
+            ]),
           ));
         }).toList());
       }),
