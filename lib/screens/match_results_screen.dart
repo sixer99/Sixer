@@ -116,7 +116,7 @@ class _MatchResultsScreenState extends State<MatchResultsScreen> {
       final events = await _matchesService.getBallEvents(matchId, innings, isSuperOver: false);
       for (final event in events) {
         final teamId = event['batting_team_id'].toString();
-        final score = scores.putIfAbsent(teamId, () => {'runs': 0, 'wickets': 0, 'balls': 0, 'superOverRuns': 0});
+        final score = scores.putIfAbsent(teamId, () => {'runs': 0, 'wickets': 0, 'balls': 0, 'superOverRuns': 0, 'targetRuns': 0, 'isChasing': 0});
         score['runs'] = score['runs']! +
             (event['batter_runs'] as int? ?? 0) +
             (event['extra_runs'] as int? ?? 0) -
@@ -146,6 +146,20 @@ class _MatchResultsScreenState extends State<MatchResultsScreen> {
       scores[secondTeam]!['superOverRuns'] = secondRuns;
       if (firstRuns != secondRuns) break;
     }
+    if(inningsPerTeam==1){
+      final correctedTarget=await _matchesService.getTargetCorrection(matchId,2);
+      if(correctedTarget!=null){
+        final secondEvents=await _matchesService.getBallEvents(matchId,2,isSuperOver:false);
+        if(secondEvents.isNotEmpty){
+          final chasingId=secondEvents.first['batting_team_id'].toString();
+          final otherId=scores.keys.firstWhere((id)=>id!=chasingId && !id.startsWith('__'),orElse:()=> '');
+          if(chasingId.isNotEmpty && otherId.isNotEmpty){
+            scores[chasingId]!['targetRuns']=correctedTarget;scores[chasingId]!['isChasing']=1;
+            scores[otherId]!['targetRuns']=correctedTarget;scores[otherId]!['isChasing']=0;
+          }
+        }
+      }
+    }
     return scores;
   }
 
@@ -154,10 +168,26 @@ class _MatchResultsScreenState extends State<MatchResultsScreen> {
     String teamAId,
     String teamBId,
     String teamAName,
-    String teamBName,
-  ) {
+    String teamBName, {
+    int wicketsLimit = 10,
+  }) {
     final teamARuns = scores[teamAId]?['runs'] ?? 0;
     final teamBRuns = scores[teamBId]?['runs'] ?? 0;
+    final correctedTarget=scores[teamAId]?['targetRuns']??0;
+    if(correctedTarget>0){
+      final teamAChasing=scores[teamAId]?['isChasing']==1;
+      final chasingId=teamAChasing?teamAId:teamBId;
+      final opponentId=teamAChasing?teamBId:teamAId;
+      final chasingRuns=scores[chasingId]?['runs']??0;
+      final winnerId=chasingRuns>=correctedTarget?chasingId:opponentId;
+      final winnerName=winnerId==teamAId?teamAName:teamBName;
+      if(winnerId==chasingId){
+        final wicketsLost=scores[chasingId]?['wickets']??0;
+        final wicketsLeft=wicketsLimit-wicketsLost;
+        return '$winnerName won by $wicketsLeft wickets (corrected target)';
+      }
+      return '$winnerName won by ${correctedTarget-chasingRuns} runs (corrected target)';
+    }
     if (teamARuns == teamBRuns) {
       final aSuper = scores[teamAId]?['superOverRuns'] ?? 0;
       final bSuper = scores[teamBId]?['superOverRuns'] ?? 0;
@@ -257,7 +287,7 @@ class _MatchResultsScreenState extends State<MatchResultsScreen> {
                                           future: scoreFuture,
                                           builder: (context, snapshot) => snapshot.hasData
                                               ? Text(
-                                                  _resultLabel(snapshot.data!, teamAId, teamBId, teamAName, teamBName),
+                                                  _resultLabel(snapshot.data!, teamAId, teamBId, teamAName, teamBName, wicketsLimit: match['wickets_limit'] as int? ?? 10),
                                                   style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF087F5B)),
                                                 )
                                               : const Text('Calculating match result…'),
