@@ -169,6 +169,11 @@ class SupabaseMatchService {
     }).eq('id', matchId);
   }
 
+  Future<List<Map<String,dynamic>>> getAllBallEvents(String matchId) async {
+    final rows=await _client.from('match_ball_events').select('*').eq('match_id',matchId).order('created_at',ascending:true);
+    return (rows as List).map((row)=>Map<String,dynamic>.from(row)).toList();
+  }
+
   Future<List<Map<String, dynamic>>> getBallEvents(String matchId, int inningsNumber, {bool isSuperOver = false}) async {
     final rows = await _client
         .from('match_ball_events')
