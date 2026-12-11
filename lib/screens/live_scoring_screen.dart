@@ -506,14 +506,24 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
       if(remaining.isEmpty){
         final matchInfo=await _service.getMatch(widget.matchId);
         final firstId=matchInfo['batting_first_team_id']?.toString()??widget.teamAId;
+        final savedLineup=await _service.getInningsLineup(widget.matchId,1,isSuperOver:false);
         await _service.updateCurrentInnings(widget.matchId,1,false,inningsCompleted:false,clearSuperOverFirstBattingTeamId:true,clearPlayers:true);
         if(!mounted)return;
+        final savedStrikerId=savedLineup?['striker_player_id']?.toString(),savedNonStrikerId=savedLineup?['non_striker_player_id']?.toString(),savedBowlerId=savedLineup?['bowler_player_id']?.toString();
+        final savedStrikerName=(savedLineup?['striker_name']??'').toString(),savedNonStrikerName=(savedLineup?['non_striker_name']??'').toString(),savedBowlerName=(savedLineup?['bowler_name']??'').toString();
+        final hasSavedLineup=savedStrikerId!=null&&savedNonStrikerId!=null&&savedBowlerId!=null&&savedStrikerName.isNotEmpty&&savedNonStrikerName.isNotEmpty&&savedBowlerName.isNotEmpty;
         setState(() {
           _innings=1;_isSuperOver=false;_teamABatting=firstId==widget.teamAId;_superOverFirstBattingTeamId=null;
-          _currentInningsCompleted=false;_events=[];_lastRecordedEventId=null;_replacementPending=false;_lineupReady=false;
-          _striker.clear();_nonStriker.clear();_bowler.clear();_strikerPlayerId=null;_nonStrikerPlayerId=null;_bowlerPlayerId=null;
+          _currentInningsCompleted=false;_events=[];_lastRecordedEventId=null;_replacementPending=false;
+          if(hasSavedLineup){
+            _striker.text=savedStrikerName;_strikerPlayerId=savedStrikerId;
+            _nonStriker.text=savedNonStrikerName;_nonStrikerPlayerId=savedNonStrikerId;
+            _bowler.text=savedBowlerName;_bowlerPlayerId=savedBowlerId;_lineupReady=true;
+          }else{
+            _lineupReady=false;_striker.clear();_nonStriker.clear();_bowler.clear();_strikerPlayerId=null;_nonStrikerPlayerId=null;_bowlerPlayerId=null;
+          }
         });
-        await _chooseOpeningLineup();
+        if(hasSavedLineup){await _persistCurrentPlayers(saveAsOpening:true);}else{await _chooseOpeningLineup();}
       }else{
         final last=remaining.last;
         final newInnings=last['innings_number'] as int? ?? 1;
