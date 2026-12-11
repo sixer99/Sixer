@@ -573,20 +573,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
 
   Future<void> _finishMatch() async {
     if (_busy) return;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Finish match?'),
-        content: Text(_isSuperOver
-            ? 'This will finish the match using the Super Over result.'
-            : 'This will finish the regular match. If scores are tied, a Super Over must be played first.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Continue scoring')),
-          TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Finish match')),
-        ],
-      ),
-    );
-    if (confirmed != true || !mounted) return;
+    if (!mounted) return;
     setState(() => _busy = true);
     try {
       final regularInnings = widget.inningsPerTeam * 2;
