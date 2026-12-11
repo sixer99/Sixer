@@ -84,7 +84,11 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
       }
       row['runs'] = row['runs']! + conceded;
       if (!['wide', 'no_ball'].contains(type)) row['balls'] = row['balls']! + 1;
-      if (event['is_wicket'] == true) row['wickets'] = row['wickets']! + 1;
+      // Bowler is credited only for bowled, caught, LBW, stumped, and hit-wicket dismissals.
+      const creditedWicketTypes = {'bowled', 'caught', 'lbw', 'stumped', 'hit_wicket'};
+      if (event['is_wicket'] == true && creditedWicketTypes.contains(event['wicket_type'])) {
+        row['wickets'] = row['wickets']! + 1;
+      }
     }
     return stats;
   }
@@ -220,7 +224,28 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     );
   }
 
+  Future<String?> _selectWicketType() async {
+    return showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Select dismissal'),
+        content: const Text('Choose how the batter was dismissed.'),
+        actions: [
+          for (final item in [
+            ('Bowled', 'bowled'), ('Caught', 'caught'), ('LBW', 'lbw'),
+            ('Stumped', 'stumped'), ('Hit wicket', 'hit_wicket'),
+            ('Run out', 'run_out'), ('Obstructing the field', 'obstructing_field'),
+            ('Hit the ball twice', 'hit_ball_twice'),
+          ])
+            TextButton(onPressed: () => Navigator.pop(context, item.$2), child: Text(item.$1)),
+        ],
+      ),
+    );
+  }
+
   Future<void> _wicket() async {
+    final dismissal = await _selectWicketType();
+    if (dismissal == null || !mounted) return;
     // A wicket on a Super Ball uses its own mandatory 1–6 penalty selection.
     if (_superBall && widget.superBallEnabled) {
       final deduction = await _selectPenaltyRuns(
@@ -231,17 +256,19 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
       await _record(
         wicket: true,
         penalty: deduction,
-        wicketType: 'out',
+        wicketType: dismissal,
         superBallDelivery: true,
       );
       return;
     }
 
-    await _record(wicket: true, wicketType: 'out', superBallDelivery: false);
+    await _record(wicket: true, wicketType: dismissal, superBallDelivery: false);
   }
 
   Future<void> _outWithPenalty() async {
     if (!widget.outPenaltyEnabled || _busy) return;
+    final dismissal = await _selectWicketType();
+    if (dismissal == null || !mounted) return;
     final deduction = await _selectPenaltyRuns(
       title: 'Out with Penalty',
       prompt: 'Select 1–6 runs to deduct from the team total.',
@@ -250,7 +277,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     await _record(
       wicket: true,
       penalty: deduction,
-      wicketType: 'out',
+      wicketType: dismissal,
       superBallDelivery: false,
     );
   }
