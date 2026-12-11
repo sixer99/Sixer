@@ -257,6 +257,8 @@ class _MatchResultsScreenState extends State<MatchResultsScreen> {
                                   final teamBName = _teamNames[teamBId] ?? 'Team B';
                                   final inningsPerTeam = match['innings_per_team'] as int? ?? 1;
                                   final isAbandoned = match['status'] == 'abandoned';
+                                  final isWalkover = match['result_type'] == 'walkover';
+                                  final walkoverWinnerId=match['walkover_winner_team_id']?.toString();
                                   final scoreFuture = isAbandoned ? null : _scoreFutures.putIfAbsent(matchId, () => _scoresForMatch(matchId, inningsPerTeam));
                                   return Card(
                                     margin: const EdgeInsets.only(bottom: 12),
@@ -269,14 +271,16 @@ class _MatchResultsScreenState extends State<MatchResultsScreen> {
                                         Text('Status: ${match['status']}  •  ${match['match_format']}'),
                                         if (isAbandoned) const Padding(padding: EdgeInsets.only(top: 8), child: Text('No Result — match abandoned', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.orange))),
                                         const Divider(),
-                                        if (!isAbandoned) FutureBuilder<Map<String, Map<String, int>>>(
+                                        if (!isAbandoned && isWalkover) Text(walkoverWinnerId==teamAId?'$teamAName • W/O Winner':'$teamAName • Walkover opponent',style:const TextStyle(fontSize:16,fontWeight:FontWeight.w600)),
+                                        if (!isAbandoned && !isWalkover) FutureBuilder<Map<String, Map<String, int>>>(
                                           future: scoreFuture,
                                           builder: (context, snapshot) => Text(
                                             '$teamAName  ${snapshot.hasData ? '${snapshot.data![teamAId]?['runs'] ?? 0}/${snapshot.data![teamAId]?['wickets'] ?? 0}  (${_overs(snapshot.data![teamAId]?['balls'] ?? 0)})' : 'Loading score…'}',
                                             style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
                                         ),
                                         const SizedBox(height: 5),
-                                        if (!isAbandoned) FutureBuilder<Map<String, Map<String, int>>>(
+                                        if (!isAbandoned && isWalkover) Text(walkoverWinnerId==teamBId?'$teamBName • W/O Winner':'$teamBName • Walkover opponent',style:const TextStyle(fontSize:16,fontWeight:FontWeight.w600)),
+                                        if (!isAbandoned && !isWalkover) FutureBuilder<Map<String, Map<String, int>>>(
                                           future: scoreFuture,
                                           builder: (context, snapshot) => Text(
                                             '$teamBName  ${snapshot.hasData ? '${snapshot.data![teamBId]?['runs'] ?? 0}/${snapshot.data![teamBId]?['wickets'] ?? 0}  (${_overs(snapshot.data![teamBId]?['balls'] ?? 0)})' : 'Loading score…'}',
@@ -287,14 +291,14 @@ class _MatchResultsScreenState extends State<MatchResultsScreen> {
                                           future: scoreFuture,
                                           builder: (context, snapshot) => snapshot.hasData
                                               ? Text(
-                                                  _resultLabel(snapshot.data!, teamAId, teamBId, teamAName, teamBName, wicketsLimit: match['wickets_limit'] as int? ?? 10),
+                                                  isWalkover ? '${walkoverWinnerId==teamAId?teamAName:teamBName} won by Walkover (W/O)' : _resultLabel(snapshot.data!, teamAId, teamBId, teamAName, teamBName, wicketsLimit: match['wickets_limit'] as int? ?? 10),
                                                   style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF087F5B)),
                                                 )
                                               : const Text('Calculating match result…'),
                                         ),
                                         const SizedBox(height: 8),
                                         Wrap(spacing: 8, runSpacing: 8, children: [
-                                          OutlinedButton.icon(
+                                          if (!isWalkover) OutlinedButton.icon(
                                             icon: const Icon(Icons.scoreboard),
                                             label: const Text('View Complete Scorecard'),
                                             onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => PublicMatchDetailsScreen(
@@ -309,13 +313,13 @@ class _MatchResultsScreenState extends State<MatchResultsScreen> {
                                               inningsPerTeam: inningsPerTeam,
                                             ))),
                                           ),
-                                          if (!widget.readOnly && !isAbandoned)
+                                          if (!widget.readOnly && !isAbandoned && !isWalkover)
                                             OutlinedButton.icon(
                                               icon: const Icon(Icons.emoji_events),
                                               label: const Text('Edit MOTM'),
                                               onPressed: () => _editManOfTheMatch(match),
                                             ),
-                                          if (!widget.readOnly)
+                                          if (!widget.readOnly && !isWalkover)
                                             OutlinedButton.icon(
                                               icon: const Icon(Icons.edit_note),
                                               label: const Text('Edit Scoring / Result'),
