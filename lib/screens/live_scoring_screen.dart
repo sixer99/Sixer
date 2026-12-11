@@ -505,40 +505,48 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     return {'id':id,'name':player['player_name'].toString()};
   }
 
-  Future<Map<String, dynamic>?> _selectFielder({String title='Select Fielder'}) async {
-    final squad=_teamABatting ? _teamBSquad : _teamASquad;
-    if (squad.isEmpty) { _show('The fielding team squad is empty.'); return null; }
-    String? selectedId=squad.first['id'].toString();
-    final id=await showDialog<String>(context: context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialogState)=>AlertDialog(
-      title:Text(title),
-      content:DropdownButtonFormField<String>(value:selectedId,decoration:const InputDecoration(labelText:'Fielder *'),
-        items:squad.map((p)=>DropdownMenuItem(value:p['id'].toString(),child:Text(p['player_name'].toString()))).toList(),
-        onChanged:(v)=>setDialogState(()=>selectedId=v)),
-      actions:[TextButton(onPressed:()=>Navigator.pop(ctx,null),child:const Text('Cancel')),FilledButton(onPressed:selectedId==null?null:()=>Navigator.pop(ctx,selectedId),child:const Text('Select'))],
-    )));
-    if(id==null || !mounted)return null;
+  Future<Map<String,dynamic>?> _selectFielder({String title='Select Fielder'}) async {
+    final squad=_teamABatting?_teamBSquad:_teamASquad;
+    if(squad.isEmpty){_show('The fielding team squad is empty.');return null;}
+    final recentIds=_teamABatting?_teamBRecentIds:_teamARecentIds;
+    final id=await _pickSquadPlayer(squad,title:title,recentIds:recentIds);
+    if(id==null||!mounted)return null;
     final player=squad.firstWhere((p)=>p['id'].toString()==id);
     return {'id':id,'name':player['player_name'].toString()};
   }
 
-  Future<Map<String, dynamic>?> _selectStumpingDetails() async {
-    final squad=_teamABatting ? _teamBSquad : _teamASquad;
+
+  Future<Map<String,dynamic>?> _selectStumpingDetails() async {
+    final squad=_teamABatting?_teamBSquad:_teamASquad;
     if(squad.isEmpty){_show('The fielding team squad is empty.');return null;}
-    String? keeperId=squad.first['id'].toString();
+    final recentIds=_teamABatting?_teamBRecentIds:_teamARecentIds;
+    final search=TextEditingController();
+    String? keeperId;
     bool wide=false;
-    final result=await showDialog<Map<String,dynamic>>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialogState)=>AlertDialog(
-      title:const Text('Stumped'),
-      content:Column(mainAxisSize:MainAxisSize.min,children:[
-        DropdownButtonFormField<String>(value:keeperId,decoration:const InputDecoration(labelText:'Wicketkeeper *'),
-          items:squad.map((p)=>DropdownMenuItem(value:p['id'].toString(),child:Text(p['player_name'].toString()))).toList(),onChanged:(v)=>setDialogState(()=>keeperId=v)),
-        SwitchListTile(title:const Text('Wide delivery'),subtitle:const Text('Wide adds 1 extra and does not count as a ball'),value:wide,onChanged:(v)=>setDialogState(()=>wide=v)),
-      ]),
-      actions:[TextButton(onPressed:()=>Navigator.pop(ctx,null),child:const Text('Cancel')),FilledButton(onPressed:keeperId==null?null:()=>Navigator.pop(ctx,{'keeperId':keeperId,'wide':wide}),child:const Text('Done'))],
-    )));
-    if(result==null || !mounted)return null;
+    final result=await showDialog<Map<String,dynamic>>(context:context,builder:(dialogContext)=>StatefulBuilder(builder:(dialogContext,setDialogState){
+      final query=search.text.trim().toLowerCase();
+      final filtered=squad.where((p)=>(p['player_name']??'').toString().toLowerCase().contains(query)).toList()
+        ..sort((a,b){final ai=recentIds.indexOf(a['id'].toString()),bi=recentIds.indexOf(b['id'].toString());if(ai>=0&&bi>=0)return ai.compareTo(bi);if(ai>=0)return -1;if(bi>=0)return 1;return (a['player_name']??'').toString().compareTo((b['player_name']??'').toString());});
+      return AlertDialog(
+        title:const Text('Stumped'),
+        content:SizedBox(width:440,height:440,child:Column(children:[
+          SwitchListTile(title:const Text('Wide delivery'),subtitle:const Text('Wide adds 1 extra and does not count as a ball'),value:wide,onChanged:(v)=>setDialogState(()=>wide=v)),
+          TextField(controller:search,decoration:const InputDecoration(labelText:'Search wicketkeepers',prefixIcon:Icon(Icons.search),border:OutlineInputBorder()),onChanged:(_)=>setDialogState((){})),
+          const SizedBox(height:8),
+          Expanded(child:filtered.isEmpty?const Center(child:Text('No matching players.')):ListView.builder(itemCount:filtered.length,itemBuilder:(ctx,index){
+            final player=filtered[index],id=player['id'].toString(),isRecent=recentIds.contains(id);
+            return ListTile(leading:Icon(isRecent?Icons.history:Icons.person),title:Text(player['player_name'].toString()),trailing:Radio<String>(value:id,groupValue:keeperId,onChanged:(v)=>setDialogState(()=>keeperId=v)),onTap:()=>setDialogState(()=>keeperId=id));
+          })),
+        ])),
+        actions:[TextButton(onPressed:()=>Navigator.pop(dialogContext,null),child:const Text('Cancel')),FilledButton(onPressed:keeperId==null?null:()=>Navigator.pop(dialogContext,{'keeperId':keeperId,'wide':wide}),child:const Text('Done'))],
+      );
+    }));
+    search.dispose();
+    if(result==null||!mounted)return null;
     final keeper=squad.firstWhere((p)=>p['id'].toString()==result['keeperId']);
-    return {'id':result['keeperId'],'name':keeper['player_name'].toString(),'wide':result['wide']==true};
+    return {'id':result['keeperId'],'name':keeper['player_name'].toString(),'wide':result['wide']};
   }
+
 
   Future<String?> _selectHitWicketDelivery() async {
     return showDialog<String>(context:context,builder:(ctx)=>AlertDialog(
