@@ -176,14 +176,14 @@ class _MatchResultsScreenState extends State<MatchResultsScreen> {
                                         Text('Status: ${match['status']}  •  ${match['match_format']}'),
                                         if (isAbandoned) const Padding(padding: EdgeInsets.only(top: 8), child: Text('No Result — match abandoned', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.orange))),
                                         const Divider(),
-                                        if (!isAbandoned) if (!isAbandoned) if (!isAbandoned) FutureBuilder<Map<String, Map<String, int>>>(
+                                        if (!isAbandoned) FutureBuilder<Map<String, Map<String, int>>>(
                                           future: scoreFuture,
                                           builder: (context, snapshot) => Text(
                                             '$teamAName  ${snapshot.hasData ? '${snapshot.data![teamAId]?['runs'] ?? 0}/${snapshot.data![teamAId]?['wickets'] ?? 0}  (${_overs(snapshot.data![teamAId]?['balls'] ?? 0)})' : 'Loading score…'}',
                                             style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
                                         ),
                                         const SizedBox(height: 5),
-                                        FutureBuilder<Map<String, Map<String, int>>>(
+                                        if (!isAbandoned) FutureBuilder<Map<String, Map<String, int>>>(
                                           future: scoreFuture,
                                           builder: (context, snapshot) => Text(
                                             '$teamBName  ${snapshot.hasData ? '${snapshot.data![teamBId]?['runs'] ?? 0}/${snapshot.data![teamBId]?['wickets'] ?? 0}  (${_overs(snapshot.data![teamBId]?['balls'] ?? 0)})' : 'Loading score…'}',
