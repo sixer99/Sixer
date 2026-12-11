@@ -140,7 +140,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
     final aName=_teamNames[teamAId]??'Team A',bName=_teamNames[teamBId]??'Team B';
     final tossWinner=match['toss_winner_team_id']?.toString();
     final tossDecision=(match['toss_decision']??'bat').toString();
-    final aBattingFirst=(tossWinner==teamAId&&tossDecision=='bat')||(tossWinner==teamBId&&tossDecision=='bowl');
+    final battingFirstId=match['batting_first_team_id']?.toString();
+    final aBattingFirst=battingFirstId!=null?battingFirstId==teamAId:(tossWinner==teamAId&&tossDecision=='bat')||(tossWinner==teamBId&&tossDecision=='bowl');
     String resultLabel='Match tied';
     if (a['runs']! != b['runs']!) {
       final winnerId = a['runs']! > b['runs']! ? teamAId : teamBId;
