@@ -7,10 +7,18 @@ class SupabaseMatchService {
   Future<List<Map<String, dynamic>>> getMatches(String tournamentId) async {
     final rows = await _client
         .from('matches')
-        .select('id, tournament_id, team_a_id, team_b_id, match_name, match_format, overs_per_innings, innings_per_team, status, match_stage, toss_winner_team_id, toss_decision, batting_first_team_id, wickets_limit, super_ball_enabled, out_penalty_enabled, motm_player_id, motm_player_name, created_at')
+        .select('id, tournament_id, team_a_id, team_b_id, match_name, match_format, overs_per_innings, innings_per_team, status, match_stage, toss_winner_team_id, toss_decision, batting_first_team_id, wickets_limit, super_ball_enabled, out_penalty_enabled, motm_player_id, motm_player_name, result_type, walkover_winner_team_id, created_at')
         .eq('tournament_id', tournamentId)
         .order('created_at', ascending: false);
     return (rows as List).map((row) => Map<String, dynamic>.from(row)).toList();
+  }
+
+  Future<void> markWalkover(String matchId,String winnerTeamId) async {
+    final rows=await _client.from('matches').update({
+      'status':'completed','result_type':'walkover','walkover_winner_team_id':winnerTeamId,
+      'updated_at':DateTime.now().toUtc().toIso8601String(),
+    }).eq('id',matchId).eq('status','scheduled').select('id');
+    if((rows as List).isEmpty)throw StateError('This match is no longer scheduled.');
   }
 
   Future<void> cancelScheduledMatch(String matchId) async {
@@ -23,7 +31,7 @@ class SupabaseMatchService {
 
   Future<Map<String, dynamic>> getMatch(String matchId) async {
     final row = await _client.from('matches')
-        .select('id,status,match_format,overs_per_innings,innings_per_team,wickets_limit,batting_first_team_id,motm_player_id,motm_player_name,toss_winner_team_id,toss_decision,super_ball_enabled,out_penalty_enabled')
+        .select('id,status,match_format,overs_per_innings,innings_per_team,wickets_limit,batting_first_team_id,motm_player_id,motm_player_name,result_type,walkover_winner_team_id,toss_winner_team_id,toss_decision,super_ball_enabled,out_penalty_enabled')
         .eq('id', matchId).single();
     return Map<String, dynamic>.from(row);
   }
