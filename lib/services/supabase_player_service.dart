@@ -3,9 +3,35 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 class SupabasePlayerService {
   final SupabaseClient _client = Supabase.instance.client;
 
-  Future<List<Map<String, dynamic>>> getPlayers() async {
-    final rows = await _client.from('players').select('id,player_name,photo_url,batting_style,bowling_style,player_role').order('player_name');
-    return (rows as List).map((row) => Map<String, dynamic>.from(row)).toList();
+  Future<List<Map<String, dynamic>>> getPlayers({String query='',int limit=50}) async {
+    var request=_client.from('players').select('id,player_name,photo_url,batting_style,bowling_style,player_role').order('player_name');
+    final term=query.trim();
+    if(term.isNotEmpty)request=request.ilike('player_name','%$term%');
+    final rows=await request.limit(limit);
+    return (rows as List).map((row)=>Map<String,dynamic>.from(row)).toList();
+  }
+
+  Future<List<Map<String,dynamic>>> getRecentlyUsedPlayersForTeam(String teamId,{int limit=10}) async {
+    final matchRows=await _client.from('matches').select('id')
+      .or('team_a_id.eq.$teamId,team_b_id.eq.$teamId')
+      .order('created_at',ascending:false).limit(10);
+    final matchIds=(matchRows as List).map((row)=>row['id'].toString()).toList();
+    if(matchIds.isEmpty)return [];
+    final eventRows=await _client.from('match_ball_events').select('striker_player_id,non_striker_player_id,bowler_player_id')
+      .inFilter('match_id',matchIds).order('created_at',ascending:false).limit(120);
+    final recentIds=<String>[],seen=<String>{};
+    for(final event in eventRows as List){
+      for(final field in ['striker_player_id','non_striker_player_id','bowler_player_id']){
+        final id=(event[field]??'').toString();
+        if(id.isNotEmpty && seen.add(id))recentIds.add(id);
+        if(recentIds.length>=limit)break;
+      }
+      if(recentIds.length>=limit)break;
+    }
+    if(recentIds.isEmpty)return [];
+    final playerRows=await _client.from('players').select('id,player_name,photo_url,batting_style,bowling_style,player_role').inFilter('id',recentIds);
+    final byId={for(final row in playerRows as List)row['id'].toString():Map<String,dynamic>.from(row)};
+    return recentIds.where((id)=>byId.containsKey(id)).map((id)=>byId[id]!).toList();
   }
 
   Future<List<Map<String, dynamic>>> getTeamSquad(String teamId) async {
