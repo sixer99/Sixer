@@ -719,7 +719,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     if(choice=='batter'){
       final out=await _selectOutBatter();
       if(out==null || !mounted)return;
-      await _record(wicket:false,countsAsLegalBall:false,note:'retired_hurt_batter',dismissedBatterId:out['id'].toString(),dismissedBatterName:out['name'].toString(),allowAfterInningsLimit:true);
+      await _record(wicket:false,superBallDelivery:false,countsAsLegalBall:false,note:'retired_hurt_batter',dismissedBatterId:out['id'].toString(),dismissedBatterName:out['name'].toString(),allowAfterInningsLimit:true);
       if(_events.isNotEmpty && _events.last['note']=='retired_hurt_batter'){
         setState(()=>_replacementPending=true);
         await _selectReplacementForDismissal(_events.last);
@@ -736,7 +736,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
         actions:[TextButton(onPressed:()=>Navigator.pop(ctx,null),child:const Text('Cancel')),FilledButton(onPressed:replacementId==null?null:()=>Navigator.pop(ctx,replacementId),child:const Text('Select'))],
       )));
       if(id==null || !mounted)return;
-      await _record(wicket:false,countsAsLegalBall:false,note:'retired_hurt_bowler',allowAfterInningsLimit:true);
+      await _record(wicket:false,superBallDelivery:false,countsAsLegalBall:false,note:'retired_hurt_bowler',allowAfterInningsLimit:true);
       if(_events.isNotEmpty && _events.last['note']=='retired_hurt_bowler'){
         final replacement=available.firstWhere((p)=>p['id'].toString()==id);
         setState(() { _bowlerPlayerId=id; _bowler.text=replacement['player_name'].toString(); });
@@ -763,14 +763,14 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     if(_busy)return;
     final amount=await _selectNumericAmount(title:'Add Runs',prompt:'Add runs to the team total only. These runs are not credited to a batter.');
     if(amount==null||!mounted)return;
-    await _record(extras:amount,extra:'none',countsAsLegalBall:false,note:'manual_add_runs',allowAfterInningsLimit:true);
+    await _record(extras:amount,extra:'none',superBallDelivery:false,countsAsLegalBall:false,note:'manual_add_runs',allowAfterInningsLimit:true);
   }
 
   Future<void> _manualPenalty() async {
     if(_busy)return;
     final amount=await _selectNumericAmount(title:'Penalty',prompt:'Deduct the entered runs from the team score.');
     if(amount==null||!mounted)return;
-    await _record(penalty:amount,countsAsLegalBall:false,note:'manual_penalty',allowAfterInningsLimit:true);
+    await _record(penalty:amount,superBallDelivery:false,countsAsLegalBall:false,note:'manual_penalty',allowAfterInningsLimit:true);
   }
 
   Future<void> _openMatchSettings() async {
