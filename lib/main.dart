@@ -80,7 +80,7 @@ class SixerPublicHomePage extends StatelessWidget {
           const SizedBox(height: 12),
           DashboardCard(title: 'Live Matches', subtitle: 'Follow matches currently in progress', icon: Icons.sports_cricket, color: Colors.red, onTap: () => _open(context, const LiveMatchesScreen(readOnly: true))),
           const SizedBox(height: 12),
-          DashboardCard(title: 'Match Results', subtitle: 'See completed match scores', icon: Icons.scoreboard, color: Colors.orange, onTap: () => _open(context, const MatchResultsScreen())),
+          DashboardCard(title: 'Match Results', subtitle: 'See completed match scores', icon: Icons.scoreboard, color: Colors.orange, onTap: () => _open(context, const MatchResultsScreen(readOnly: true))),
           const SizedBox(height: 12),
           DashboardCard(title: 'Points Table', subtitle: 'View standings and net run rate', icon: Icons.table_chart, color: Colors.purple, onTap: () => _open(context, const PointsTableScreen())),
         ]),
