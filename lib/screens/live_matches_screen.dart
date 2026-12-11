@@ -55,6 +55,27 @@ class _LiveMatchesScreenState extends State<LiveMatchesScreen> {
     }
   }
 
+  Future<void> _setWalkover(Map<String,dynamic> match) async {
+    final teamAId=match['team_a_id'].toString(),teamBId=match['team_b_id'].toString();
+    final teamAName=_teamNames[teamAId]??'Team A',teamBName=_teamNames[teamBId]??'Team B';
+    final winner=await showDialog<String>(context:context,builder:(ctx)=>AlertDialog(
+      title:const Text('Record Walkover'),
+      content:const Text('Choose the walkover winner. The winner receives 2 points; the absent team receives 0. No player statistics or NRR are recorded.'),
+      actions:[
+        TextButton(onPressed:()=>Navigator.pop(ctx,null),child:const Text('Cancel')),
+        FilledButton(onPressed:()=>Navigator.pop(ctx,teamAId),child:Text('$teamAName • W/O')),
+        FilledButton(onPressed:()=>Navigator.pop(ctx,teamBId),child:Text('$teamBName • W/O')),
+      ],
+    ));
+    if(winner==null||!mounted)return;
+    try{
+      await _matchService.markWalkover(match['id'].toString(),winner);
+      if(!mounted)return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Walkover recorded. Winner: 2 points, opponent: 0.'),backgroundColor:Colors.green));
+      await _load();
+    }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Could not record walkover: $e'),backgroundColor:Colors.red));}
+  }
+
   Future<void> _cancelScheduledMatch(Map<String,dynamic> match) async {
     final confirmed=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
       title:const Text('Cancel scheduled match?'),
@@ -209,7 +230,10 @@ class _LiveMatchesScreenState extends State<LiveMatchesScreen> {
                                   trailing: widget.readOnly
                                     ? const Icon(Icons.arrow_forward_ios,size:16)
                                     : Row(mainAxisSize:MainAxisSize.min,children:[
-                                        if(match['status']=='scheduled')IconButton(tooltip:'Cancel Match',icon:const Icon(Icons.event_busy,color:Colors.red),onPressed:()=>_cancelScheduledMatch(match)),
+                                        if(match['status']=='scheduled')...[
+                                          IconButton(tooltip:'Cancel Match',icon:const Icon(Icons.event_busy,color:Colors.red),onPressed:()=>_cancelScheduledMatch(match)),
+                                          IconButton(tooltip:'Record Walkover',icon:const Icon(Icons.emoji_events,color:Color(0xFF087F5B)),onPressed:()=>_setWalkover(match)),
+                                        ],
                                         const Icon(Icons.arrow_forward_ios,size:16),
                                       ]),
                                   onTap: () => _openMatch(match),
