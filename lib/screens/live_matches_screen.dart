@@ -58,6 +58,21 @@ class _LiveMatchesScreenState extends State<LiveMatchesScreen> {
   Future<void> _openMatch(Map<String, dynamic> match) async {
     final teamAId = match['team_a_id'].toString();
     final teamBId = match['team_b_id'].toString();
+    if (widget.readOnly) {
+      await Navigator.push(context, MaterialPageRoute(builder: (_) => PublicMatchDetailsScreen(
+        matchId: match['id'].toString(),
+        teamAId: teamAId,
+        teamBId: teamBId,
+        teamAName: _teamNames[teamAId] ?? 'Team A',
+        teamBName: _teamNames[teamBId] ?? 'Team B',
+        matchFormat: (match['match_format'] ?? 'Other').toString(),
+        matchStatus: (match['status'] ?? 'scheduled').toString(),
+        oversLimit: oversLimit,
+        inningsPerTeam: inningsPerTeam,
+      )));
+      if (mounted) _load();
+      return;
+    }
     final inningsPerTeam=match['innings_per_team'] as int? ?? 1;
     final maxRegularInnings=inningsPerTeam*2;
     final oversLimit=match['overs_per_innings'] as int? ?? 10;
@@ -73,7 +88,7 @@ class _LiveMatchesScreenState extends State<LiveMatchesScreen> {
       initialInnings=innings;lastEvent=events.last;
       initialTeamABatting=lastEvent['batting_team_id']?.toString()==teamAId;
     }
-    if(!widget.readOnly && match['status']=='live' && lastEvent!=null && initialInnings<maxRegularInnings){
+    if(match['status']=='live' && lastEvent!=null && initialInnings<maxRegularInnings){
       final regularEvents=await _matchService.getBallEvents(match['id'].toString(),initialInnings,isSuperOver:false);
       final legalBalls=regularEvents.where((e)=>e['counts_as_legal_ball']==true).length;
       final wickets=regularEvents.where((e)=>e['is_wicket']==true).length;
@@ -121,21 +136,6 @@ class _LiveMatchesScreenState extends State<LiveMatchesScreen> {
         final firstNextRoundTeamA=roundNumber.isEven;
         initialInnings=nextRound;initialTeamABatting=firstNextRoundTeamA;lastEvent=null;break;
       }
-    }
-    if (widget.readOnly) {
-      await Navigator.push(context, MaterialPageRoute(builder: (_) => PublicMatchDetailsScreen(
-        matchId: match['id'].toString(),
-        teamAId: teamAId,
-        teamBId: teamBId,
-        teamAName: _teamNames[teamAId] ?? 'Team A',
-        teamBName: _teamNames[teamBId] ?? 'Team B',
-        matchFormat: (match['match_format'] ?? 'Other').toString(),
-        matchStatus: (match['status'] ?? 'scheduled').toString(),
-        oversLimit: match['overs_per_innings'] as int? ?? 10,
-        inningsPerTeam: match['innings_per_team'] as int? ?? 1,
-      )));
-      if (mounted) _load();
-      return;
     }
     await Navigator.push(context, MaterialPageRoute(builder: (_) => LiveScoringScreen(
       matchId: match['id'].toString(),
