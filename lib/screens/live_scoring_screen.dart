@@ -336,7 +336,9 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     setState(() => _busy = true);
     try {
       final data = await _service.getBallEvents(widget.matchId, _innings, isSuperOver: _isSuperOver);
+      _lastRecordedEventId=recordedEventId;
       if (mounted) setState(() => _events = data);
+      try{await _persistCurrentPlayers(eventId:recordedEventId);}catch(e){_show('Ball recorded, but current player state could not be saved: $e');}
     } catch (e) {
       _show('Unable to load score: $e');
     } finally {
@@ -400,7 +402,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
       final actualRuns = deliveryIsSuperBall ? runs * 2 : runs;
       final actualExtras = deliveryIsSuperBall ? extras * 2 : extras;
       final nextBall = _legalBalls;
-      await _service.addBallEvent(
+      final recordedEventId=await _service.addBallEvent(
         matchId: widget.matchId,
         inningsNumber: _innings,
         battingTeamId: _battingId,
