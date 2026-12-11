@@ -428,9 +428,10 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
   Future<List<Map<String,dynamic>>> _buildMvpRows() async {
     final players=<String,Map<String,dynamic>>{};
-    Map<String,dynamic> ensure(String name)=>players.putIfAbsent(name,()=>{'name':name,'runs':0,'balls':0,'wickets':0,'fielding':0,'battingPoints':0,'bowlingPoints':0,'total':0});
+    Map<String,dynamic> ensure(String key,String name)=>players.putIfAbsent(key,()=>{'name':name,'runs':0,'balls':0,'wickets':0,'fielding':0,'battingPoints':0,'bowlingPoints':0,'total':0});
     for(final match in _matchList){
       final data=await _matchData(match);
+      final playerNames=data['playerNames'] as Map<String,String>;
       final matchBatting=<String,Map<String,int>>{};
       final matchBowling=<String,int>{};
       for(final inning in data['innings'] as List<Map<String,dynamic>>){
@@ -443,7 +444,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
         for(final entry in bowlers.entries){matchBowling[entry.key]=(matchBowling[entry.key]??0)+entry.value['wickets']!;}
       }
       for(final entry in matchBatting.entries){
-        final p=ensure(entry.key);final runs=entry.value['runs']!,balls=entry.value['balls']!;
+        final p=ensure(entry.key,playerNames[entry.key]??entry.key);final runs=entry.value['runs']!,balls=entry.value['balls']!;
         p['runs']+=runs;p['balls']+=balls;
         var battingPoints=runs>=10?runs~/10:0;
         if(runs>=10 && balls>0 && runs*100/balls>=130)battingPoints++;
@@ -451,10 +452,10 @@ class _ReportsScreenState extends State<ReportsScreen> {
         p['battingPoints']+=battingPoints;
       }
       for(final entry in matchBowling.entries){
-        final p=ensure(entry.key);p['wickets']+=entry.value;p['bowlingPoints']+=entry.value*2;
+        final p=ensure(entry.key,playerNames[entry.key]??entry.key);p['wickets']+=entry.value;p['bowlingPoints']+=entry.value*2;
       }
       final fielding=data['fieldingStats'] as Map<String,int>;
-      for(final entry in fielding.entries){final p=ensure(entry.key);p['fielding']+=entry.value;}
+      for(final entry in fielding.entries){final p=ensure(entry.key,playerNames[entry.key]??entry.key);p['fielding']+=entry.value;}
     }
     final result=players.values.toList();
     for(final p in result){p['total']=(p['battingPoints'] as int)+(p['bowlingPoints'] as int)+(p['fielding'] as int);}
