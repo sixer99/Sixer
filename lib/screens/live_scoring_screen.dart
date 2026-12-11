@@ -915,7 +915,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
       ListTile(leading: const Icon(Icons.flag), title: const Text('Finish Match'), onTap: () => Navigator.pop(context, 'finish')),
     ])));
     if (!mounted || choice == null) return;
-    if (choice == 'swap') { final old = _striker.text; _striker.text = _nonStriker.text; _nonStriker.text = old; final oldId = _strikerPlayerId; _strikerPlayerId = _nonStrikerPlayerId; _nonStrikerPlayerId = oldId; setState(() {}); }
+    if (choice == 'swap') { final old = _striker.text; _striker.text = _nonStriker.text; _nonStriker.text = old; final oldId = _strikerPlayerId; _strikerPlayerId = _nonStrikerPlayerId; _nonStrikerPlayerId = oldId; setState(() {}); try{await _persistCurrentPlayers();}catch(e){_show('Could not save strike change: $e');} }
     else if (choice == 'superball') setState(() => _superBall = !_superBall);
     else if (choice == 'add_runs') await _manualAddRuns();
     else if (choice == 'penalty') await _manualPenalty();
@@ -1207,7 +1207,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
             suffixIcon: IconButton(
               tooltip: 'Swap strike',
               icon: const Icon(Icons.swap_horiz, color: Color(0xFF087F5B)),
-              onPressed: _busy ? null : () {
+              onPressed: _busy ? null : () async {
                 final oldStriker = _striker.text;
                 _striker.text = _nonStriker.text;
                 _nonStriker.text = oldStriker;
@@ -1215,6 +1215,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
                 _strikerPlayerId = _nonStrikerPlayerId;
                 _nonStrikerPlayerId = oldStrikerId;
                 setState(() {});
+                try{await _persistCurrentPlayers();}catch(e){_show('Could not save strike change: $e');}
               },
             ),
           )),
