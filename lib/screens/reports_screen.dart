@@ -1,0 +1,279 @@
+import 'dart:typed_data';
+import 'package:flutter/material.dart';
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
+import 'package:excel_community/excel_community.dart';
+import 'package:file_saver/file_saver.dart';
+import 'package:printing/printing.dart';
+
+import '../services/supabase_match_service.dart';
+import '../services/supabase_team_group_service.dart';
+
+class ReportsScreen extends StatefulWidget {
+  final String tournamentId;
+  final String tournamentName;
+  const ReportsScreen({super.key, required this.tournamentId, required this.tournamentName});
+
+  @override
+  State<ReportsScreen> createState() => _ReportsScreenState();
+}
+
+class _ReportsScreenState extends State<ReportsScreen> {
+  final _matches = SupabaseMatchService();
+  final _teams = SupabaseTeamGroupService();
+  bool _loading = true;
+  bool _busy = false;
+  List<Map<String,dynamic>> _matchList = [];
+  List<Map<String,dynamic>> _teamList = [];
+  String? _selectedMatchId;
+  Map<String,String> _teamNames = {};
+
+  @override
+  void initState() { super.initState(); _load(); }
+
+  Future<void> _load() async {
+    setState(()=>_loading=true);
+    try {
+      final results=await Future.wait([
+        _matches.getMatches(widget.tournamentId),
+        _teams.getTeams(widget.tournamentId),
+      ]);
+      if(!mounted)return;
+      setState((){
+        _matchList=results[0];_teamList=results[1];
+        _teamNames={for(final t in _teamList)t['teamId'].toString():t['teamName'].toString()};
+        _selectedMatchId=_matchList.isEmpty?null:_matchList.first['id'].toString();
+        _loading=false;
+      });
+    }catch(e){if(mounted)setState(()=>_loading=false);_message('Could not load reports data: $e');}
+  }
+
+  Map<String,dynamic>? get _selectedMatch {
+    for(final m in _matchList){if(m['id'].toString()==_selectedMatchId)return m;}
+    return null;
+  }
+
+  Future<Map<String,dynamic>> _matchData(Map<String,dynamic> match) async {
+    final inningsCount=(match['innings_per_team'] as int? ?? 1)*2;
+    final innings=<Map<String,dynamic>>[];
+    final ballRows=<List<String>>[];
+    final teamTotals=<String,Map<String,int>>{};
+    for(var n=1;n<=inningsCount;n++){
+      final events=await _matches.getBallEvents(match['id'].toString(),n,isSuperOver:false);
+      if(events.isEmpty)continue;
+      final teamId=events.first['batting_team_id'].toString();
+      final summary={'runs':0,'wickets':0,'balls':0};
+      final batters=<String,Map<String,int>>{};
+      final bowlers=<String,Map<String,int>>{};
+      for(final e in events){
+        final batter=(e['striker_name']??'Unknown').toString();
+        final bowler=(e['bowler_name']??'Unknown').toString();
+        final batterRuns=e['batter_runs'] as int? ?? 0;
+        final extras=e['extra_runs'] as int? ?? 0;
+        final penalty=e['penalty_runs'] as int? ?? 0;
+        final runs=batterRuns+extras-penalty;
+        summary['runs']=summary['runs']!+runs;
+        if(e['is_wicket']==true)summary['wickets']=summary['wickets']!+1;
+        if(e['counts_as_legal_ball']==true)summary['balls']=summary['balls']!+1;
+        final bat=batters.putIfAbsent(batter,()=>{'runs':0,'balls':0,'4s':0,'6s':0});
+        bat['runs']=bat['runs']!+batterRuns;
+        if(e['extra_type']!='wide' && e['wicket_type']!='retired')bat['balls']=bat['balls']!+1;
+        if(batterRuns==4)bat['4s']=bat['4s']!+1;
+        if(batterRuns==6)bat['6s']=bat['6s']!+1;
+        final bowl=bowlers.putIfAbsent(bowler,()=>{'runs':0,'wickets':0,'balls':0});
+        bowl['runs']=bowl['runs']!+extras+batterRuns;
+        if(e['counts_as_legal_ball']==true)bowl['balls']=bowl['balls']!+1;
+        const credited={'bowled','caught','lbw','stumped','hit_wicket'};
+        if(e['is_wicket']==true && credited.contains(e['wicket_type']))bowl['wickets']=bowl['wickets']!+1;
+        ballRows.add([n.toString(),e['over_number'].toString(),e['ball_number'].toString(),batter,bowler,batterRuns.toString(),extras.toString(),(e['extra_type']??'none').toString(),(e['is_wicket']==true?'W':'').toString(),(e['wicket_type']??'').toString(),(e['dismissed_batter_name']??'').toString()]);
+      }
+      final total=teamTotals.putIfAbsent(teamId,()=>{'runs':0,'wickets':0,'balls':0});
+      total['runs']=total['runs']!+summary['runs']!;
+      total['wickets']=total['wickets']!+summary['wickets']!;
+      total['balls']=total['balls']!+summary['balls']!;
+      innings.add({'innings':n,'teamId':teamId,'teamName':_teamNames[teamId]??'Team','runs':summary['runs'],'wickets':summary['wickets'],'balls':summary['balls'],'batters':batters,'bowlers':bowlers});
+    }
+    return {'innings':innings,'ballRows':ballRows,'teamTotals':teamTotals};
+  }
+
+  List<List<String>> _inningsRows(Map<String,dynamic> data) {
+    final rows=<List<String>>[['Innings','Batting Team','Score','Overs']];
+    for(final i in data['innings'] as List<Map<String,dynamic>>){
+      final balls=i['balls'] as int;
+      rows.add([i['innings'].toString(),i['teamName'].toString(),'${i['runs']}/${i['wickets']}','${balls~/6}.${balls%6}']);
+    }
+    return rows;
+  }
+
+  Future<void> _exportMatchPdf(String title) async {
+    final match=_selectedMatch;if(match==null)return;
+    final data=await _matchData(match);
+    final doc=pw.Document();
+    final rows=_inningsRows(data);
+    doc.addPage(pw.MultiPage(pageFormat:PdfPageFormat.a4,build:(ctx)=>[
+      pw.Header(level:0,child:pw.Text(title)),
+      pw.Text(widget.tournamentName,style:pw.TextStyle(fontSize:14,fontWeight:pw.FontWeight.bold)),
+      pw.Text('${_teamNames[match['team_a_id'].toString()]??'Team A'} vs ${_teamNames[match['team_b_id'].toString()]??'Team B'}'),
+      pw.Text('Format: ${match['match_format']??'Other'} • Status: ${match['status']??'scheduled'}'),
+      pw.SizedBox(height:12),
+      pw.TableHelper.fromTextArray(headers:rows.first,data:rows.skip(1).toList()),
+    ]));
+    await _savePdf(doc,'${_safeName(title)}_${_safeName(match['match_name']?.toString()??'Match')}');
+  }
+
+  Future<void> _exportMatchExcel(String title) async {
+    final match=_selectedMatch;if(match==null)return;
+    final data=await _matchData(match);
+    final workbook=Excel.createExcel();
+    workbook.rename('Sheet1','Innings Summary');
+    final summary=workbook['Innings Summary'];
+    for(final row in _inningsRows(data)){summary.appendRow(row.map((v)=>TextCellValue(v)).toList());}
+    final balls=workbook['Ball by Ball'];
+    balls.appendRow(['Innings','Over','Ball','Batter','Bowler','Batter Runs','Extras','Extra Type','Wicket','Dismissal','Dismissed Batter'].map((v)=>TextCellValue(v)).toList());
+    for(final row in data['ballRows'] as List<List<String>>){balls.appendRow(row.map((v)=>TextCellValue(v)).toList());}
+    final bytes=workbook.save();
+    if(bytes==null)throw Exception('Excel workbook could not be generated.');
+    await _saveExcel(Uint8List.fromList(bytes),'${_safeName(title)}_${_safeName(match['match_name']?.toString()??'Match')}');
+  }
+
+  Future<void> _exportTournamentResultsExcel() async {
+    final workbook=Excel.createExcel();workbook.rename('Sheet1','Match Results');
+    final sheet=workbook['Match Results'];
+    sheet.appendRow(['Match','Team A','Score A','Team B','Score B','Format','Stage','Status'].map((v)=>TextCellValue(v)).toList());
+    for(final match in _matchList){
+      final data=await _matchData(match);
+      final totals=data['teamTotals'] as Map<String,Map<String,int>>;
+      final a=totals[match['team_a_id'].toString()]??{'runs':0,'wickets':0};
+      final b=totals[match['team_b_id'].toString()]??{'runs':0,'wickets':0};
+      sheet.appendRow([
+        TextCellValue((match['match_name']??'Match').toString()),
+        TextCellValue(_teamNames[match['team_a_id'].toString()]??'Team A'),TextCellValue('${a['runs']}/${a['wickets']}'),
+        TextCellValue(_teamNames[match['team_b_id'].toString()]??'Team B'),TextCellValue('${b['runs']}/${b['wickets']}'),
+        TextCellValue((match['match_format']??'Other').toString()),TextCellValue((match['match_stage']??'Group').toString()),TextCellValue((match['status']??'scheduled').toString()),
+      ]);
+    }
+    final bytes=workbook.save();if(bytes==null)throw Exception('Excel workbook could not be generated.');
+    await _saveExcel(Uint8List.fromList(bytes),'Tournament_Results_${_safeName(widget.tournamentName)}');
+  }
+
+  Future<void> _exportTournamentPdf() async {
+    final rows=<List<String>>[['Match','Team A','Score A','Team B','Score B','Status']];
+    for(final match in _matchList){
+      final data=await _matchData(match);
+      final totals=data['teamTotals'] as Map<String,Map<String,int>>;
+      final a=totals[match['team_a_id'].toString()]??{'runs':0,'wickets':0};
+      final b=totals[match['team_b_id'].toString()]??{'runs':0,'wickets':0};
+      rows.add([(match['match_name']??'Match').toString(),_teamNames[match['team_a_id'].toString()]??'Team A','${a['runs']}/${a['wickets']}',_teamNames[match['team_b_id'].toString()]??'Team B','${b['runs']}/${b['wickets']}',(match['status']??'scheduled').toString()]);
+    }
+    final doc=pw.Document();
+    doc.addPage(pw.MultiPage(pageFormat:PdfPageFormat.a4,build:(ctx)=>[
+      pw.Header(level:0,child:pw.Text('Complete Tournament Report')),
+      pw.Text(widget.tournamentName,style:pw.TextStyle(fontSize:14,fontWeight:pw.FontWeight.bold)),
+      pw.SizedBox(height:12),
+      pw.TableHelper.fromTextArray(headers:rows.first,data:rows.skip(1).toList()),
+    ]));
+    await _savePdf(doc,'Tournament_Report_${_safeName(widget.tournamentName)}');
+  }
+
+  Future<void> _exportPlayerStatsExcel() async {
+    final stats=<String,Map<String,dynamic>>{};
+    for(final match in _matchList){
+      final data=await _matchData(match);
+      for(final inning in data['innings'] as List<Map<String,dynamic>>){
+        final batters=inning['batters'] as Map<String,Map<String,int>>;
+        for(final entry in batters.entries){
+          final row=stats.putIfAbsent(entry.key,()=>{'runs':0,'balls':0,'4s':0,'6s':0,'wickets':0});
+          row['runs']=row['runs']+entry.value['runs']!;
+          row['balls']=row['balls']+entry.value['balls']!;
+          row['4s']=row['4s']+entry.value['4s']!;
+          row['6s']=row['6s']+entry.value['6s']!;
+        }
+        final bowlers=inning['bowlers'] as Map<String,Map<String,int>>;
+        for(final entry in bowlers.entries){
+          final row=stats.putIfAbsent(entry.key,()=>{'runs':0,'balls':0,'4s':0,'6s':0,'wickets':0});
+          row['wickets']=row['wickets']+entry.value['wickets']!;
+        }
+      }
+    }
+    final workbook=Excel.createExcel();workbook.rename('Sheet1','Player Stats');final sheet=workbook['Player Stats'];
+    sheet.appendRow(['Player','Runs','Balls Faced','4s','6s','Wickets','MVP Base Points'].map((v)=>TextCellValue(v)).toList());
+    for(final e in stats.entries){
+      final p=e.value;final points=(p['runs'] as int)>=10?(p['runs'] as int)~/10:0;
+      sheet.appendRow([TextCellValue(e.key),IntCellValue(p['runs']),IntCellValue(p['balls']),IntCellValue(p['4s']),IntCellValue(p['6s']),IntCellValue(p['wickets']),IntCellValue(points+(p['wickets'] as int)*2)]);
+    }
+    final bytes=workbook.save();if(bytes==null)throw Exception('Excel workbook could not be generated.');
+    await _saveExcel(Uint8List.fromList(bytes),'Player_Stats_${_safeName(widget.tournamentName)}');
+  }
+
+  Future<void> _savePdf(pw.Document doc,String name) async {
+    final bytes=await doc.save();
+    try {
+      await FileSaver.instance.saveToDownloads(name:name,bytes:bytes,fileExtension:'pdf',mimeType:MimeType.pdf,subfolder:'Sixer');
+    } on UnsupportedError {
+      await Printing.sharePdf(bytes:bytes,filename:'$name.pdf');
+    }
+  }
+
+  Future<void> _saveExcel(Uint8List bytes,String name) async {
+    await FileSaver.instance.saveToDownloads(name:name,bytes:bytes,fileExtension:'xlsx',mimeType:MimeType.microsoftExcel,subfolder:'Sixer');
+  }
+
+  String _safeName(String value)=>value.replaceAll(RegExp(r'[^A-Za-z0-9_-]+'),'_');
+
+  Future<void> _run(Future<void> Function() action,String success) async {
+    if(_busy)return;
+    setState(()=>_busy=true);
+    try{await action();if(mounted)_message(success,good:true);}
+    catch(e){if(mounted)_message('Export failed: $e');}
+    finally{if(mounted)setState(()=>_busy=false);}
+  }
+
+  void _message(String message,{bool good=false}) {
+    if(!mounted)return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(message),backgroundColor:good?Colors.green:Colors.red));
+  }
+
+  Widget _exportButton(String label,IconData icon,Future<void> Function() action,{bool matchRequired=false}) {
+    return SizedBox(width:250,child:OutlinedButton.icon(
+      onPressed:_busy || (matchRequired && _selectedMatchId==null)?null:()=>_run(action,'Report saved to Downloads.'),
+      icon:Icon(icon),label:Text(label),style:OutlinedButton.styleFrom(padding:const EdgeInsets.symmetric(vertical:14)),
+    ));
+  }
+
+  @override
+  Widget build(BuildContext context)=>Scaffold(
+    backgroundColor:const Color(0xFFF4F6FA),
+    appBar:AppBar(title:const Text('Tournament Reports'),backgroundColor:const Color(0xFF087F5B),foregroundColor:Colors.white,actions:[IconButton(icon:const Icon(Icons.refresh),onPressed:_load)]),
+    body:_loading?const Center(child:CircularProgressIndicator()):ListView(padding:const EdgeInsets.all(16),children:[
+      Text(widget.tournamentName,style:const TextStyle(fontSize:22,fontWeight:FontWeight.bold)),
+      const SizedBox(height:12),
+      Card(child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        const Text('Match Reports',style:TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
+        const SizedBox(height:8),
+        DropdownButtonFormField<String>(value:_selectedMatchId,decoration:const InputDecoration(labelText:'Select Match',border:OutlineInputBorder()),
+          items:_matchList.map((m)=>DropdownMenuItem(value:m['id'].toString(),child:Text('${m['match_name']??'Match'} • ${_teamNames[m['team_a_id'].toString()]??'Team A'} vs ${_teamNames[m['team_b_id'].toString()]??'Team B'}'))).toList(),
+          onChanged:(v)=>setState(()=>_selectedMatchId=v)),
+        const SizedBox(height:12),
+        Wrap(spacing:8,runSpacing:8,children:[
+          _exportButton('Scorecard PDF',Icons.picture_as_pdf,()=>_exportMatchPdf('Match Scorecard'),matchRequired:true),
+          _exportButton('Match Summary PDF',Icons.summarize,()=>_exportMatchPdf('Match Summary'),matchRequired:true),
+          _exportButton('Match Result PDF',Icons.emoji_events,()=>_exportMatchPdf('Match Result'),matchRequired:true),
+          _exportButton('Full Match Stats Excel',Icons.table_chart,()=>_exportMatchExcel('Full Match Statistics'),matchRequired:true),
+          _exportButton('Partnerships Excel',Icons.handshake,()=>_exportMatchExcel('Partnerships'),matchRequired:true),
+        ]),
+      ]))),
+      const SizedBox(height:12),
+      Card(child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        const Text('Tournament Reports',style:TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
+        const SizedBox(height:12),
+        Wrap(spacing:8,runSpacing:8,children:[
+          _exportButton('Complete Tournament Report PDF',Icons.description,_exportTournamentPdf),
+          _exportButton('Tournament Results Excel',Icons.table_chart,_exportTournamentResultsExcel),
+          _exportButton('Player Stats Excel',Icons.person_search,_exportPlayerStatsExcel),
+        ]),
+      ]))),
+      const SizedBox(height:12),
+      const Text('Note: These initial reports include the event ledger and summary statistics. Points Table, team-wise, player-specific, MVP breakdown, and schedule exports are still being completed.',style:TextStyle(color:Colors.grey,fontSize:12)),
+    ]),
+  );
+}
