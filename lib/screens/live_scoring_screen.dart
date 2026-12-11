@@ -469,8 +469,26 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
         wicketkeeperPlayerId: wicketkeeperPlayerId,wicketkeeperName: wicketkeeperName,
         countsAsLegalBall: countsAsLegalBall,
       );
-      final data = await _service.getBallEvents(widget.matchId, _innings, isSuperOver: _isSuperOver);
       _lastRecordedEventId=recordedEventId;
+      if(mounted)setState(()=>_matchEventCount++);
+      List<Map<String,dynamic>> data;
+      try{
+        data=await _service.getBallEvents(widget.matchId,_innings,isSuperOver:_isSuperOver);
+      }catch(refreshError){
+        final localEvent=<String,dynamic>{
+          'id':recordedEventId,'match_id':widget.matchId,'innings_number':_innings,'batting_team_id':_battingId,'bowling_team_id':_bowlingId,
+          'over_number':nextBall~/6,'ball_number':(nextBall%6)+1,'striker_name':_striker.text,'non_striker_name':_nonStriker.text,'bowler_name':_bowler.text,
+          'batter_runs':actualRuns,'extra_type':extra,'extra_runs':actualExtras,'is_wicket':wicket,'wicket_type':wicketType,
+          'is_super_ball':deliveryIsSuperBall,'is_super_over':_isSuperOver,'penalty_runs':penalty,'note':note??(boundary?'boundary_$runs':null),
+          'striker_player_id':_strikerPlayerId,'non_striker_player_id':_nonStrikerPlayerId,'bowler_player_id':_bowlerPlayerId,
+          'dismissed_batter_player_id':dismissedBatterId,'dismissed_batter_name':dismissedBatterName,
+          'fielder_player_id':fielderPlayerId,'fielder_name':fielderName,'fielder2_player_id':fielder2PlayerId,'fielder2_name':fielder2Name,
+          'wicketkeeper_player_id':wicketkeeperPlayerId,'wicketkeeper_name':wicketkeeperName,
+          'counts_as_legal_ball':countsAsLegalBall??!['wide','no_ball'].contains(extra),'created_at':DateTime.now().toUtc().toIso8601String(),
+        };
+        data=[..._events,localEvent];
+        _show('Ball recorded; score refresh is temporarily unavailable.');
+      }
       if (mounted && wicket && _wickets < _maxWickets) setState(() => _replacementPending = true);
       final isLegalDelivery = countsAsLegalBall ?? !['wide', 'no_ball'].contains(extra);
       // Score multipliers affect the team total, not physical strike rotation. Wide/No-ball base extras are not completed runs.
@@ -488,7 +506,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
         _strikerPlayerId = _nonStrikerPlayerId;
         _nonStrikerPlayerId = oldStrikerId;
       }
-      if (mounted) setState(() {_events = data;_matchEventCount++;});
+      if (mounted) setState(() => _events = data);
       try{await _persistCurrentPlayers(eventId:recordedEventId);}catch(e){_show('Ball recorded, but current player state could not be saved: $e');}
     } catch (e) {
       _show('Could not record ball: $e');
