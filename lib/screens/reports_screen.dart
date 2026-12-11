@@ -133,14 +133,55 @@ class _ReportsScreenState extends State<ReportsScreen> {
     final data=await _matchData(match);
     final doc=pw.Document();
     final rows=_inningsRows(data);
-    doc.addPage(pw.MultiPage(pageFormat:PdfPageFormat.a4,build:(ctx)=>[
+    final teamAId=match['team_a_id'].toString(),teamBId=match['team_b_id'].toString();
+    final totals=data['teamTotals'] as Map<String,Map<String,int>>;
+    final a=totals[teamAId]??{'runs':0,'wickets':0,'balls':0};
+    final b=totals[teamBId]??{'runs':0,'wickets':0,'balls':0};
+    final aName=_teamNames[teamAId]??'Team A',bName=_teamNames[teamBId]??'Team B';
+    final tossWinner=match['toss_winner_team_id']?.toString();
+    final tossDecision=(match['toss_decision']??'bat').toString();
+    final aBattingFirst=(tossWinner==teamAId&&tossDecision=='bat')||(tossWinner==teamBId&&tossDecision=='bowl');
+    String resultLabel='Match tied';
+    if(a['runs']!!=b['runs']!){
+      final winnerId=a['runs']!>b['runs']!?teamAId:teamBId;
+      final winnerName=winnerId==teamAId?aName:bName;
+      final winnerRuns=winnerId==teamAId?a['runs']!:b['runs']!;
+      final margin=(a['runs']!-b['runs']!).abs();
+      final chasingId=aBattingFirst?teamBId:teamAId;
+      if(winnerId==chasingId){final wicketsLeft=10-(winnerId==teamAId?a['wickets']!:b['wickets']!);resultLabel='$winnerName won by $wicketsLeft wickets';}
+      else{resultLabel='$winnerName won by $margin runs';}
+    }
+    final widgets=<pw.Widget>[
       pw.Header(level:0,child:pw.Text(title)),
       pw.Text(widget.tournamentName,style:pw.TextStyle(fontSize:14,fontWeight:pw.FontWeight.bold)),
-      pw.Text('${_teamNames[match['team_a_id'].toString()]??'Team A'} vs ${_teamNames[match['team_b_id'].toString()]??'Team B'}'),
+      pw.Text('$aName vs $bName'),
       pw.Text('Format: ${match['match_format']??'Other'} • Status: ${match['status']??'scheduled'}'),
+      if(title=='Match Result')pw.Text(resultLabel,style:pw.TextStyle(fontSize:15,fontWeight:pw.FontWeight.bold)),
       pw.SizedBox(height:12),
       pw.TableHelper.fromTextArray(headers:rows.first,data:rows.skip(1).toList()),
-    ]));
+    ];
+    if(title=='Match Scorecard' || title=='Full Match Statistics'){
+      for(final inning in data['innings'] as List<Map<String,dynamic>>){
+        widgets.add(pw.SizedBox(height:14));
+        widgets.add(pw.Header(level:1,child:pw.Text('Innings ${inning['innings']} • ${inning['teamName']} ${inning['runs']}/${inning['wickets']}')));
+        final batters=inning['batters'] as Map<String,Map<String,int>>;
+        final battingRows=<List<String>>[['Batter','Runs','Balls','4s','6s']];
+        for(final entry in batters.entries){battingRows.add([entry.key,entry.value['runs'].toString(),entry.value['balls'].toString(),entry.value['4s'].toString(),entry.value['6s'].toString()]);}
+        widgets.add(pw.TableHelper.fromTextArray(headers:battingRows.first,data:battingRows.skip(1).toList()));
+        final bowlers=inning['bowlers'] as Map<String,Map<String,int>>;
+        final bowlingRows=<List<String>>[['Bowler','Runs Conceded','Legal Balls','Overs','Wickets']];
+        for(final entry in bowlers.entries){final balls=entry.value['balls']!;bowlingRows.add([entry.key,entry.value['runs'].toString(),balls.toString(),'${balls~/6}.${balls%6}',entry.value['wickets'].toString()]);}
+        widgets.add(pw.SizedBox(height:8));
+        widgets.add(pw.TableHelper.fromTextArray(headers:bowlingRows.first,data:bowlingRows.skip(1).toList()));
+      }
+    }
+    if(title=='Full Match Statistics'){
+      widgets.add(pw.SizedBox(height:16));
+      widgets.add(pw.Header(level:1,child:pw.Text('Ball-by-Ball Ledger')));
+      final ballRows=<List<String>>[['Inn','Over','Ball','Batter','Bowler','Runs','Extras','Extra Type','Wicket','Dismissal','Dismissed Batter'],...(data['ballRows'] as List<List<String>>)];
+      widgets.add(pw.TableHelper.fromTextArray(headers:ballRows.first,data:ballRows.skip(1).toList()));
+    }
+    doc.addPage(pw.MultiPage(pageFormat:PdfPageFormat.a4,build:(ctx)=>widgets));
     await _savePdf(doc,'${_safeName(title)}_${_safeName(match['match_name']?.toString()??'Match')}');
   }
 
@@ -503,6 +544,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
           _exportButton('Match Summary PDF',Icons.summarize,()=>_exportMatchPdf('Match Summary'),matchRequired:true),
           _exportButton('Match Result PDF',Icons.emoji_events,()=>_exportMatchPdf('Match Result'),matchRequired:true),
           _exportButton('Full Match Stats Excel',Icons.table_chart,()=>_exportMatchExcel('Full Match Statistics'),matchRequired:true),
+          _exportButton('Full Match Stats PDF',Icons.picture_as_pdf,()=>_exportMatchPdf('Full Match Statistics'),matchRequired:true),
           _exportButton('Partnerships Excel',Icons.handshake,()=>_exportMatchExcel('Partnerships'),matchRequired:true),
           _exportButton('Partnerships PDF',Icons.picture_as_pdf,_exportPartnershipsPdf,matchRequired:true),
         ]),
