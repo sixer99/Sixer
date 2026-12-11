@@ -48,6 +48,8 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
   final _bowler = TextEditingController();
   List<Map<String, dynamic>> _teamASquad = [];
   List<Map<String, dynamic>> _teamBSquad = [];
+  List<String> _teamARecentIds=[];
+  List<String> _teamBRecentIds=[];
   String? _strikerPlayerId;
   String? _nonStrikerPlayerId;
   String? _bowlerPlayerId;
@@ -122,8 +124,13 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
         _playerService.getTeamSquad(widget.teamAId),
         _playerService.getTeamSquad(widget.teamBId),
       ]);
+      List<String> recentA=[],recentB=[];
+      try{
+        final recent=await Future.wait([_playerService.getRecentlyUsedPlayersForTeam(widget.teamAId,limit:20),_playerService.getRecentlyUsedPlayersForTeam(widget.teamBId,limit:20)]);
+        recentA=recent[0].map((p)=>p['id'].toString()).toList();recentB=recent[1].map((p)=>p['id'].toString()).toList();
+      }catch(_){recentA=[];recentB=[];}
       if (!mounted) return;
-      setState(() { _teamASquad = squads[0]; _teamBSquad = squads[1]; });
+      setState(() { _teamASquad = squads[0]; _teamBSquad = squads[1]; _teamARecentIds=recentA;_teamBRecentIds=recentB; });
       await _load();
       if (!mounted) return;
       if (_innings==2 && !_isSuperOver) await _refreshTarget();
