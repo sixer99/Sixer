@@ -220,7 +220,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     setState(() => _busy = true);
     try {
       final data = await _service.getBallEvents(widget.matchId, _innings, isSuperOver: _isSuperOver);
-      if (mounted) setState(() { _events = data; if (wicket && _wickets < _maxWickets) _replacementPending = true; });
+      if (mounted) setState(() => _events = data);
     } catch (e) {
       _show('Unable to load score: $e');
     } finally {
@@ -289,6 +289,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
         dismissedBatterName: dismissedBatterName,
       );
       final data = await _service.getBallEvents(widget.matchId, _innings, isSuperOver: _isSuperOver);
+      if (mounted && wicket && _wickets < _maxWickets) setState(() => _replacementPending = true);
       final isLegalDelivery = !['wide', 'no_ball'].contains(extra);
       // Penalty deductions affect the team total, not the physical runs completed for strike rotation.
       final deliveryRuns = actualRuns + extras;
