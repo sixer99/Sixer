@@ -420,12 +420,13 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
       return;
     }
     setState(() => _busy = true);
+    String? recordedEventId;
     try {
       final deliveryIsSuperBall = superBallDelivery ?? (_superBall && widget.superBallEnabled);
       final actualRuns = deliveryIsSuperBall ? runs * 2 : runs;
       final actualExtras = deliveryIsSuperBall ? extras * 2 : extras;
       final nextBall = _legalBalls;
-      final recordedEventId=await _service.addBallEvent(
+      recordedEventId=await _service.addBallEvent(
         matchId: widget.matchId,
         inningsNumber: _innings,
         battingTeamId: _battingId,
