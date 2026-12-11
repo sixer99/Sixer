@@ -10,6 +10,8 @@ class LiveScoringScreen extends StatefulWidget {
   final String teamBName;
   final int oversLimit;
   final int inningsPerTeam;
+  final String matchFormat;
+  final int wicketsLimit;
   final bool superBallEnabled;
   final bool outPenaltyEnabled;
   final bool initialTeamABatting;
@@ -25,6 +27,8 @@ class LiveScoringScreen extends StatefulWidget {
     required this.teamBName,
     required this.oversLimit,
     required this.inningsPerTeam,
+    this.matchFormat = 'Other',
+    this.wicketsLimit = 10,
     required this.superBallEnabled,
     required this.outPenaltyEnabled,
     this.initialTeamABatting = true,
@@ -52,12 +56,15 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
   List<Map<String, dynamic>> _events = [];
   int _innings = 1;
   bool _teamABatting = true;
+  late int _oversLimit;
+  late int _wicketsLimit;
+  late String _matchFormat;
   bool _superBall = false;
   bool _isSuperOver = false;
   bool _busy = false;
 
-  int get _effectiveOversLimit => _isSuperOver ? 1 : widget.oversLimit;
-  int get _maxWickets => _isSuperOver ? 2 : 10;
+  int get _effectiveOversLimit => _isSuperOver ? 1 : _oversLimit;
+  int get _maxWickets => _isSuperOver ? 2 : _wicketsLimit;
 
   String get _battingId => _teamABatting ? widget.teamAId : widget.teamBId;
   String get _bowlingId => _teamABatting ? widget.teamBId : widget.teamAId;
@@ -839,6 +846,9 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     // Super Ball rules may be enabled for the match, but apply only when the scorer toggles this ball on.
     _superBall = false;
     _teamABatting = widget.initialTeamABatting;
+    _oversLimit = widget.oversLimit;
+    _wicketsLimit = widget.wicketsLimit;
+    _matchFormat = widget.matchFormat;
     _innings = widget.initialInnings;
     _isSuperOver = widget.initialIsSuperOver;
     _prepareLineup();
