@@ -741,6 +741,21 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     }
   }
 
+  Future<void> _abandonMatch() async {
+    if(_busy)return;
+    final confirmed=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+      title:const Text('Abandon Match?'),
+      content:const Text('The match will end as Abandoned / No Result. Both teams will receive 1 point.'),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Continue Match')),TextButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Abandon',style:TextStyle(color:Colors.red)))],
+    ));
+    if(confirmed!=true || !mounted)return;
+    try{
+      await _service.updateMatchStatus(widget.matchId,'abandoned');
+      _show('Match abandoned. Points are divided 1/1.',good:true);
+      if(mounted)Navigator.pop(context);
+    }catch(e){_show('Could not abandon match: $e');}
+  }
+
   Future<void> _manualAddRuns() async {
     if(_busy)return;
     final amount=await _selectNumericAmount(title:'Add Runs',prompt:'Add runs to the team total only. These runs are not credited to a batter.');
