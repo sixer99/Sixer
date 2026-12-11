@@ -44,6 +44,18 @@ class _PointsTableScreenState extends State<PointsTableScreen> {
           }
       };
       for (final match in matches.where((m) => ['completed', 'abandoned'].contains(m['status']))) {
+        if (match['status'] == 'abandoned') {
+          final a = match['team_a_id'].toString();
+          final b = match['team_b_id'].toString();
+          if (rows.containsKey(a) && rows.containsKey(b)) {
+            for (final id in [a, b]) {
+              rows[id]!['played'] = rows[id]!['played'] + 1;
+              rows[id]!['nr'] = rows[id]!['nr'] + 1;
+              rows[id]!['points'] = rows[id]!['points'] + 1;
+            }
+          }
+          continue;
+        }
         final scores = <String, Map<String, int>>{};
         final inningsScores = <int, Map<String, Map<String, int>>>{};
         final inningsPerTeam = match['innings_per_team'] as int? ?? 1;
