@@ -481,37 +481,67 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
   }
 
   Future<void> _undoLastBall() async {
-    if (_busy || _events.isEmpty) return;
-    final latest = _events.last;
-    final eventId = latest['id']?.toString();
-    if (eventId == null || eventId.isEmpty) {
-      _show('Cannot undo: ball event ID is missing.');
-      return;
-    }
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Undo last ball?'),
-        content: const Text('The most recently recorded ball will be removed from this innings.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-          TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Undo')),
-        ],
-      ),
-    );
-    if (confirmed != true || !mounted) return;
-    setState(() => _busy = true);
-    try {
+    if(_busy||_events.isEmpty)return;
+    final latest=_events.last,eventId=latest['id']?.toString();
+    if(eventId==null||eventId.isEmpty){_show('Cannot undo: ball event ID is missing.');return;}
+    final confirmed=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+      title:const Text('Undo last ball?'),
+      content:const Text('The most recently recorded ball will be removed from this innings, and active player/strike state will be restored.'),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),TextButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Undo'))],
+    ));
+    if(confirmed!=true||!mounted)return;
+    setState(()=>_busy=true);
+    try{
       await _service.deleteBallEvent(eventId);
-      final data = await _service.getBallEvents(widget.matchId, _innings, isSuperOver: _isSuperOver);
-      if (mounted) setState(() => _events = data);
+      final data=await _service.getBallEvents(widget.matchId,_innings,isSuperOver:_isSuperOver);
+      if(mounted)setState(()=>_events=data);
+      await _service.updateCurrentInnings(widget.matchId,_innings,_isSuperOver,inningsCompleted:false,superOverFirstBattingTeamId:_superOverFirstBattingTeamId);
+      _currentInningsCompleted=false;
+      if(data.isEmpty){
+        final matchInfo=await _service.getMatch(widget.matchId);
+        final strikerId=matchInfo['innings_start_striker_player_id']?.toString(),nonStrikerId=matchInfo['innings_start_non_striker_player_id']?.toString(),bowlerId=matchInfo['innings_start_bowler_player_id']?.toString();
+        final strikerName=(matchInfo['innings_start_striker_name']??'').toString(),nonStrikerName=(matchInfo['innings_start_non_striker_name']??'').toString(),bowlerName=(matchInfo['innings_start_bowler_name']??'').toString();
+        final hasOpening=strikerId!=null&&nonStrikerId!=null&&bowlerId!=null&&strikerName.isNotEmpty&&nonStrikerName.isNotEmpty&&bowlerName.isNotEmpty;
+        setState(() {
+          _lastRecordedEventId=null;_replacementPending=false;
+          if(hasOpening){
+            _striker.text=strikerName;_strikerPlayerId=strikerId;
+            _nonStriker.text=nonStrikerName;_nonStrikerPlayerId=nonStrikerId;
+            _bowler.text=bowlerName;_bowlerPlayerId=bowlerId;_lineupReady=true;
+          }else{
+            _striker.clear();_nonStriker.clear();_bowler.clear();_strikerPlayerId=null;_nonStrikerPlayerId=null;_bowlerPlayerId=null;_lineupReady=false;
+          }
+        });
+        if(hasOpening){await _persistCurrentPlayers();}else{await _chooseOpeningLineup();}
+      }else{
+        final last=data.last;
+        final strikerId=last['striker_player_id_after']?.toString(),nonStrikerId=last['non_striker_player_id_after']?.toString(),bowlerId=last['bowler_player_id_after']?.toString();
+        final strikerName=(last['striker_name_after']??'').toString(),nonStrikerName=(last['non_striker_name_after']??'').toString(),bowlerName=(last['bowler_name_after']??'').toString();
+        final hasSnapshot=strikerId!=null&&nonStrikerId!=null&&bowlerId!=null&&strikerName.isNotEmpty&&nonStrikerName.isNotEmpty&&bowlerName.isNotEmpty;
+        setState(() {
+          _lastRecordedEventId=last['id']?.toString();_replacementPending=false;
+          if(hasSnapshot){
+            _striker.text=strikerName;_strikerPlayerId=strikerId;
+            _nonStriker.text=nonStrikerName;_nonStrikerPlayerId=nonStrikerId;
+            _bowler.text=bowlerName;_bowlerPlayerId=bowlerId;_lineupReady=true;
+          }else{
+            _restoreLegacyActivePlayers(data);
+          }
+        });
+        await _persistCurrentPlayers(eventId:_lastRecordedEventId);
+        final dismissedId=last['dismissed_batter_player_id']?.toString();
+        if((last['is_wicket']==true||last['note']=='retired_hurt_batter')&&dismissedId!=null&&(_strikerPlayerId==dismissedId||_nonStrikerPlayerId==dismissedId)&&_wickets<_maxWickets){
+          setState(()=>_replacementPending=true);
+          await _selectReplacementForDismissal(last);
+        }else if(last['note']=='retired_hurt_bowler'&&last['bowler_player_id']?.toString()==_bowlerPlayerId){
+          await _selectReplacementBowlerForRetiredHurt(last);
+        }
+      }
       _show('Last ball undone.');
-    } catch (e) {
-      _show('Could not undo ball: $e');
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
+    }catch(e){_show('Could not undo ball: $e');}
+    finally{if(mounted)setState(()=>_busy=false);}
   }
+
 
   Future<int?> _selectPenaltyRuns({required String title, required String prompt}) async {
     return showDialog<int>(
