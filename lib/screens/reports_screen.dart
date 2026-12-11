@@ -478,11 +478,11 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
   Future<void> _exportPlayerStatsPdf() async {
     final data=await _exportPlayerStatsData();
-    final batting=<List<String>>[['Player','Mat','Inn','Runs','HS','NO','Avg','SR','4s','6s','30s','50s','100s','Dots','Balls']];
+    final batting=<List<String>>[['Player','Mat','Inn','Runs','HS','NO','Avg','SR','4s','6s','30s','50s','100s','Partnerships','Dots','Balls']];
     final bowling=<List<String>>[['Player','Mat','Inn','Overs','M','Runs','W','Best','Avg','Econ','Dots','3W','5W','Wides','NB']];
     final fielding=<List<String>>[['Player','Catches','Run Outs','Stumpings']];
     for(final p in data){
-      batting.add([p['name'].toString(),p['matches'].toString(),p['batInnings'].toString(),p['runs'].toString(),p['highest'].toString(),p['notOut'].toString(),(p['battingAverage'] as double).toStringAsFixed(2),(p['strikeRate'] as double).toStringAsFixed(2),p['4s'].toString(),p['6s'].toString(),p['30s'].toString(),p['50s'].toString(),p['100s'].toString(),p['dots'].toString(),p['balls'].toString()]);
+      batting.add([p['name'].toString(),p['matches'].toString(),p['batInnings'].toString(),p['runs'].toString(),p['highest'].toString(),p['notOut'].toString(),(p['battingAverage'] as double).toStringAsFixed(2),(p['strikeRate'] as double).toStringAsFixed(2),p['4s'].toString(),p['6s'].toString(),p['30s'].toString(),p['50s'].toString(),p['100s'].toString(),p['partnerships'].toString(),p['dots'].toString(),p['balls'].toString()]);
       if((p['bowlInnings'] as int)>0)bowling.add([p['name'].toString(),p['matches'].toString(),p['bowlInnings'].toString(),p['overs'].toString(),p['maidens'].toString(),p['runsConceded'].toString(),p['wickets'].toString(),p['bestBowling'].toString(),(p['bowlingAverage'] as double).toStringAsFixed(2),(p['economy'] as double).toStringAsFixed(2),p['dotBalls'].toString(),p['3w'].toString(),p['5w'].toString(),p['wides'].toString(),p['noBalls'].toString()]);
       if((p['catches'] as int)>0 || (p['runouts'] as int)>0 || (p['stumpings'] as int)>0)fielding.add([p['name'].toString(),p['catches'].toString(),p['runouts'].toString(),p['stumpings'].toString()]);
     }
@@ -505,7 +505,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
     final stats=<String,Map<String,dynamic>>{};
     Map<String,dynamic> ensure(String key,String name)=>stats.putIfAbsent(key,()=>{
       'name':name,'matches':<String>{},'batMatches':<String>{},'bowlMatches':<String>{},
-      'batInnings':0,'runs':0,'highest':0,'notOut':0,'balls':0,'4s':0,'6s':0,'dots':0,'30s':0,'50s':0,'100s':0,
+      'batInnings':0,'runs':0,'highest':0,'notOut':0,'balls':0,'4s':0,'6s':0,'dots':0,'partnerships':0,'30s':0,'50s':0,'100s':0,
       'bowlInnings':0,'bowlBalls':0,'maidens':0,'runsConceded':0,'wickets':0,'bestWickets':0,'bestRuns':999999,'dotBalls':0,'3w':0,'5w':0,'wides':0,'noBalls':0,
       'catches':0,'runouts':0,'stumpings':0,
     });
@@ -537,6 +537,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
           if(bw>(row['bestWickets'] as int) || (bw==(row['bestWickets'] as int) && br<(row['bestRuns'] as int))){row['bestWickets']=bw;row['bestRuns']=br;}
         }
       }
+      for(final pair in data['partnershipPlayerKeys'] as List<List<String>>){for(final key in pair){final row=ensure(key,playerNames[key]??key);(row['matches'] as Set<String>).add(matchId);row['partnerships']++;}}
       final fielding=data['fieldingCounts'] as Map<String,Map<String,int>>;
       for(final entry in fielding.entries){
         final row=ensure(entry.key,playerNames[entry.key]??entry.key);(row['matches'] as Set<String>).add(matchId);
@@ -708,9 +709,9 @@ class _ReportsScreenState extends State<ReportsScreen> {
     for(final p in stats){overview.appendRow([TextCellValue(p['name']),IntCellValue(p['matches']),IntCellValue(p['runs']),IntCellValue(p['wickets']),IntCellValue(p['catches']),IntCellValue(p['runouts']),IntCellValue(p['stumpings'])]);}
 
     final batting=workbook['Batting'];
-    batting.appendRow(['Player','Matches','Innings','Runs','Highest Score','Not Out','Average','Strike Rate','4s','6s','30s','50s','100s','Dots','Balls Faced'].map((v)=>TextCellValue(v)).toList());
+    batting.appendRow(['Player','Matches','Innings','Runs','Highest Score','Not Out','Average','Strike Rate','4s','6s','30s','50s','100s','Partnerships','Dots','Balls Faced'].map((v)=>TextCellValue(v)).toList());
     for(final p in stats.where((p)=>(p['batInnings'] as int)>0)){
-      batting.appendRow([TextCellValue(p['name']),IntCellValue(p['batMatches'].length),IntCellValue(p['batInnings']),IntCellValue(p['runs']),IntCellValue(p['highest']),IntCellValue(p['notOut']),TextCellValue((p['battingAverage'] as double).toStringAsFixed(2)),TextCellValue((p['strikeRate'] as double).toStringAsFixed(2)),IntCellValue(p['4s']),IntCellValue(p['6s']),IntCellValue(p['30s']),IntCellValue(p['50s']),IntCellValue(p['100s']),IntCellValue(p['dots']),IntCellValue(p['balls'])]);
+      batting.appendRow([TextCellValue(p['name']),IntCellValue(p['batMatches'].length),IntCellValue(p['batInnings']),IntCellValue(p['runs']),IntCellValue(p['highest']),IntCellValue(p['notOut']),TextCellValue((p['battingAverage'] as double).toStringAsFixed(2)),TextCellValue((p['strikeRate'] as double).toStringAsFixed(2)),IntCellValue(p['4s']),IntCellValue(p['6s']),IntCellValue(p['30s']),IntCellValue(p['50s']),IntCellValue(p['100s']),IntCellValue(p['partnerships']),IntCellValue(p['dots']),IntCellValue(p['balls'])]);
     }
 
     final bowling=workbook['Bowling'];
