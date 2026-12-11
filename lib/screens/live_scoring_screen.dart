@@ -264,7 +264,9 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
 
   Future<void> _record({int runs = 0, String extra = 'none', int extras = 0,
     bool wicket = false, int penalty = 0, String? wicketType, bool? superBallDelivery,
-    bool boundary = false, String? note, String? dismissedBatterId, String? dismissedBatterName}) async {
+    bool boundary = false, String? note, String? dismissedBatterId, String? dismissedBatterName,
+    String? fielderPlayerId,String? fielderName,String? fielder2PlayerId,String? fielder2Name,
+    String? wicketkeeperPlayerId,String? wicketkeeperName,bool? countsAsLegalBall}) async {
     if (_busy) return;
     if (_replacementPending) {
       _show('Select the new batsman after the wicket before scoring again.');
@@ -316,6 +318,10 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
         bowlerPlayerId: _bowlerPlayerId,
         dismissedBatterPlayerId: dismissedBatterId,
         dismissedBatterName: dismissedBatterName,
+        fielderPlayerId: fielderPlayerId,fielderName: fielderName,
+        fielder2PlayerId: fielder2PlayerId,fielder2Name: fielder2Name,
+        wicketkeeperPlayerId: wicketkeeperPlayerId,wicketkeeperName: wicketkeeperName,
+        countsAsLegalBall: countsAsLegalBall,
       );
       final data = await _service.getBallEvents(widget.matchId, _innings, isSuperOver: _isSuperOver);
       if (mounted && wicket && _wickets < _maxWickets) setState(() => _replacementPending = true);
@@ -392,77 +398,226 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
   }
 
   Future<String?> _selectWicketType() async {
-    return showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Select dismissal'),
-        content: const Text('Choose how the batter was dismissed.'),
-        actions: [
-          for (final item in [
-            ('Bowled', 'bowled'), ('Caught', 'caught'), ('LBW', 'lbw'),
-            ('Stumped', 'stumped'), ('Hit wicket', 'hit_wicket'),
-            ('Run out', 'run_out'), ('Obstructing the field', 'obstructing_field'),
-            ('Hit the ball twice', 'hit_ball_twice'),
-          ])
-            TextButton(onPressed: () => Navigator.pop(context, item.$2), child: Text(item.$1)),
-        ],
-      ),
-    );
+    const dismissals = [
+      ('Bowled', 'bowled'), ('Caught', 'caught'), ('Stumped', 'stumped'),
+      ('LBW', 'lbw'), ('Run Out', 'run_out'), ('Mankad', 'mankad'),
+      ('Retired', 'retired'), ('Over The Fence', 'over_the_fence'),
+      ('One Hand One Bounce', 'one_hand_one_bounce'),
+      ('Obstructing The Field', 'obstructing_field'),
+      ('Hit Wicket', 'hit_wicket'), ('Hit The Ball Twice', 'hit_ball_twice'),
+      ('Timed Out', 'timed_out'),
+    ];
+    return showDialog<String>(context: context, builder: (ctx)=>AlertDialog(
+      title: const Text('Select dismissal'),
+      content: SizedBox(width: 420, height: 380, child: ListView(
+        children: [for (final item in dismissals)
+          ListTile(title: Text(item.$1), trailing: const Icon(Icons.chevron_right),
+            onTap: ()=>Navigator.pop(ctx,item.$2))],
+      )),
+    ));
+  }
+
+  Future<Map<String, dynamic>?> _selectOutBatter() async {
+    final id = await showDialog<String>(context: context, builder: (ctx)=>AlertDialog(
+      title: const Text('Select dismissed batsman'),
+      content: const Text('Choose which current batter is out.'),
+      actions: [
+        TextButton(onPressed:()=>Navigator.pop(ctx,_strikerPlayerId),child:Text('Striker: '+_striker.text)),
+        TextButton(onPressed:()=>Navigator.pop(ctx,_nonStrikerPlayerId),child:Text('Non-striker: '+_nonStriker.text)),
+      ],
+    ));
+    if (id==null || !mounted) return null;
+    final squad=_teamABatting ? _teamASquad : _teamBSquad;
+    final player=squad.firstWhere((p)=>p['id'].toString()==id);
+    return {'id':id,'name':player['player_name'].toString()};
+  }
+
+  Future<Map<String, dynamic>?> _selectFielder({String title='Select Fielder'}) async {
+    final squad=_teamABatting ? _teamBSquad : _teamASquad;
+    if (squad.isEmpty) { _show('The fielding team squad is empty.'); return null; }
+    String? selectedId=squad.first['id'].toString();
+    final id=await showDialog<String>(context: context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialogState)=>AlertDialog(
+      title:Text(title),
+      content:DropdownButtonFormField<String>(value:selectedId,decoration:const InputDecoration(labelText:'Fielder *'),
+        items:squad.map((p)=>DropdownMenuItem(value:p['id'].toString(),child:Text(p['player_name'].toString()))).toList(),
+        onChanged:(v)=>setDialogState(()=>selectedId=v)),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx,null),child:const Text('Cancel')),FilledButton(onPressed:selectedId==null?null:()=>Navigator.pop(ctx,selectedId),child:const Text('Select'))],
+    )));
+    if(id==null || !mounted)return null;
+    final player=squad.firstWhere((p)=>p['id'].toString()==id);
+    return {'id':id,'name':player['player_name'].toString()};
+  }
+
+  Future<Map<String, dynamic>?> _selectStumpingDetails() async {
+    final squad=_teamABatting ? _teamBSquad : _teamASquad;
+    if(squad.isEmpty){_show('The fielding team squad is empty.');return null;}
+    String? keeperId=squad.first['id'].toString();
+    bool wide=false;
+    final result=await showDialog<Map<String,dynamic>>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialogState)=>AlertDialog(
+      title:const Text('Stumped'),
+      content:Column(mainAxisSize:MainAxisSize.min,children:[
+        DropdownButtonFormField<String>(value:keeperId,decoration:const InputDecoration(labelText:'Wicketkeeper *'),
+          items:squad.map((p)=>DropdownMenuItem(value:p['id'].toString(),child:Text(p['player_name'].toString()))).toList(),onChanged:(v)=>setDialogState(()=>keeperId=v)),
+        SwitchListTile(title:const Text('Wide delivery'),subtitle:const Text('Wide adds 1 extra and does not count as a ball'),value:wide,onChanged:(v)=>setDialogState(()=>wide=v)),
+      ]),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx,null),child:const Text('Cancel')),FilledButton(onPressed:keeperId==null?null:()=>Navigator.pop(ctx,{'keeperId':keeperId,'wide':wide}),child:const Text('Done'))],
+    )));
+    if(result==null || !mounted)return null;
+    final keeper=squad.firstWhere((p)=>p['id'].toString()==result['keeperId']);
+    return {'id':result['keeperId'],'name':keeper['player_name'].toString(),'wide':result['wide']==true};
+  }
+
+  Future<String?> _selectHitWicketDelivery() async {
+    return showDialog<String>(context:context,builder:(ctx)=>AlertDialog(
+      title:const Text('Hit Wicket'),
+      content:const Text('Select delivery type.'),
+      actions:[
+        TextButton(onPressed:()=>Navigator.pop(ctx,'legal'),child:const Text('Legal Ball')),
+        TextButton(onPressed:()=>Navigator.pop(ctx,'wide'),child:const Text('Wide Ball')),
+      ],
+    ));
+  }
+
+  Future<Map<String, dynamic>?> _runOutForm() async {
+    final batting=_teamABatting ? _teamASquad : _teamBSquad;
+    final fielding=_teamABatting ? _teamBSquad : _teamASquad;
+    final activeBatters=batting.where((p)=>p['id'].toString()==_strikerPlayerId || p['id'].toString()==_nonStrikerPlayerId).toList();
+    if(activeBatters.length<2 || fielding.isEmpty){_show('Run Out form needs both current batsmen and at least one fielder in the squads.');return null;}
+    String? outId=_strikerPlayerId;
+    String? fielder1Id=fielding.first['id'].toString();
+    String? fielder2Id;
+    bool includeFielder2=false;
+    int completedRuns=0;
+    String runType='none';
+    String deliveryType='none';
+    final result=await showDialog<Map<String,dynamic>>(context:context,barrierDismissible:false,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialogState)=>AlertDialog(
+      title:const Text('Run Out'),
+      content:SizedBox(width:440,child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
+        DropdownButtonFormField<String>(value:outId,decoration:const InputDecoration(labelText:'Out Batsman *'),
+          items:activeBatters.map((p)=>DropdownMenuItem(value:p['id'].toString(),child:Text(p['player_name'].toString()))).toList(),onChanged:(v)=>setDialogState(()=>outId=v)),
+        DropdownButtonFormField<String>(value:fielder1Id,decoration:const InputDecoration(labelText:'Fielder 01 *'),
+          items:fielding.map((p)=>DropdownMenuItem(value:p['id'].toString(),child:Text(p['player_name'].toString()))).toList(),
+          onChanged:(v)=>setDialogState(()=>{fielder1Id=v;if(fielder2Id==v)fielder2Id=null;})),
+        SwitchListTile(title:const Text('Add Fielder 02 (optional)'),value:includeFielder2,onChanged:(v)=>setDialogState(()=>includeFielder2=v)),
+        if(includeFielder2) DropdownButtonFormField<String>(value:fielder2Id,decoration:const InputDecoration(labelText:'Fielder 02'),
+          items:fielding.where((p)=>p['id'].toString()!=fielder1Id).map((p)=>DropdownMenuItem(value:p['id'].toString(),child:Text(p['player_name'].toString()))).toList(),onChanged:(v)=>setDialogState(()=>fielder2Id=v)),
+        DropdownButtonFormField<int>(value:completedRuns,decoration:const InputDecoration(labelText:'Completed Runs (optional)'),
+          items:[for(int n=0;n<=7;n++)DropdownMenuItem(value:n,child:Text(n==0?'None':'$n runs'))],onChanged:(v)=>setDialogState(()=>completedRuns=v??0)),
+        DropdownButtonFormField<String>(value:runType,decoration:const InputDecoration(labelText:'Run Type (optional)'),
+          items:const [DropdownMenuItem(value:'none',child:Text('None')),DropdownMenuItem(value:'bye',child:Text('Byes')),DropdownMenuItem(value:'leg_bye',child:Text('Leg Byes'))],onChanged:(v)=>setDialogState(()=>runType=v??'none')),
+        DropdownButtonFormField<String>(value:deliveryType,decoration:const InputDecoration(labelText:'Delivery Type (optional)'),
+          items:const [DropdownMenuItem(value:'none',child:Text('None')),DropdownMenuItem(value:'no_ball',child:Text('No Ball')),DropdownMenuItem(value:'wide',child:Text('Wide'))],onChanged:(v)=>setDialogState(()=>deliveryType=v??'none')),
+      ]))),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx,null),child:const Text('Cancel')),FilledButton(onPressed:outId!=null && fielder1Id!=null?()=>Navigator.pop(ctx,{
+        'outId':outId,'fielder1Id':fielder1Id,'fielder2Id':includeFielder2?fielder2Id:null,'completedRuns':completedRuns,'runType':runType,'deliveryType':deliveryType
+      }):null,child:const Text('DONE'))],
+    )));
+    if(result==null || !mounted)return null;
+    final out=activeBatters.firstWhere((p)=>p['id'].toString()==result['outId']);
+    final fielder1=fielding.firstWhere((p)=>p['id'].toString()==result['fielder1Id']);
+    final fielder2IdResult=result['fielder2Id']?.toString();
+    final fielder2=fielder2IdResult==null?null:fielding.firstWhere((p)=>p['id'].toString()==fielder2IdResult);
+    final runs=result['completedRuns'] as int? ?? 0;
+    final runTypeResult=result['runType'].toString();
+    final deliveryTypeResult=result['deliveryType'].toString();
+    var actualRuns=runs;
+    var extra='none';
+    var extras=0;
+    var countsLegal=true;
+    if(deliveryTypeResult!='none'){
+      extra=deliveryTypeResult;
+      extras=runs+1;
+      actualRuns=0;
+      countsLegal=false;
+    }else if(runTypeResult!='none'){
+      extra=runTypeResult;
+      extras=runs;
+      actualRuns=0;
+    }
+    return {
+      'dismissedBatterId':result['outId'],'dismissedBatterName':out['player_name'].toString(),
+      'runs':actualRuns,'extra':extra,'extras':extras,'countsAsLegalBall':countsLegal,
+      'fielderPlayerId':result['fielder1Id'],'fielderName':fielder1['player_name'].toString(),
+      'fielder2PlayerId':fielder2IdResult,'fielder2Name':fielder2?['player_name']?.toString(),
+      'note':'run_out_form|run_type=$runTypeResult|delivery_type=$deliveryTypeResult',
+    };
+  }
+
+  Future<Map<String, dynamic>?> _collectDismissalDetails(String dismissal) async {
+    if(dismissal=='run_out') return _runOutForm();
+    final out=await _selectOutBatter();
+    if(out==null)return null;
+    final details=<String,dynamic>{
+      'dismissedBatterId':out['id'],'dismissedBatterName':out['name'],
+      'runs':0,'extra':'none','extras':0,'countsAsLegalBall':true,
+      'fielderPlayerId':null,'fielderName':null,'fielder2PlayerId':null,'fielder2Name':null,
+      'wicketkeeperPlayerId':null,'wicketkeeperName':null,'note':null,
+    };
+    if(dismissal=='caught' || dismissal=='one_hand_one_bounce'){
+      final fielder=await _selectFielder(title:dismissal=='caught'?'Select Catching Fielder':'Select Fielder');
+      if(fielder==null)return null;
+      details['fielderPlayerId']=fielder['id'];details['fielderName']=fielder['name'];
+    }else if(dismissal=='stumped'){
+      final keeper=await _selectStumpingDetails();
+      if(keeper==null)return null;
+      details['wicketkeeperPlayerId']=keeper['id'];details['wicketkeeperName']=keeper['name'];
+      if(keeper['wide']==true){details['extra']='wide';details['extras']=1;details['countsAsLegalBall']=false;}
+    }else if(dismissal=='hit_wicket'){
+      final delivery=await _selectHitWicketDelivery();
+      if(delivery==null)return null;
+      if(delivery=='wide'){details['extra']='wide';details['extras']=1;details['countsAsLegalBall']=false;}
+    }else if(dismissal=='retired'){
+      details['countsAsLegalBall']=false;
+    }
+    return details;
   }
 
   Future<void> _wicket() async {
-    final dismissal = await _selectWicketType();
-    if (dismissal == null || !mounted) return;
-    final outId = await showDialog<String>(context: context, builder: (ctx)=>AlertDialog(
-      title: const Text('Select dismissed batsman'),
-      content: const Text('Choose which batter is out.'),
-      actions: [
-        TextButton(onPressed:()=>Navigator.pop(ctx,_strikerPlayerId), child:Text('Striker: ${_striker.text}')),
-        TextButton(onPressed:()=>Navigator.pop(ctx,_nonStrikerPlayerId), child:Text('Non-striker: ${_nonStriker.text}')),
-      ],
-    ));
-    if (outId==null || !mounted) return;
-    final outPlayer = (_teamABatting ? _teamASquad : _teamBSquad).firstWhere((p)=>p['id'].toString()==outId);
-    // A wicket on a Super Ball uses its own mandatory 1–6 penalty selection.
-    if (_superBall && widget.superBallEnabled) {
-      final deduction = await _selectPenaltyRuns(
-        title: 'Super Ball: Wicket',
-        prompt: 'How many runs should be deducted from the team score?',
-      );
-      if (deduction == null || !mounted) return;
-      await _record(
-        wicket: true,
-        penalty: deduction,
-        wicketType: dismissal,
-        superBallDelivery: true,
-        dismissedBatterId: outId,
-        dismissedBatterName: outPlayer['player_name'].toString(),
-      );
-      if (_events.isNotEmpty && _events.last['is_wicket']==true && _wickets < _maxWickets) await _selectReplacementForDismissal(_events.last);
-      return;
+    final dismissal=await _selectWicketType();
+    if(dismissal==null || !mounted)return;
+    final details=await _collectDismissalDetails(dismissal);
+    if(details==null || !mounted)return;
+    final isSuperBallDelivery=_superBall && widget.superBallEnabled;
+    var penalty=0;
+    if(isSuperBallDelivery){
+      final selectedPenalty=await _selectPenaltyRuns(title:'Super Ball: Wicket',prompt:'How many runs should be deducted from the team score?');
+      if(selectedPenalty==null || !mounted)return;
+      penalty=selectedPenalty;
     }
-
-    await _record(wicket: true, wicketType: dismissal, superBallDelivery: false, dismissedBatterId: outId, dismissedBatterName: outPlayer['player_name'].toString());
-    if (_events.isNotEmpty && _events.last['is_wicket']==true && _wickets < _maxWickets) await _selectReplacementForDismissal(_events.last);
+    await _record(
+      runs:details['runs'] as int? ?? 0,
+      extra:details['extra']?.toString() ?? 'none',
+      extras:details['extras'] as int? ?? 0,
+      wicket:true,penalty:penalty,wicketType:dismissal,
+      superBallDelivery:isSuperBallDelivery,
+      dismissedBatterId:details['dismissedBatterId']?.toString(),
+      dismissedBatterName:details['dismissedBatterName']?.toString(),
+      fielderPlayerId:details['fielderPlayerId']?.toString(),fielderName:details['fielderName']?.toString(),
+      fielder2PlayerId:details['fielder2PlayerId']?.toString(),fielder2Name:details['fielder2Name']?.toString(),
+      wicketkeeperPlayerId:details['wicketkeeperPlayerId']?.toString(),wicketkeeperName:details['wicketkeeperName']?.toString(),
+      note:details['note']?.toString(),countsAsLegalBall:details['countsAsLegalBall'] as bool?,
+    );
+    if(_events.isNotEmpty && _events.last['is_wicket']==true && _wickets<_maxWickets) await _selectReplacementForDismissal(_events.last);
   }
 
   Future<void> _outWithPenalty() async {
-    if (!widget.outPenaltyEnabled || _busy) return;
-    final dismissal = await _selectWicketType();
-    if (dismissal == null || !mounted) return;
-    final deduction = await _selectPenaltyRuns(
-      title: 'Out with Penalty',
-      prompt: 'Select 1–6 runs to deduct from the team total.',
+    if(!widget.outPenaltyEnabled || _busy)return;
+    final dismissal=await _selectWicketType();
+    if(dismissal==null || !mounted)return;
+    final details=await _collectDismissalDetails(dismissal);
+    if(details==null || !mounted)return;
+    final deduction=await _selectPenaltyRuns(title:'Out with Penalty',prompt:'Select 1–6 runs to deduct from the team total.');
+    if(deduction==null || !mounted)return;
+    await _record(
+      runs:details['runs'] as int? ?? 0,extra:details['extra']?.toString() ?? 'none',extras:details['extras'] as int? ?? 0,
+      wicket:true,penalty:deduction,wicketType:dismissal,superBallDelivery:false,
+      dismissedBatterId:details['dismissedBatterId']?.toString(),dismissedBatterName:details['dismissedBatterName']?.toString(),
+      fielderPlayerId:details['fielderPlayerId']?.toString(),fielderName:details['fielderName']?.toString(),
+      fielder2PlayerId:details['fielder2PlayerId']?.toString(),fielder2Name:details['fielder2Name']?.toString(),
+      wicketkeeperPlayerId:details['wicketkeeperPlayerId']?.toString(),wicketkeeperName:details['wicketkeeperName']?.toString(),
+      note:details['note']?.toString(),countsAsLegalBall:details['countsAsLegalBall'] as bool?,
     );
-    if (deduction == null || !mounted) return;
-    final outId = await showDialog<String>(context: context, builder: (ctx)=>AlertDialog(
-      title: const Text('Select dismissed batsman'), content: const Text('Choose which batter is out.'),
-      actions: [TextButton(onPressed:()=>Navigator.pop(ctx,_strikerPlayerId),child:Text('Striker: ${_striker.text}')),TextButton(onPressed:()=>Navigator.pop(ctx,_nonStrikerPlayerId),child:Text('Non-striker: ${_nonStriker.text}'))],
-    ));
-    if (outId==null || !mounted) return;
-    final outPlayer = (_teamABatting ? _teamASquad : _teamBSquad).firstWhere((p)=>p['id'].toString()==outId);
-    await _record(wicket: true, penalty: deduction, wicketType: dismissal, superBallDelivery: false, dismissedBatterId: outId, dismissedBatterName: outPlayer['player_name'].toString());
-    if (_events.isNotEmpty && _events.last['is_wicket']==true && _wickets < _maxWickets) await _selectReplacementForDismissal(_events.last);
+    if(_events.isNotEmpty && _events.last['is_wicket']==true && _wickets<_maxWickets) await _selectReplacementForDismissal(_events.last);
   }
 
   Future<void> _manualRuns(int amount) async {
