@@ -188,7 +188,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
         setState(()=>_restoreLegacyActivePlayers(_events));
       }
       _lastRecordedEventId=_events.isEmpty?null:_events.last['id']?.toString();
-      if(_events.isNotEmpty && hasPersistedPlayers){try{await _persistCurrentPlayers(eventId:_lastRecordedEventId);}catch(e){_show('Could not refresh current player state: $e');}}
+      if(_events.isNotEmpty){try{await _persistCurrentPlayers(eventId:_lastRecordedEventId);}catch(e){_show('Could not refresh current player state: $e');}}
       if(!mounted||_events.isEmpty)return;
       final last=_events.last;
       final dismissedId=last['dismissed_batter_player_id']?.toString();
