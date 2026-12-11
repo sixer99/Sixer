@@ -152,6 +152,17 @@ class _ReportsScreenState extends State<ReportsScreen> {
       workbook.rename('Sheet1','Innings Summary');
       final summary=workbook['Innings Summary'];
       for(final row in _inningsRows(data)){summary.appendRow(row.map((v)=>TextCellValue(v)).toList());}
+      for(final inning in data['innings'] as List<Map<String,dynamic>>){
+        final n=inning['innings'];
+        final batting=workbook['Innings $n Batting'];
+        batting.appendRow(['Batter','Runs','Balls','4s','6s'].map((v)=>TextCellValue(v)).toList());
+        final batters=inning['batters'] as Map<String,Map<String,int>>;
+        for(final entry in batters.entries){batting.appendRow([TextCellValue(entry.key),IntCellValue(entry.value['runs']!),IntCellValue(entry.value['balls']!),IntCellValue(entry.value['4s']!),IntCellValue(entry.value['6s']!)]);}
+        final bowling=workbook['Innings $n Bowling'];
+        bowling.appendRow(['Bowler','Runs Conceded','Legal Balls','Overs','Wickets'].map((v)=>TextCellValue(v)).toList());
+        final bowlers=inning['bowlers'] as Map<String,Map<String,int>>;
+        for(final entry in bowlers.entries){final ballsCount=entry.value['balls']!;bowling.appendRow([TextCellValue(entry.key),IntCellValue(entry.value['runs']!),IntCellValue(ballsCount),TextCellValue('${ballsCount~/6}.${ballsCount%6}'),IntCellValue(entry.value['wickets']!)]);}
+      }
       final balls=workbook['Ball by Ball'];
       balls.appendRow(['Innings','Over','Ball','Batter','Bowler','Batter Runs','Extras','Extra Type','Wicket','Dismissal','Dismissed Batter'].map((v)=>TextCellValue(v)).toList());
       for(final row in data['ballRows'] as List<List<String>>){balls.appendRow(row.map((v)=>TextCellValue(v)).toList());}
