@@ -58,6 +58,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
     final innings=<Map<String,dynamic>>[];
     final ballRows=<List<String>>[];
     final partnershipRows=<List<String>>[];
+    final partnershipPlayerKeys=<List<List<String>>>[];
     final fieldingStats=<String,int>{};
     final fieldingCounts=<String,Map<String,int>>{};
     final playerNames=<String,String>{};
@@ -86,10 +87,12 @@ class _ReportsScreenState extends State<ReportsScreen> {
       var partnershipRuns=0;
       var partnershipBalls=0;
       var partnershipWickets=0;
+      var partnershipMemberKeys=<String>[];
       void flushPartnership(){
         if(partnershipKey==null)return;
         partnershipRows.add([n.toString(),partnershipLabel,partnershipRuns.toString(),partnershipBalls.toString(),partnershipWickets.toString()]);
-        partnershipKey=null;partnershipLabel='';partnershipRuns=0;partnershipBalls=0;partnershipWickets=0;
+        partnershipPlayerKeys.add(List<String>.from(partnershipMemberKeys));
+        partnershipKey=null;partnershipLabel='';partnershipRuns=0;partnershipBalls=0;partnershipWickets=0;partnershipMemberKeys=[];
       }
       for(final e in events){
         final batter=(e['striker_name']??'Unknown').toString();
@@ -112,7 +115,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
         if(!nonDelivery){
           final pairMembers=[batterKey,nonStrikerKey]..sort();
           final pairKey=pairMembers.join('|');
-          if(partnershipKey!=pairKey){flushPartnership();partnershipKey=pairKey;partnershipLabel='$batter & $nonStriker';}
+          if(partnershipKey!=pairKey){flushPartnership();partnershipKey=pairKey;partnershipLabel='$batter & $nonStriker';partnershipMemberKeys=List<String>.from(pairMembers);}
           partnershipRuns+=batterRuns+extras;
           if(e['counts_as_legal_ball']==true)partnershipBalls++;
           if(e['is_wicket']==true){partnershipWickets++;flushPartnership();}
@@ -169,7 +172,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
       total['balls']=total['balls']!+summary['balls']!;
       innings.add({'innings':n,'teamId':teamId,'teamName':_teamNames[teamId]??'Team','runs':summary['runs'],'wickets':summary['wickets'],'balls':summary['balls'],'batters':batters,'bowlers':bowlers});
     }
-    return {'innings':innings,'ballRows':ballRows,'partnershipRows':partnershipRows,'fieldingStats':fieldingStats,'fieldingCounts':fieldingCounts,'playerNames':playerNames,'teamTotals':teamTotals};
+    return {'innings':innings,'ballRows':ballRows,'partnershipRows':partnershipRows,'partnershipPlayerKeys':partnershipPlayerKeys,'fieldingStats':fieldingStats,'fieldingCounts':fieldingCounts,'playerNames':playerNames,'teamTotals':teamTotals};
   }
 
   List<List<String>> _inningsRows(Map<String,dynamic> data) {
