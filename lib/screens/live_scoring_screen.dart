@@ -18,6 +18,7 @@ class LiveScoringScreen extends StatefulWidget {
   final int initialInnings;
   final bool initialIsSuperOver;
   final String? superOverFirstBattingTeamId;
+  final bool initialInningsCompleted;
 
   const LiveScoringScreen({
     super.key,
@@ -36,6 +37,7 @@ class LiveScoringScreen extends StatefulWidget {
     this.initialInnings = 1,
     this.initialIsSuperOver = false,
     this.superOverFirstBattingTeamId,
+    this.initialInningsCompleted = false,
   });
 
   @override
@@ -67,6 +69,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
   bool _superBall = false;
   bool _isSuperOver = false;
   String? _superOverFirstBattingTeamId;
+  bool _currentInningsCompleted=false;
   bool _busy = false;
 
   int get _effectiveOversLimit => _isSuperOver ? 1 : _oversLimit;
@@ -1090,6 +1093,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     _innings = widget.initialInnings;
     _isSuperOver = widget.initialIsSuperOver;
     _superOverFirstBattingTeamId=widget.superOverFirstBattingTeamId;
+    _currentInningsCompleted=widget.initialInningsCompleted;
     _prepareLineup();
   }
 
