@@ -89,7 +89,8 @@ class _PublicMatchDetailsScreenState extends State<PublicMatchDetailsScreen> {
         var label='Second innings pending';
         if(second.isNotEmpty){
           if(firstRuns==secondRuns)label='Round tied • next Super Over may follow';
-          else label='${(firstRuns>secondRuns?firstTeamId:secondTeamId)==widget.teamAId?widget.teamAName:widget.teamBName} won this Super Over round';
+          else if(firstRuns>secondRuns)label='${firstTeamId==widget.teamAId?widget.teamAName:widget.teamBName} won this round by ${firstRuns-secondRuns} runs';
+          else label='${secondTeamId==widget.teamAId?widget.teamAName:widget.teamBName} won this round by ${2-wickets(second)} wickets';
         }
         superOverRounds.add({
           'round':'Super Over Round ${((roundStart-5)~/2)+1}',
