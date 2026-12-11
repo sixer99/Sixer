@@ -800,6 +800,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
         await _service.updateTossCorrection(widget.matchId,tossWinnerTeamId:selected['tossWinner'].toString(),tossDecision:selected['tossDecision'].toString(),battingFirstTeamId:selected['battingFirst'].toString());
       }
       final newBattingFirst=selected['battingFirst'].toString()==widget.teamAId;
+      final battingFirstChanged=canCorrectToss && newBattingFirst!=_teamABatting;
       setState((){
         _matchFormat=selected['format'].toString();_oversLimit=selected['overs'] as int;_wicketsLimit=selected['wickets'] as int;
         if(battingFirstChanged){
