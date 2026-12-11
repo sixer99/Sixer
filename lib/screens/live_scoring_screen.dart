@@ -12,6 +12,7 @@ class LiveScoringScreen extends StatefulWidget {
   final int inningsPerTeam;
   final bool superBallEnabled;
   final bool outPenaltyEnabled;
+  final bool initialTeamABatting;
 
   const LiveScoringScreen({
     super.key,
@@ -24,6 +25,7 @@ class LiveScoringScreen extends StatefulWidget {
     required this.inningsPerTeam,
     required this.superBallEnabled,
     required this.outPenaltyEnabled,
+    this.initialTeamABatting = true,
   });
 
   @override
@@ -668,6 +670,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     super.initState();
     // Super Ball rules may be enabled for the match, but apply only when the scorer toggles this ball on.
     _superBall = false;
+    _teamABatting = widget.initialTeamABatting;
     _prepareLineup();
   }
 
