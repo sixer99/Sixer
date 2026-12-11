@@ -60,10 +60,13 @@ class _ReportsScreenState extends State<ReportsScreen> {
     final partnershipRows=<List<String>>[];
     final fieldingStats=<String,int>{};
     final fieldingCounts=<String,Map<String,int>>{};
-    void awardFielding(dynamic nameValue,String type){
+    final playerNames=<String,String>{};
+    String playerKey(dynamic idValue,String name){final id=(idValue??'').toString().trim();return id.isNotEmpty?'id:$id':'name:$name';}
+    void awardFielding(dynamic idValue,dynamic nameValue,String type){
       final name=(nameValue??'').toString().trim();if(name.isEmpty)return;
-      fieldingStats[name]=(fieldingStats[name]??0)+1;
-      final row=fieldingCounts.putIfAbsent(name,()=>{'catches':0,'runouts':0,'stumpings':0});
+      final key=playerKey(idValue,name);playerNames[key]=name;
+      fieldingStats[key]=(fieldingStats[key]??0)+1;
+      final row=fieldingCounts.putIfAbsent(key,()=>{'catches':0,'runouts':0,'stumpings':0});
       row[type]=row[type]!+1;
     }
     final teamTotals=<String,Map<String,int>>{};
@@ -92,6 +95,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
         final batter=(e['striker_name']??'Unknown').toString();
         final nonStriker=(e['non_striker_name']??'Unknown').toString();
         final bowler=(e['bowler_name']??'Unknown').toString();
+        final batterKey=playerKey(e['striker_player_id'],batter),nonStrikerKey=playerKey(e['non_striker_player_id'],nonStriker),bowlerKey=playerKey(e['bowler_player_id'],bowler);
+        playerNames[batterKey]=batter;playerNames[nonStrikerKey]=nonStriker;playerNames[bowlerKey]=bowler;
         final batterRuns=e['batter_runs'] as int? ?? 0;
         final extras=e['extra_runs'] as int? ?? 0;
         final penalty=e['penalty_runs'] as int? ?? 0;
@@ -101,11 +106,11 @@ class _ReportsScreenState extends State<ReportsScreen> {
         final nonDelivery=['manual_add_runs','manual_penalty','retired_hurt_batter','retired_hurt_bowler'].contains(note)||wicketType=='retired';
         final runs=batterRuns+extras-penalty;
         summary['runs']=summary['runs']!+runs;
-        if(e['is_wicket']==true){summary['wickets']=summary['wickets']!+1;final outName=(e['dismissed_batter_name']??'').toString();if(outName.isNotEmpty)dismissedNames.add(outName);}
-        if(note=='retired_hurt_batter'){final outName=(e['dismissed_batter_name']??'').toString();if(outName.isNotEmpty)retiredHurtNames.add(outName);}
+        if(e['is_wicket']==true){summary['wickets']=summary['wickets']!+1;final outName=(e['dismissed_batter_name']??'').toString();if(outName.isNotEmpty)dismissedNames.add(playerKey(e['dismissed_batter_player_id'],outName));}
+        if(note=='retired_hurt_batter'){final outName=(e['dismissed_batter_name']??'').toString();if(outName.isNotEmpty)retiredHurtNames.add(playerKey(e['dismissed_batter_player_id'],outName));}
         if(e['counts_as_legal_ball']==true)summary['balls']=summary['balls']!+1;
         if(!nonDelivery){
-          final pairMembers=[(e['striker_player_id']??batter).toString(),(e['non_striker_player_id']??nonStriker).toString()]..sort();
+          final pairMembers=[batterKey,nonStrikerKey]..sort();
           final pairKey=pairMembers.join('|');
           if(partnershipKey!=pairKey){flushPartnership();partnershipKey=pairKey;partnershipLabel='$batter & $nonStriker';}
           partnershipRuns+=batterRuns+extras;
@@ -113,8 +118,10 @@ class _ReportsScreenState extends State<ReportsScreen> {
           if(e['is_wicket']==true){partnershipWickets++;flushPartnership();}
         }
         final batterName=wicketType=='retired'?(e['dismissed_batter_name']??batter).toString():batter;
+        final statsBatterKey=wicketType=='retired'?playerKey(e['dismissed_batter_player_id'],batterName):batterKey;
+        playerNames[statsBatterKey]=batterName;
         if(!['manual_add_runs','manual_penalty','retired_hurt_batter','retired_hurt_bowler'].contains(note)){
-          final bat=batters.putIfAbsent(batterName,()=>{'runs':0,'balls':0,'4s':0,'6s':0,'dots':0,'highest':0,'notOut':0,'innings':0,'30s':0,'50s':0,'100s':0});
+          final bat=batters.putIfAbsent(statsBatterKey,()=>{'runs':0,'balls':0,'4s':0,'6s':0,'dots':0,'highest':0,'notOut':0,'innings':0,'30s':0,'50s':0,'100s':0});
           bat['runs']=bat['runs']!+batterRuns;
           if(extraType!='wide' && wicketType!='retired')bat['balls']=bat['balls']!+1;
           if(batterRuns==4)bat['4s']=bat['4s']!+1;
@@ -123,7 +130,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
         }
         if(!nonDelivery){
           final bowlRuns=(extraType=='wide'||extraType=='no_ball')?extras:batterRuns;
-          final bowl=bowlers.putIfAbsent(bowler,()=>{'runs':0,'wickets':0,'balls':0,'maidens':0,'dotBalls':0,'wides':0,'noBalls':0,'3w':0,'5w':0,'bestWickets':0,'bestRuns':0});
+          final bowl=bowlers.putIfAbsent(bowlerKey,()=>{'runs':0,'wickets':0,'balls':0,'maidens':0,'dotBalls':0,'wides':0,'noBalls':0,'3w':0,'5w':0,'bestWickets':0,'bestRuns':0});
           bowl['runs']=bowl['runs']!+bowlRuns;
           if(e['counts_as_legal_ball']==true)bowl['balls']=bowl['balls']!+1;
           if(extraType=='wide')bowl['wides']=bowl['wides']!+extras;
@@ -132,12 +139,12 @@ class _ReportsScreenState extends State<ReportsScreen> {
           const credited={'bowled','caught','lbw','stumped','hit_wicket'};
           if(e['is_wicket']==true && credited.contains(wicketType))bowl['wickets']=bowl['wickets']!+1;
           final over=e['over_number'] as int? ?? 0;
-          overConceded.putIfAbsent(bowler,()=>{})[over]=(overConceded[bowler]?[over]??0)+bowlRuns;
-          if(e['counts_as_legal_ball']==true)overLegalBalls.putIfAbsent(bowler,()=>{})[over]=(overLegalBalls[bowler]?[over]??0)+1;
+          overConceded.putIfAbsent(bowlerKey,()=>{})[over]=(overConceded[bowlerKey]?[over]??0)+bowlRuns;
+          if(e['counts_as_legal_ball']==true)overLegalBalls.putIfAbsent(bowlerKey,()=>{})[over]=(overLegalBalls[bowlerKey]?[over]??0)+1;
         }
-        if(e['is_wicket']==true && ['caught','one_hand_one_bounce'].contains(wicketType))awardFielding(e['fielder_name'],'catches');
-        if(e['is_wicket']==true && wicketType=='stumped')awardFielding(e['wicketkeeper_name'],'stumpings');
-        if(e['is_wicket']==true && wicketType=='run_out')awardFielding(e['fielder_name'],'runouts');
+        if(e['is_wicket']==true && ['caught','one_hand_one_bounce'].contains(wicketType))awardFielding(e['fielder_player_id'],e['fielder_name'],'catches');
+        if(e['is_wicket']==true && wicketType=='stumped')awardFielding(e['wicketkeeper_player_id'],e['wicketkeeper_name'],'stumpings');
+        if(e['is_wicket']==true && wicketType=='run_out')awardFielding(e['fielder_player_id'],e['fielder_name'],'runouts');
         ballRows.add([n.toString(),e['over_number'].toString(),e['ball_number'].toString(),batter,bowler,batterRuns.toString(),extras.toString(),extraType,(e['is_wicket']==true?'W':'').toString(),wicketType,(e['dismissed_batter_name']??'').toString()]);
       }
       flushPartnership();
@@ -162,7 +169,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
       total['balls']=total['balls']!+summary['balls']!;
       innings.add({'innings':n,'teamId':teamId,'teamName':_teamNames[teamId]??'Team','runs':summary['runs'],'wickets':summary['wickets'],'balls':summary['balls'],'batters':batters,'bowlers':bowlers});
     }
-    return {'innings':innings,'ballRows':ballRows,'partnershipRows':partnershipRows,'fieldingStats':fieldingStats,'fieldingCounts':fieldingCounts,'teamTotals':teamTotals};
+    return {'innings':innings,'ballRows':ballRows,'partnershipRows':partnershipRows,'fieldingStats':fieldingStats,'fieldingCounts':fieldingCounts,'playerNames':playerNames,'teamTotals':teamTotals};
   }
 
   List<List<String>> _inningsRows(Map<String,dynamic> data) {
