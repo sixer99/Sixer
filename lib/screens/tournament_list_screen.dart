@@ -190,148 +190,116 @@ class _TournamentListScreenState extends State<TournamentListScreen> {
   }
 }
 
-class TournamentDetailsScreen extends StatelessWidget {
+class TournamentDetailsScreen extends StatefulWidget {
   final Map<String, dynamic> tournament;
-
   const TournamentDetailsScreen({super.key, required this.tournament});
+  @override
+  State<TournamentDetailsScreen> createState() => _TournamentDetailsScreenState();
+}
+
+class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
+  late Future<String?> _roleFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _roleFuture = _fetchRole();
+  }
+
+  Future<String?> _fetchRole() async {
+    final user=Supabase.instance.client.auth.currentUser;
+    if(user==null)return null;
+    final row=await Supabase.instance.client.from('user_roles').select('role').eq('user_id',user.id).maybeSingle();
+    return row?['role'] as String?;
+  }
 
   String _formatDate(String dateValue) {
-    final date = DateTime.tryParse(dateValue);
-    if (date == null) return 'Not available';
+    final date=DateTime.tryParse(dateValue);
+    if(date==null)return 'Not available';
     return '${date.day}/${date.month}/${date.year}';
   }
 
   void _openManageTeams(BuildContext context) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => ManageTeamsScreen(
-          tournamentId: tournament['tournamentId'].toString(),
-          tournamentName: tournament['tournamentName'].toString(),
-        ),
-      ),
-    );
+    Navigator.push(context,MaterialPageRoute(builder:(context)=>ManageTeamsScreen(
+      tournamentId:widget.tournament['tournamentId'].toString(),
+      tournamentName:widget.tournament['tournamentName'].toString(),
+    )));
   }
 
   void _openCreateMatch(BuildContext context) {
-    Navigator.push(context, MaterialPageRoute(builder: (context) => CreateMatchScreen(
-      tournamentId: tournament['tournamentId'].toString(),
-      tournamentName: tournament['tournamentName'].toString(),
+    Navigator.push(context,MaterialPageRoute(builder:(context)=>CreateMatchScreen(
+      tournamentId:widget.tournament['tournamentId'].toString(),
+      tournamentName:widget.tournament['tournamentName'].toString(),
     )));
   }
 
   void _openManageGroups(BuildContext context) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => ManageGroupsScreen(
-          tournamentId: tournament['tournamentId'].toString(),
-          tournamentName: tournament['tournamentName'].toString(),
-        ),
-      ),
-    );
+    Navigator.push(context,MaterialPageRoute(builder:(context)=>ManageGroupsScreen(
+      tournamentId:widget.tournament['tournamentId'].toString(),
+      tournamentName:widget.tournament['tournamentName'].toString(),
+    )));
+  }
+
+  void _openReports(BuildContext context) {
+    Navigator.push(context,MaterialPageRoute(builder:(context)=>ReportsScreen(
+      tournamentId:widget.tournament['tournamentId'].toString(),
+      tournamentName:widget.tournament['tournamentName'].toString(),
+    )));
+  }
+
+  Widget _actionButton({required String label,required IconData icon,required VoidCallback onPressed,Color color=const Color(0xFF087F5B)}) {
+    return SizedBox(width:double.infinity,child:ElevatedButton.icon(
+      onPressed:onPressed,icon:Icon(icon),label:Text(label),
+      style:ElevatedButton.styleFrom(backgroundColor:color,foregroundColor:Colors.white,padding:const EdgeInsets.symmetric(vertical:16),textStyle:const TextStyle(fontSize:16,fontWeight:FontWeight.bold)),
+    ));
   }
 
   @override
   Widget build(BuildContext context) {
+    final t=widget.tournament;
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F6FA),
-      appBar: AppBar(
-        title: const Text('Tournament Details'),
-        backgroundColor: const Color(0xFF087F5B),
-        foregroundColor: Colors.white,
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Icon(Icons.emoji_events, size: 65, color: Color(0xFF087F5B)),
-            const SizedBox(height: 20),
-            Text(
-              tournament['tournamentName'].toString(),
-              style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 20),
-            Text('Tournament Year: ${tournament['tournamentYear']}', style: const TextStyle(fontSize: 17)),
-            const SizedBox(height: 12),
-            Text('Start Date: ${_formatDate(tournament['startDate'].toString())}', style: const TextStyle(fontSize: 17)),
-            const SizedBox(height: 12),
-            Text('Status: ${tournament['status']}', style: const TextStyle(fontSize: 17)),
-            if (Supabase.instance.client.auth.currentUser != null) ...[
-            const SizedBox(height: 30),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton.icon(
-                onPressed: () => _openCreateMatch(context),
-                icon: const Icon(Icons.sports_cricket),
-                label: const Text('Create Match'),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF087F5B),
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton.icon(
-                onPressed: () => _openManageTeams(context),
-                icon: const Icon(Icons.groups),
-                label: const Text('Manage Teams'),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF087F5B),
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton.icon(
-                onPressed: () => _openManageGroups(context),
-                icon: const Icon(Icons.account_tree),
-                label: const Text('Manage Groups'),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF3859A6),
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton.icon(
-                onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ReportsScreen(
-                  tournamentId: tournament['tournamentId'].toString(),
-                  tournamentName: tournament['tournamentName'].toString(),
-                ))),
-                icon: const Icon(Icons.analytics),
-                label: const Text('Reports & Downloads'),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF3859A6),
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            if (Supabase.instance.client.auth.currentUser != null)
-              const Text(
-                'Manage tournament teams and group assignments here.',
-                style: TextStyle(fontSize: 16, color: Colors.grey),
-              ),
+      backgroundColor:const Color(0xFFF4F6FA),
+      appBar:AppBar(title:const Text('Tournament Details'),backgroundColor:const Color(0xFF087F5B),foregroundColor:Colors.white),
+      body:SingleChildScrollView(padding:const EdgeInsets.all(20),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        const Icon(Icons.emoji_events,size:65,color:Color(0xFF087F5B)),
+        const SizedBox(height:20),
+        Text(t['tournamentName'].toString(),style:const TextStyle(fontSize:24,fontWeight:FontWeight.bold)),
+        const SizedBox(height:20),
+        Text('Tournament Year: ${t['tournamentYear']}',style:const TextStyle(fontSize:17)),
+        const SizedBox(height:12),
+        Text('Start Date: ${_formatDate(t['startDate'].toString())}',style:const TextStyle(fontSize:17)),
+        const SizedBox(height:12),
+        Text('Status: ${t['status']}',style:const TextStyle(fontSize:17)),
+        const SizedBox(height:24),
+        FutureBuilder<String?>(future:_roleFuture,builder:(context,snapshot){
+          if(snapshot.connectionState==ConnectionState.waiting)return const Center(child:CircularProgressIndicator());
+          if(snapshot.hasError)return const Text('Unable to verify permissions. Try refreshing.');
+          final role=snapshot.data;
+          final canManage=role=='super_admin'||role=='tournament_organizer';
+          final canScore=canManage||role=='scorer';
+          return Column(children:[
+            if(canScore)...[
+              _actionButton(label:'Create Match',icon:Icons.sports_cricket,onPressed:()=>_openCreateMatch(context)),
+              const SizedBox(height:12),
             ],
-          ],
-        ),
-      ),
+            if(canManage)...[
+              _actionButton(label:'Manage Teams & Squads',icon:Icons.groups,onPressed:()=>_openManageTeams(context)),
+              const SizedBox(height:12),
+              _actionButton(label:'Manage Groups',icon:Icons.account_tree,onPressed:()=>_openManageGroups(context),color:const Color(0xFF3859A6)),
+              const SizedBox(height:12),
+            ],
+            _actionButton(label:'Reports & Downloads',icon:Icons.analytics,onPressed:()=>_openReports(context),color:const Color(0xFF3859A6)),
+            if(!canScore && Supabase.instance.client.auth.currentUser!=null)...[
+              const SizedBox(height:12),
+              const Text('Your account is view-only. Contact a Sixer administrator to request an Organizer or Scorer role.',style:TextStyle(color:Colors.grey)),
+            ],
+            if(Supabase.instance.client.auth.currentUser==null)...[
+              const SizedBox(height:12),
+              const Text('Public viewing is available without login.',style:TextStyle(color:Colors.grey)),
+            ],
+          ]);
+        }),
+      ])),
     );
   }
 }
