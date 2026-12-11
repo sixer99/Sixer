@@ -802,12 +802,12 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
       final newBattingFirst=selected['battingFirst'].toString()==widget.teamAId;
       setState((){
         _matchFormat=selected['format'].toString();_oversLimit=selected['overs'] as int;_wicketsLimit=selected['wickets'] as int;
-        if(canCorrectToss && newBattingFirst!=_teamABatting){
+        if(battingFirstChanged){
           _teamABatting=newBattingFirst;_striker.clear();_nonStriker.clear();_bowler.clear();
           _strikerPlayerId=null;_nonStrikerPlayerId=null;_bowlerPlayerId=null;_lineupReady=false;_replacementPending=false;
         }
       });
-      if(canCorrectToss && newBattingFirst!=_teamABatting)await _chooseOpeningLineup();
+      if(battingFirstChanged)await _chooseOpeningLineup();
       _show('Match settings updated.',good:true);
     }catch(e){_show('Could not update match settings: $e');}
   }
