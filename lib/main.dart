@@ -385,10 +385,9 @@ class _SixerHomePageState extends State<SixerHomePage> {
                   );
                 }
                 final role = accessSnapshot.data?['role'] as String?;
-                final canManageTournaments =
-                    role == 'super_admin' || role == 'tournament_organizer';
-                final canScoreMatches =
-                    canManageTournaments || role == 'scorer';
+                final canManageTournaments = role == 'super_admin' || role == 'tournament_organizer';
+                final canAccessTournaments = canManageTournaments || role == 'scorer';
+                final canScoreMatches = role == 'super_admin' || role == 'scorer';
                 return Column(
                   children: [
                     if (canManageTournaments) ...[
@@ -400,9 +399,11 @@ class _SixerHomePageState extends State<SixerHomePage> {
                         onTap: openCreateTournament,
                       ),
                       const SizedBox(height: 12),
+                    ],
+                    if (canAccessTournaments) ...[
                       DashboardCard(
                         title: 'My Tournaments',
-                        subtitle: 'View your saved tournaments',
+                        subtitle: canScoreMatches ? 'Select a tournament to create or manage matches' : 'Manage tournament teams and players',
                         icon: Icons.list_alt,
                         color: Colors.teal,
                         onTap: openTournamentList,
@@ -424,7 +425,7 @@ class _SixerHomePageState extends State<SixerHomePage> {
                       subtitle: 'View completed matches',
                       icon: Icons.scoreboard,
                       color: Colors.orange,
-                      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MatchResultsScreen())),
+                      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => MatchResultsScreen(readOnly: role!='scorer' && role!='super_admin'))),
                     ),
                     const SizedBox(height: 12),
                     DashboardCard(
