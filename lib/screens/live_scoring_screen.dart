@@ -567,6 +567,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     String? outId=_strikerPlayerId;
     String? fielder1Id=fielding.first['id'].toString();
     String? fielder2Id;
+    final recentFielders=_teamABatting?_teamBRecentIds:_teamARecentIds;
     bool includeFielder2=false;
     int completedRuns=0;
     String runType='none';
@@ -576,12 +577,11 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
       content:SizedBox(width:440,child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
         DropdownButtonFormField<String>(value:outId,decoration:const InputDecoration(labelText:'Out Batsman *'),
           items:activeBatters.map((p)=>DropdownMenuItem(value:p['id'].toString(),child:Text(p['player_name'].toString()))).toList(),onChanged:(v)=>setDialogState(()=>outId=v)),
-        DropdownButtonFormField<String>(value:fielder1Id,decoration:const InputDecoration(labelText:'Fielder 01 *'),
-          items:fielding.map((p)=>DropdownMenuItem(value:p['id'].toString(),child:Text(p['player_name'].toString()))).toList(),
-          onChanged:(v)=>setDialogState(() { fielder1Id=v; if(fielder2Id==v) fielder2Id=null; })),
+        OutlinedButton.icon(icon:const Icon(Icons.person_search),label:Text('Fielder 01 *\n${fielding.firstWhere((p)=>p['id'].toString()==fielder1Id)['player_name']}'),
+          onPressed:() async {final id=await _pickSquadPlayer(fielding,title:'Fielder 01',excludedIds:{if(fielder2Id!=null)fielder2Id!},recentIds:recentFielders);if(id!=null)setDialogState(()=>{fielder1Id=id;if(fielder2Id==id)fielder2Id=null;});}),
         SwitchListTile(title:const Text('Add Fielder 02 (optional)'),value:includeFielder2,onChanged:(v)=>setDialogState(()=>includeFielder2=v)),
-        if(includeFielder2) DropdownButtonFormField<String>(value:fielder2Id,decoration:const InputDecoration(labelText:'Fielder 02'),
-          items:fielding.where((p)=>p['id'].toString()!=fielder1Id).map((p)=>DropdownMenuItem(value:p['id'].toString(),child:Text(p['player_name'].toString()))).toList(),onChanged:(v)=>setDialogState(()=>fielder2Id=v)),
+        if(includeFielder2) OutlinedButton.icon(icon:const Icon(Icons.person_search),label:Text('Fielder 02\n${fielder2Id==null?'Select Fielder 02':fielding.firstWhere((p)=>p['id'].toString()==fielder2Id)['player_name']}'),
+          onPressed:() async {final id=await _pickSquadPlayer(fielding,title:'Fielder 02',excludedIds:{if(fielder1Id!=null)fielder1Id!},recentIds:recentFielders);if(id!=null)setDialogState(()=>fielder2Id=id);}),
         DropdownButtonFormField<int>(value:completedRuns,decoration:const InputDecoration(labelText:'Completed Runs (optional)'),
           items:[for(int n=0;n<=7;n++)DropdownMenuItem(value:n,child:Text(n==0?'None':'$n runs'))],onChanged:(v)=>setDialogState(()=>completedRuns=v??0)),
         DropdownButtonFormField<String>(value:runType,decoration:const InputDecoration(labelText:'Run Type (optional)'),
