@@ -645,17 +645,86 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     await _record(extra: type, extras: amount);
   }
 
+  Future<void> _openMatchSettings() async {
+    final matchInfo=await _service.getMatch(widget.matchId);
+    var canCorrectToss=true;
+    for(var n=1;n<=widget.inningsPerTeam*2;n++){
+      final events=await _service.getBallEvents(widget.matchId,n,isSuperOver:false);
+      if(events.isNotEmpty){canCorrectToss=false;break;}
+    }
+    final oversController=TextEditingController(text:_oversLimit.toString());
+    final wicketsController=TextEditingController(text:_wicketsLimit.toString());
+    String format=_matchFormat;
+    String tossWinner=(matchInfo['toss_winner_team_id']??widget.teamAId).toString();
+    String tossDecision=(matchInfo['toss_decision']??'bat').toString();
+    String battingFirst=(matchInfo['batting_first_team_id']??(_teamABatting?widget.teamAId:widget.teamBId)).toString();
+    final selected=await showDialog<Map<String,dynamic>>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialogState)=>AlertDialog(
+      title:const Text('Match Settings'),
+      content:SizedBox(width:440,child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
+        DropdownButtonFormField<String>(value:format,decoration:const InputDecoration(labelText:'Match Format'),
+          items:const ['T6','T8','T10','T20','ODI','Test','Other'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v)=>setDialogState(()=>format=v??'Other')),
+        TextField(controller:oversController,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Overs per innings')),
+        TextField(controller:wicketsController,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'All Out Wickets')),
+        const SizedBox(height:12),
+        if(canCorrectToss)...[
+          const Text('Toss Correction (no ball recorded yet)',style:TextStyle(fontWeight:FontWeight.bold)),
+          DropdownButtonFormField<String>(value:tossWinner,decoration:const InputDecoration(labelText:'Toss Winner'),
+            items:[DropdownMenuItem(value:widget.teamAId,child:Text(widget.teamAName)),DropdownMenuItem(value:widget.teamBId,child:Text(widget.teamBName))],onChanged:(v)=>setDialogState(()=>tossWinner=v??widget.teamAId)),
+          DropdownButtonFormField<String>(value:tossDecision,decoration:const InputDecoration(labelText:'Toss Decision'),
+            items:const [DropdownMenuItem(value:'bat',child:Text('Batting')),DropdownMenuItem(value:'bowl',child:Text('Bowling'))],onChanged:(v)=>setDialogState(()=>tossDecision=v??'bat')),
+          DropdownButtonFormField<String>(value:battingFirst,decoration:const InputDecoration(labelText:'Manually Select Batting First'),
+            items:[DropdownMenuItem(value:widget.teamAId,child:Text(widget.teamAName)),DropdownMenuItem(value:widget.teamBId,child:Text(widget.teamBName))],onChanged:(v)=>setDialogState(()=>battingFirst=v??widget.teamAId)),
+        ]else const Text('Toss correction is unavailable because a ball has already been recorded.',style:TextStyle(color:Colors.grey)),
+      ]))),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx,null),child:const Text('Cancel')),FilledButton(onPressed:()=>{
+        final overs=int.tryParse(oversController.text.trim()),wickets=int.tryParse(wicketsController.text.trim());
+        if(overs==null||overs<1||wickets==null||wickets<1){ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(content:Text('Overs and wickets must be positive numbers.')));}
+        else Navigator.pop(ctx,{'format':format,'overs':overs,'wickets':wickets,'tossWinner':tossWinner,'tossDecision':tossDecision,'battingFirst':battingFirst});
+      },child:const Text('Save Settings'))],
+    )));
+    oversController.dispose();wicketsController.dispose();
+    if(selected==null || !mounted)return;
+    try{
+      await _service.updateMatchSettings(widget.matchId,format:selected['format'].toString(),oversPerInnings:selected['overs'] as int,wicketsLimit:selected['wickets'] as int);
+      if(canCorrectToss){
+        await _service.updateTossCorrection(widget.matchId,tossWinnerTeamId:selected['tossWinner'].toString(),tossDecision:selected['tossDecision'].toString(),battingFirstTeamId:selected['battingFirst'].toString());
+      }
+      final newBattingFirst=selected['battingFirst'].toString()==widget.teamAId;
+      setState((){
+        _matchFormat=selected['format'].toString();_oversLimit=selected['overs'] as int;_wicketsLimit=selected['wickets'] as int;
+        if(canCorrectToss && newBattingFirst!=_teamABatting){
+          _teamABatting=newBattingFirst;_striker.clear();_nonStriker.clear();_bowler.clear();
+          _strikerPlayerId=null;_nonStrikerPlayerId=null;_bowlerPlayerId=null;_lineupReady=false;_replacementPending=false;
+        }
+      });
+      if(canCorrectToss && newBattingFirst!=_teamABatting)await _chooseOpeningLineup();
+      _show('Match settings updated.',good:true);
+    }catch(e){_show('Could not update match settings: $e');}
+  }
+
   Future<void> _openMoreOptions() async {
     final choice = await showModalBottomSheet<String>(context: context, builder: (context) => SafeArea(child: Wrap(children: [
       ListTile(leading: const Icon(Icons.swap_horiz), title: const Text('Swap strike'), onTap: () => Navigator.pop(context, 'swap')),
       if (widget.superBallEnabled) ListTile(leading: const Icon(Icons.bolt), title: const Text('Toggle Super Ball'), onTap: () => Navigator.pop(context, 'superball')),
-      ListTile(leading: const Icon(Icons.change_circle_outlined), title: const Text('Change innings'), onTap: () => Navigator.pop(context, 'innings')),
-      ListTile(leading: const Icon(Icons.flag), title: const Text('Finish match'), onTap: () => Navigator.pop(context, 'finish')),
+      ListTile(leading: const Icon(Icons.add_circle_outline), title: const Text('Add Runs'), onTap: () => Navigator.pop(context, 'add_runs')),
+      ListTile(leading: const Icon(Icons.remove_circle_outline), title: const Text('Penalty'), onTap: () => Navigator.pop(context, 'penalty')),
+      ListTile(leading: const Icon(Icons.person_off_outlined), title: const Text('Retired Hurt'), onTap: () => Navigator.pop(context, 'retired_hurt')),
+      if (_innings == 2) ListTile(leading: const Icon(Icons.flag_outlined), title: const Text('Change Target'), onTap: () => Navigator.pop(context, 'target')),
+      ListTile(leading: const Icon(Icons.settings), title: const Text('Match Settings'), onTap: () => Navigator.pop(context, 'settings')),
+      ListTile(leading: const Icon(Icons.change_circle_outlined), title: const Text('End Innings'), onTap: () => Navigator.pop(context, 'innings')),
+      ListTile(leading: const Icon(Icons.block, color: Colors.red), title: const Text('Abandon Match'), onTap: () => Navigator.pop(context, 'abandon')),
+      ListTile(leading: const Icon(Icons.flag), title: const Text('Finish Match'), onTap: () => Navigator.pop(context, 'finish')),
     ])));
     if (!mounted || choice == null) return;
     if (choice == 'swap') { final old = _striker.text; _striker.text = _nonStriker.text; _nonStriker.text = old; final oldId = _strikerPlayerId; _strikerPlayerId = _nonStrikerPlayerId; _nonStrikerPlayerId = oldId; setState(() {}); }
     else if (choice == 'superball') setState(() => _superBall = !_superBall);
+    else if (choice == 'add_runs') await _manualAddRuns();
+    else if (choice == 'penalty') await _manualPenalty();
+    else if (choice == 'retired_hurt') await _retiredHurt();
+    else if (choice == 'target') await _changeTarget();
+    else if (choice == 'settings') await _openMatchSettings();
     else if (choice == 'innings') await _changeInnings();
+    else if (choice == 'abandon') await _abandonMatch();
     else if (choice == 'finish') await _finishMatch();
   }
 
