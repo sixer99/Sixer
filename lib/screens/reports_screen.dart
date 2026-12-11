@@ -268,6 +268,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
         continue;
       }
       final data=await _matchData(match);
+      final resultLabel=await _resultLabelForMatch(match,data);
       final totals=data['teamTotals'] as Map<String,Map<String,int>>;
       final aScore=totals[a]??{'runs':0,'wickets':0,'balls':0};
       final bScore=totals[b]??{'runs':0,'wickets':0,'balls':0};
@@ -489,9 +490,10 @@ class _ReportsScreenState extends State<ReportsScreen> {
   Future<void> _exportTournamentResultsExcel() async {
     final workbook=Excel.createExcel();workbook.rename('Sheet1','Match Results');
     final sheet=workbook['Match Results'];
-    sheet.appendRow(['Match','Team A','Score A','Team B','Score B','Format','Stage','Status'].map((v)=>TextCellValue(v)).toList());
+    sheet.appendRow(['Match','Team A','Score A','Team B','Score B','Format','Stage','Status','Result'].map((v)=>TextCellValue(v)).toList());
     for(final match in _matchList){
       final data=await _matchData(match);
+      final resultLabel=await _resultLabelForMatch(match,data);
       final totals=data['teamTotals'] as Map<String,Map<String,int>>;
       final a=totals[match['team_a_id'].toString()]??{'runs':0,'wickets':0};
       final b=totals[match['team_b_id'].toString()]??{'runs':0,'wickets':0};
@@ -499,7 +501,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
         TextCellValue((match['match_name']??'Match').toString()),
         TextCellValue(_teamNames[match['team_a_id'].toString()]??'Team A'),TextCellValue('${a['runs']}/${a['wickets']}'),
         TextCellValue(_teamNames[match['team_b_id'].toString()]??'Team B'),TextCellValue('${b['runs']}/${b['wickets']}'),
-        TextCellValue((match['match_format']??'Other').toString()),TextCellValue((match['match_stage']??'Group').toString()),TextCellValue((match['status']??'scheduled').toString()),
+        TextCellValue((match['match_format']??'Other').toString()),TextCellValue((match['match_stage']??'Group').toString()),TextCellValue((match['status']??'scheduled').toString()),TextCellValue(resultLabel),
       ]);
     }
     final bytes=workbook.save();if(bytes==null)throw Exception('Excel workbook could not be generated.');
@@ -507,12 +509,12 @@ class _ReportsScreenState extends State<ReportsScreen> {
   }
 
   Future<void> _exportTournamentResultsPdf() async {
-    final rows=<List<String>>[['Match','Team A','Score A','Team B','Score B','Format','Stage','Status']];
+    final rows=<List<String>>[['Match','Team A','Score A','Team B','Score B','Format','Stage','Status','Result']];
     for(final match in _matchList){
-      final data=await _matchData(match);final totals=data['teamTotals'] as Map<String,Map<String,int>>;
+      final data=await _matchData(match);final resultLabel=await _resultLabelForMatch(match,data);final totals=data['teamTotals'] as Map<String,Map<String,int>>;
       final a=totals[match['team_a_id'].toString()]??{'runs':0,'wickets':0};
       final b=totals[match['team_b_id'].toString()]??{'runs':0,'wickets':0};
-      rows.add([(match['match_name']??'Match').toString(),_teamNames[match['team_a_id'].toString()]??'Team A','${a['runs']}/${a['wickets']}',_teamNames[match['team_b_id'].toString()]??'Team B','${b['runs']}/${b['wickets']}',(match['match_format']??'Other').toString(),(match['match_stage']??'Group').toString(),(match['status']??'scheduled').toString()]);
+      rows.add([(match['match_name']??'Match').toString(),_teamNames[match['team_a_id'].toString()]??'Team A','${a['runs']}/${a['wickets']}',_teamNames[match['team_b_id'].toString()]??'Team B','${b['runs']}/${b['wickets']}',(match['match_format']??'Other').toString(),(match['match_stage']??'Group').toString(),(match['status']??'scheduled').toString(),resultLabel]);
     }
     final doc=pw.Document();doc.addPage(pw.MultiPage(pageFormat:PdfPageFormat.a4,build:(ctx)=>[
       pw.Header(level:0,child:pw.Text('Tournament Results')),pw.Text(widget.tournamentName),
@@ -545,13 +547,13 @@ class _ReportsScreenState extends State<ReportsScreen> {
   }
 
   Future<void> _exportTournamentPdf() async {
-    final rows=<List<String>>[['Match','Team A','Score A','Team B','Score B','Status']];
+    final rows=<List<String>>[['Match','Team A','Score A','Team B','Score B','Status','Result']];
     for(final match in _matchList){
       final data=await _matchData(match);
       final totals=data['teamTotals'] as Map<String,Map<String,int>>;
       final a=totals[match['team_a_id'].toString()]??{'runs':0,'wickets':0};
       final b=totals[match['team_b_id'].toString()]??{'runs':0,'wickets':0};
-      rows.add([(match['match_name']??'Match').toString(),_teamNames[match['team_a_id'].toString()]??'Team A','${a['runs']}/${a['wickets']}',_teamNames[match['team_b_id'].toString()]??'Team B','${b['runs']}/${b['wickets']}',(match['status']??'scheduled').toString()]);
+      rows.add([(match['match_name']??'Match').toString(),_teamNames[match['team_a_id'].toString()]??'Team A','${a['runs']}/${a['wickets']}',_teamNames[match['team_b_id'].toString()]??'Team B','${b['runs']}/${b['wickets']}',(match['status']??'scheduled').toString(),resultLabel]);
     }
     final points=await _buildPointsTable();
     final pointsRows=<List<String>>[['Rank','Team','Played','Won','Lost','Tied','NR','Points','NRR']];
