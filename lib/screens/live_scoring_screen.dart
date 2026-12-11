@@ -801,8 +801,9 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
             items:[DropdownMenuItem(value:widget.teamAId,child:Text(widget.teamAName)),DropdownMenuItem(value:widget.teamBId,child:Text(widget.teamBName))],onChanged:(v)=>setDialogState(()=>battingFirst=v??widget.teamAId)),
         ]else const Text('Toss correction is unavailable because a ball has already been recorded.',style:TextStyle(color:Colors.grey)),
       ]))),
-      actions:[TextButton(onPressed:()=>Navigator.pop(ctx,null),child:const Text('Cancel')),FilledButton(onPressed:()=>{
-        final overs=int.tryParse(oversController.text.trim()),wickets=int.tryParse(wicketsController.text.trim());
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx,null),child:const Text('Cancel')),FilledButton(onPressed:(){
+        final overs=int.tryParse(oversController.text.trim());
+        final wickets=int.tryParse(wicketsController.text.trim());
         if(overs==null||overs<1||wickets==null||wickets<1){ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(content:Text('Overs and wickets must be positive numbers.')));}
         else Navigator.pop(ctx,{'format':format,'overs':overs,'wickets':wickets,'tossWinner':tossWinner,'tossDecision':tossDecision,'battingFirst':battingFirst});
       },child:const Text('Save Settings'))],
