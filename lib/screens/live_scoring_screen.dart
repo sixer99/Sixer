@@ -295,50 +295,23 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     setState(() { _bowlerPlayerId=chosenId; _bowler.text=player['player_name'].toString(); });
   }
 
-  Future<void> _selectReplacementForDismissal(Map<String, dynamic> event) async {
-    final dismissedId = event['dismissed_batter_player_id']?.toString();
-    final dismissedName = (event['dismissed_batter_name'] ?? '').toString();
-    if (dismissedId == null || dismissedId.isEmpty) {
-      _show('Choose the dismissed batter and replacement before continuing scoring.');
-      return;
-    }
-    final battingSquad = _teamABatting ? _teamASquad : _teamBSquad;
-    final alreadyDismissed = _events.where((e)=>e['is_wicket']==true)
-        .map((e)=>e['dismissed_batter_player_id']?.toString()).whereType<String>().toSet();
-    final currentIds = {_strikerPlayerId, _nonStrikerPlayerId};
-    final available = battingSquad.where((p) {
-      final id=p['id'].toString();
-      return !alreadyDismissed.contains(id) && !currentIds.contains(id);
-    }).toList();
-    if (available.isEmpty) {
-      _show('No eligible replacement remains in this squad. Add the remaining players to the team squad.');
-      return;
-    }
-    String? replacementId = available.first['id'].toString();
-    final chosenId = await showDialog<String>(context: context, barrierDismissible: false,
-      builder: (ctx)=>StatefulBuilder(builder:(ctx,setDialogState)=>AlertDialog(
-        title: const Text('Select New Batsman'),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text('Dismissed: $dismissedName'),
-          const SizedBox(height: 12),
-          DropdownButtonFormField<String>(
-            value: replacementId,
-            decoration: const InputDecoration(labelText: 'Replacement batsman *'),
-            items: available.map((p)=>DropdownMenuItem(value:p['id'].toString(),child:Text(p['player_name'].toString()))).toList(),
-            onChanged:(v)=>setDialogState(()=>replacementId=v),
-          ),
-        ]),
-        actions: [
-          TextButton(onPressed:()=>Navigator.pop(ctx,null),child:const Text('Cancel')),
-          FilledButton(onPressed:replacementId==null?null:()=>Navigator.pop(ctx,replacementId),child:const Text('Confirm')),
-        ],
-      )));
-    if (chosenId == null || !mounted) return;
+  Future<void> _selectReplacementForDismissal(Map<String,dynamic> event) async {
+    final dismissedId=event['dismissed_batter_player_id']?.toString();
+    final dismissedName=(event['dismissed_batter_name']??'').toString();
+    if(dismissedId==null||dismissedId.isEmpty){_show('Choose the dismissed batter and replacement before continuing scoring.');return;}
+    final battingSquad=_teamABatting?_teamASquad:_teamBSquad;
+    final alreadyDismissed=_events.where((e)=>e['is_wicket']==true).map((e)=>e['dismissed_batter_player_id']?.toString()).whereType<String>().toSet();
+    final currentIds={_strikerPlayerId,_nonStrikerPlayerId};
+    final available=battingSquad.where((p){final id=p['id'].toString();return !alreadyDismissed.contains(id)&&!currentIds.contains(id);}).toList();
+    if(available.isEmpty){_show('No eligible replacement remains in this squad. Add the remaining players to the team squad.');return;}
+    final recentIds=_teamABatting?_teamARecentIds:_teamBRecentIds;
+    final chosenId=await _pickSquadPlayer(available,title:'Select New Batsman • replacing $dismissedName',recentIds:recentIds);
+    if(chosenId==null||!mounted)return;
     final replacement=available.firstWhere((p)=>p['id'].toString()==chosenId);
     setState(() {
-      if (_strikerPlayerId==dismissedId) { _strikerPlayerId=chosenId; _striker.text=replacement['player_name'].toString(); }
-      else if (_nonStrikerPlayerId==dismissedId) { _nonStrikerPlayerId=chosenId; _nonStriker.text=replacement['player_name'].toString(); }
-      else { _show('Dismissed batter could not be matched to the active pair.'); }
+      if(_strikerPlayerId==dismissedId){_strikerPlayerId=chosenId;_striker.text=replacement['player_name'].toString();}
+      else if(_nonStrikerPlayerId==dismissedId){_nonStrikerPlayerId=chosenId;_nonStriker.text=replacement['player_name'].toString();}
+      else{_show('Dismissed batter could not be matched to the active pair.');}
     });
   }
 
