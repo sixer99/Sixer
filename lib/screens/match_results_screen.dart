@@ -187,6 +187,15 @@ class _MatchResultsScreenState extends State<MatchResultsScreen> {
       final chasingId=teamAChasing?teamAId:teamBId;
       final opponentId=teamAChasing?teamBId:teamAId;
       final chasingRuns=scores[chasingId]?['runs']??0;
+      if(chasingRuns==correctedTarget-1){
+        final aSuper=scores[teamAId]?['superOverRuns']??0,bSuper=scores[teamBId]?['superOverRuns']??0;
+        if(aSuper==bSuper)return 'Match tied (Super Over tied or not played)';
+        final superWinnerId=aSuper>bSuper?teamAId:teamBId,superWinnerName=superWinnerId==teamAId?teamAName:teamBName;
+        final winnerBattedFirst=scores[superWinnerId]?['superOverBattingFirst']==1;
+        if(winnerBattedFirst)return '$superWinnerName won in the Super Over by ${(aSuper-bSuper).abs()} runs';
+        final superWickets=scores[superWinnerId]?['superOverWickets']??0;
+        return '$superWinnerName won in the Super Over by ${2-superWickets} wickets';
+      }
       final winnerId=chasingRuns>=correctedTarget?chasingId:opponentId;
       final winnerName=winnerId==teamAId?teamAName:teamBName;
       if(winnerId==chasingId){
