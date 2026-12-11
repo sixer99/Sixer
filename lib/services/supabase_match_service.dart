@@ -7,7 +7,7 @@ class SupabaseMatchService {
   Future<List<Map<String, dynamic>>> getMatches(String tournamentId) async {
     final rows = await _client
         .from('matches')
-        .select('id, tournament_id, team_a_id, team_b_id, match_name, match_format, overs_per_innings, innings_per_team, status, match_stage, toss_winner_team_id, toss_decision, super_ball_enabled, out_penalty_enabled, motm_player_id, motm_player_name, created_at')
+        .select('id, tournament_id, team_a_id, team_b_id, match_name, match_format, overs_per_innings, innings_per_team, status, match_stage, toss_winner_team_id, toss_decision, batting_first_team_id, wickets_limit, super_ball_enabled, out_penalty_enabled, motm_player_id, motm_player_name, created_at')
         .eq('tournament_id', tournamentId)
         .order('created_at', ascending: false);
     return (rows as List).map((row) => Map<String, dynamic>.from(row)).toList();
@@ -23,7 +23,7 @@ class SupabaseMatchService {
 
   Future<Map<String, dynamic>> getMatch(String matchId) async {
     final row = await _client.from('matches')
-        .select('id,status,match_format,overs_per_innings,innings_per_team,motm_player_id,motm_player_name,toss_winner_team_id,toss_decision,super_ball_enabled,out_penalty_enabled')
+        .select('id,status,match_format,overs_per_innings,innings_per_team,wickets_limit,batting_first_team_id,motm_player_id,motm_player_name,toss_winner_team_id,toss_decision,super_ball_enabled,out_penalty_enabled')
         .eq('id', matchId).single();
     return Map<String, dynamic>.from(row);
   }
@@ -34,6 +34,20 @@ class SupabaseMatchService {
       'motm_player_name': playerName,
       'updated_at': DateTime.now().toUtc().toIso8601String(),
     }).eq('id', matchId);
+  }
+
+  Future<void> updateMatchSettings(String matchId,{required String format,required int oversPerInnings,required int wicketsLimit}) async {
+    await _client.from('matches').update({
+      'match_format':format,'overs_per_innings':oversPerInnings,'wickets_limit':wicketsLimit,
+      'updated_at':DateTime.now().toUtc().toIso8601String(),
+    }).eq('id',matchId);
+  }
+
+  Future<void> updateTossCorrection(String matchId,{required String tossWinnerTeamId,required String tossDecision,required String battingFirstTeamId}) async {
+    await _client.from('matches').update({
+      'toss_winner_team_id':tossWinnerTeamId,'toss_decision':tossDecision,'batting_first_team_id':battingFirstTeamId,
+      'updated_at':DateTime.now().toUtc().toIso8601String(),
+    }).eq('id',matchId);
   }
 
   Future<String> createMatch({
@@ -49,6 +63,8 @@ class SupabaseMatchService {
     String matchStage = 'Group',
     String? tossWinnerTeamId,
     String? tossDecision,
+    String? battingFirstTeamId,
+    int wicketsLimit = 10,
   }) async {
     final userId = _client.auth.currentUser?.id;
     if (userId == null) {
@@ -68,6 +84,8 @@ class SupabaseMatchService {
       'out_penalty_enabled': outPenaltyEnabled,
       'toss_winner_team_id': tossWinnerTeamId,
       'toss_decision': tossDecision,
+      'batting_first_team_id': battingFirstTeamId,
+      'wickets_limit': wicketsLimit,
     }).select('id').single();
     return row['id'].toString();
   }
