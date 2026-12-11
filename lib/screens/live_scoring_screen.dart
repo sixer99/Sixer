@@ -999,7 +999,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
       final firstId=matchInfo['batting_first_team_id']?.toString()??widget.teamAId;
       lastRegularBattingTeamId=firstId==widget.teamAId?widget.teamBId:widget.teamAId;
     }
-    try{await _service.updateCurrentInnings(widget.matchId,5,true,superOverFirstBattingTeamId:lastRegularBattingTeamId);}catch(e){_show('Could not start Super Over: $e');return;}
+    try{await _service.updateCurrentInnings(widget.matchId,5,true,superOverFirstBattingTeamId:lastRegularBattingTeamId,clearPlayers:true);}catch(e){_show('Could not start Super Over: $e');return;}
     setState(() {
       _isSuperOver = true;
       _innings = 5;
@@ -1008,7 +1008,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
       _events = [];
       _superBall = false;
       _striker.clear();_nonStriker.clear();_bowler.clear();_strikerPlayerId=null;_nonStrikerPlayerId=null;_bowlerPlayerId=null;
-      _lineupReady=false;_replacementPending=false;
+      _lineupReady=false;_replacementPending=false;_lastRecordedEventId=null;
     });
     await _load();
     if(mounted && _events.isEmpty)await _chooseOpeningLineup();
@@ -1145,7 +1145,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
       nextTeamABatting=!_teamABatting;
     }
     try{
-      await _service.updateCurrentInnings(widget.matchId,nextInnings,nextIsSuperOver,inningsCompleted:false,superOverFirstBattingTeamId:_superOverFirstBattingTeamId);
+      await _service.updateCurrentInnings(widget.matchId,nextInnings,nextIsSuperOver,inningsCompleted:false,superOverFirstBattingTeamId:_superOverFirstBattingTeamId,clearPlayers:true);
     }catch(e){_show('Could not save innings change: $e');return;}
     if(!mounted)return;
     setState(() {
