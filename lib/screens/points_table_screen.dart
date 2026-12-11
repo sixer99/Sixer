@@ -69,7 +69,7 @@ class _PointsTableScreenState extends State<PointsTableScreen> {
           for (final event in events) {
             final batId = event['batting_team_id'].toString();
             final runs = (event['batter_runs'] as int? ?? 0) + (event['extra_runs'] as int? ?? 0) - (event['penalty_runs'] as int? ?? 0);
-            final legal = !['wide', 'no_ball'].contains(event['extra_type']);
+            final legal = event['counts_as_legal_ball'] == true;
             final bat = inning.putIfAbsent(batId, () => {'runs': 0, 'balls': 0, 'wickets': 0});
             bat['runs'] = bat['runs']! + runs;
             if (legal) bat['balls'] = bat['balls']! + 1;
