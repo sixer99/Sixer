@@ -1009,6 +1009,12 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
 
   Future<void> _startSuperOver() async {
     if (_busy || _isSuperOver) return;
+    final finalRegularInnings=widget.inningsPerTeam*2;
+    if(_innings!=finalRegularInnings){_show('Complete all regular innings before starting a Super Over.');return;}
+    final finalInningsEvents=await _service.getBallEvents(widget.matchId,finalRegularInnings,isSuperOver:false);
+    final finalLegalBalls=finalInningsEvents.where((e)=>e['counts_as_legal_ball']==true).length;
+    final finalWickets=finalInningsEvents.where((e)=>e['is_wicket']==true).length;
+    if(!_currentInningsCompleted && finalLegalBalls<_effectiveOversLimit*6 && finalWickets<_maxWickets){_show('End the final regular innings first using End Innings, then start the Super Over.');return;}
     final regularInnings = widget.inningsPerTeam * 2;
     var teamARuns = 0;
     var teamBRuns = 0;
