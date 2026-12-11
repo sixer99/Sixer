@@ -116,6 +116,20 @@ class _PointsTableScreenState extends State<PointsTableScreen> {
         if (!rows.containsKey(a) || !rows.containsKey(b)) continue;
         final aScore = scores[a]?['runs'] ?? 0;
         final bScore = scores[b]?['runs'] ?? 0;
+        var targetResultOverride=0;
+        if(inningsPerTeam==1){
+          final correctedTarget=await _matchService.getTargetCorrection(match['id'].toString(),2);
+          if(correctedTarget!=null){
+            final secondInningsEvents=await _matchService.getBallEvents(match['id'].toString(),2,isSuperOver:false);
+            if(secondInningsEvents.isNotEmpty){
+              final chasingId=secondInningsEvents.first['batting_team_id'].toString();
+              final otherId=chasingId==a?b:a;
+              final chasingRuns=scores[chasingId]?['runs']??0;
+              final winnerId=chasingRuns>=correctedTarget?chasingId:otherId;
+              targetResultOverride=winnerId==a?1:-1;
+            }
+          }
+        }
         for (final id in [a, b]) {
           rows[id]!['played'] = rows[id]!['played'] + 1;
           // Knockout fixtures count toward played/won/lost/points, but not group-stage NRR.
@@ -128,9 +142,11 @@ class _PointsTableScreenState extends State<PointsTableScreen> {
             rows[id]!['runsAgainst'] = rows[id]!['runsAgainst'] + (scores[opponent]?['runs'] ?? 0);
             rows[id]!['ballsAgainst'] = rows[id]!['ballsAgainst'] + (scores[opponent]?['balls'] ?? 0);
           }
-          final aResult = aScore == bScore
-              ? (superOverScores[a] ?? 0).compareTo(superOverScores[b] ?? 0)
-              : aScore.compareTo(bScore);
+          final aResult = targetResultOverride != 0
+              ? targetResultOverride
+              : aScore == bScore
+                  ? (superOverScores[a] ?? 0).compareTo(superOverScores[b] ?? 0)
+                  : aScore.compareTo(bScore);
           if (aResult == 0) {
             rows[id]!['tied'] = rows[id]!['tied'] + 1;
             rows[id]!['points'] = rows[id]!['points'] + 1;
