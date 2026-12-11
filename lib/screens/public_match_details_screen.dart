@@ -297,7 +297,7 @@ class _InningsScorecard {
       final extraType = (event['extra_type'] ?? 'none').toString();
       final isWicket = event['is_wicket'] == true;
       final teamRuns = batterRuns + extraRuns - penaltyRuns;
-      final legal = !['wide', 'no_ball'].contains(extraType);
+      final legal = event['counts_as_legal_ball'] == true;
 
       runs += teamRuns;
       if (isWicket) wickets++;
@@ -306,7 +306,7 @@ class _InningsScorecard {
 
       final batter = batters.putIfAbsent(striker, () => _BatterScore(striker));
       batter.runs += batterRuns;
-      if (extraType != 'wide') batter.balls++;
+      if (extraType != 'wide' && event['wicket_type'] != 'retired') batter.balls++;
       final note = (event['note'] ?? '').toString();
       if (note == 'boundary_4') batter.fours++;
       if (note == 'boundary_6') batter.sixes++;
