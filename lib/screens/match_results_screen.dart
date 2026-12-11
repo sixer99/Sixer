@@ -116,7 +116,7 @@ class _MatchResultsScreenState extends State<MatchResultsScreen> {
       final events = await _matchesService.getBallEvents(matchId, innings, isSuperOver: false);
       for (final event in events) {
         final teamId = event['batting_team_id'].toString();
-        final score = scores.putIfAbsent(teamId, () => {'runs': 0, 'wickets': 0, 'balls': 0, 'superOverRuns': 0, 'targetRuns': 0, 'isChasing': 0});
+        final score = scores.putIfAbsent(teamId, () => {'runs': 0, 'wickets': 0, 'balls': 0, 'superOverRuns': 0, 'superOverWickets': 0, 'superOverBattingFirst': 0, 'targetRuns': 0, 'isChasing': 0});
         score['runs'] = score['runs']! +
             (event['batter_runs'] as int? ?? 0) +
             (event['extra_runs'] as int? ?? 0) -
@@ -138,12 +138,18 @@ class _MatchResultsScreenState extends State<MatchResultsScreen> {
       final secondTeam = second.first['batting_team_id'].toString();
       final firstRuns = roundScore(first);
       final secondRuns = roundScore(second);
+      final firstWickets=first.where((e)=>e['is_wicket']==true).length;
+      final secondWickets=second.where((e)=>e['is_wicket']==true).length;
       for (final id in [firstTeam, secondTeam]) {
         final score = scores.putIfAbsent(id, () => {'runs': 0, 'wickets': 0, 'balls': 0, 'superOverRuns': 0, 'targetRuns': 0, 'isChasing': 0});
         score['superOverRuns'] = 0;
       }
       scores[firstTeam]!['superOverRuns'] = firstRuns;
+      scores[firstTeam]!['superOverWickets'] = firstWickets;
+      scores[firstTeam]!['superOverBattingFirst'] = 1;
       scores[secondTeam]!['superOverRuns'] = secondRuns;
+      scores[secondTeam]!['superOverWickets'] = secondWickets;
+      scores[secondTeam]!['superOverBattingFirst'] = 0;
       if (firstRuns != secondRuns) break;
     }
     if(inningsPerTeam==1){
@@ -170,6 +176,8 @@ class _MatchResultsScreenState extends State<MatchResultsScreen> {
     String teamAName,
     String teamBName, {
     int wicketsLimit = 10,
+    int inningsPerTeam = 1,
+    String? battingFirstTeamId,
   }) {
     final teamARuns = scores[teamAId]?['runs'] ?? 0;
     final teamBRuns = scores[teamBId]?['runs'] ?? 0;
@@ -192,12 +200,20 @@ class _MatchResultsScreenState extends State<MatchResultsScreen> {
       final aSuper = scores[teamAId]?['superOverRuns'] ?? 0;
       final bSuper = scores[teamBId]?['superOverRuns'] ?? 0;
       if (aSuper == bSuper) return 'Match tied (Super Over tied or not played)';
-      final winner = aSuper > bSuper ? teamAName : teamBName;
-      return '$winner won in the Super Over';
+      final winnerId=aSuper>bSuper?teamAId:teamBId;
+      final winnerName=winnerId==teamAId?teamAName:teamBName;
+      final winnerBattedFirst=scores[winnerId]?['superOverBattingFirst']==1;
+      if(winnerBattedFirst){final margin=(aSuper-bSuper).abs();return '$winnerName won in the Super Over by $margin runs';}
+      final wicketsLost=scores[winnerId]?['superOverWickets']??0;
+      return '$winnerName won in the Super Over by ${2-wicketsLost} wickets';
     }
-    final winner = teamARuns > teamBRuns ? teamAName : teamBName;
-    final margin = (teamARuns - teamBRuns).abs();
-    return '$winner won by $margin runs';
+    final winnerId=teamARuns>teamBRuns?teamAId:teamBId;
+    final winnerName=winnerId==teamAId?teamAName:teamBName;
+    final margin=(teamARuns-teamBRuns).abs();
+    final firstId=battingFirstTeamId??teamAId;
+    final chasingId=firstId==teamAId?teamBId:teamAId;
+    if(inningsPerTeam==1 && winnerId==chasingId){final wicketsLost=scores[winnerId]?['wickets']??0;return '$winnerName won by ${wicketsLimit-wicketsLost} wickets';}
+    return '$winnerName won by $margin runs';
   }
 
   String _overs(int balls) => '${balls ~/ 6}.${balls % 6}';
@@ -291,7 +307,7 @@ class _MatchResultsScreenState extends State<MatchResultsScreen> {
                                           future: scoreFuture,
                                           builder: (context, snapshot) => snapshot.hasData
                                               ? Text(
-                                                  isWalkover ? '${walkoverWinnerId==teamAId?teamAName:teamBName} won by Walkover (W/O)' : _resultLabel(snapshot.data!, teamAId, teamBId, teamAName, teamBName, wicketsLimit: match['wickets_limit'] as int? ?? 10),
+                                                  isWalkover ? '${walkoverWinnerId==teamAId?teamAName:teamBName} won by Walkover (W/O)' : _resultLabel(snapshot.data!, teamAId, teamBId, teamAName, teamBName, wicketsLimit: match['wickets_limit'] as int? ?? 10, inningsPerTeam: match['innings_per_team'] as int? ?? 1, battingFirstTeamId: match['batting_first_team_id']?.toString()),
                                                   style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF087F5B)),
                                                 )
                                               : const Text('Calculating match result…'),
