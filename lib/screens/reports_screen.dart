@@ -460,8 +460,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
         return '${winnerId==teamAId?teamAName:teamBName} won by ${corrected-chase['runs']!} runs (corrected target)';
       }
     }
-    if(a['runs']!==b['runs']!){
-      final winnerId=a['runs']!>b['runs']!?teamAId:teamBId;
+    if (a['runs']! != b['runs']!) {
+      final winnerId = a['runs']! > b['runs']! ? teamAId : teamBId;
       final winnerName=winnerId==teamAId?teamAName:teamBName;
       final battingFirst=match['batting_first_team_id']?.toString();
       final firstId=battingFirst??teamAId;
