@@ -88,6 +88,11 @@ class SupabaseMatchService {
     bool isSuperOver = false,
     int penaltyRuns = 0,
     String? note,
+    String? strikerPlayerId,
+    String? nonStrikerPlayerId,
+    String? bowlerPlayerId,
+    String? dismissedBatterPlayerId,
+    String? dismissedBatterName,
   }) async {
     final row = await _client.from('match_ball_events').insert({
       'match_id': matchId,
@@ -108,6 +113,11 @@ class SupabaseMatchService {
       'is_super_over': isSuperOver,
       'penalty_runs': penaltyRuns,
       'note': note,
+      'striker_player_id': strikerPlayerId,
+      'non_striker_player_id': nonStrikerPlayerId,
+      'bowler_player_id': bowlerPlayerId,
+      'dismissed_batter_player_id': dismissedBatterPlayerId,
+      'dismissed_batter_name': dismissedBatterName,
     }).select('id').single();
     try {
       await updateMatchStatus(matchId, 'live');
