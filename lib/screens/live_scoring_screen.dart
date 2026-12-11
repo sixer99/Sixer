@@ -125,6 +125,33 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
   }
 
 
+  void _restoreLegacyActivePlayers(List<Map<String,dynamic>> events) {
+    if(events.isEmpty)return;
+    final last=events.last;
+    _striker.text=(last['striker_name']??'').toString();_strikerPlayerId=last['striker_player_id']?.toString();
+    _nonStriker.text=(last['non_striker_name']??'').toString();_nonStrikerPlayerId=last['non_striker_player_id']?.toString();
+    _bowler.text=(last['bowler_name']??'').toString();_bowlerPlayerId=last['bowler_player_id']?.toString();
+    final note=(last['note']??'').toString(),wicketType=(last['wicket_type']??'').toString();
+    final nonDelivery=['manual_add_runs','manual_penalty','retired_hurt_batter','retired_hurt_bowler'].contains(note)||wicketType=='retired';
+    if(!nonDelivery){
+      final isSuperBall=last['is_super_ball']==true;
+      final batterRuns=last['batter_runs'] as int? ?? 0,extraRuns=last['extra_runs'] as int? ?? 0;
+      final rawRuns=isSuperBall?batterRuns~/2:batterRuns;
+      final rawExtras=isSuperBall?extraRuns~/2:extraRuns;
+      final extraType=(last['extra_type']??'none').toString();
+      final physicalExtras=(extraType=='wide'||extraType=='no_ball')?(rawExtras>0?rawExtras-1:0):rawExtras;
+      final physicalRuns=rawRuns+physicalExtras;
+      final legalCount=events.where((e)=>e['counts_as_legal_ball']==true).length;
+      final legal=last['counts_as_legal_ball']==true;
+      final rotateRuns=physicalRuns.isOdd,rotateOver=legal&&legalCount>0&&legalCount%6==0;
+      if(rotateRuns!=rotateOver){
+        final oldName=_striker.text;_striker.text=_nonStriker.text;_nonStriker.text=oldName;
+        final oldId=_strikerPlayerId;_strikerPlayerId=_nonStrikerPlayerId;_nonStrikerPlayerId=oldId;
+      }
+    }
+    _lineupReady=_strikerPlayerId!=null&&_nonStrikerPlayerId!=null&&_bowlerPlayerId!=null&&_striker.text.isNotEmpty&&_nonStriker.text.isNotEmpty&&_bowler.text.isNotEmpty;
+  }
+
   Future<void> _prepareLineup() async {
     try {
       final squads=await Future.wait([_playerService.getTeamSquad(widget.teamAId),_playerService.getTeamSquad(widget.teamBId)]);
@@ -158,14 +185,10 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
         setState(() {_striker.clear();_nonStriker.clear();_bowler.clear();_strikerPlayerId=null;_nonStrikerPlayerId=null;_bowlerPlayerId=null;_lineupReady=false;_replacementPending=false;});
         await _chooseOpeningLineup();
       }else{
-        final last=_events.last;
-        setState(() {
-          _striker.text=(last['striker_name']??'').toString();_strikerPlayerId=last['striker_player_id']?.toString();
-          _nonStriker.text=(last['non_striker_name']??'').toString();_nonStrikerPlayerId=last['non_striker_player_id']?.toString();
-          _bowler.text=(last['bowler_name']??'').toString();_bowlerPlayerId=last['bowler_player_id']?.toString();
-          _lineupReady=true;
-        });
+        setState(()=>_restoreLegacyActivePlayers(_events));
       }
+      _lastRecordedEventId=_events.isEmpty?null:_events.last['id']?.toString();
+      if(_events.isNotEmpty && hasPersistedPlayers){try{await _persistCurrentPlayers(eventId:_lastRecordedEventId);}catch(e){_show('Could not refresh current player state: $e');}}
       if(!mounted||_events.isEmpty)return;
       final last=_events.last;
       final dismissedId=last['dismissed_batter_player_id']?.toString();
