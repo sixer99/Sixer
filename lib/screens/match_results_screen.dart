@@ -139,7 +139,7 @@ class _MatchResultsScreenState extends State<MatchResultsScreen> {
       final firstRuns = roundScore(first);
       final secondRuns = roundScore(second);
       for (final id in [firstTeam, secondTeam]) {
-        final score = scores.putIfAbsent(id, () => {'runs': 0, 'wickets': 0, 'balls': 0, 'superOverRuns': 0});
+        final score = scores.putIfAbsent(id, () => {'runs': 0, 'wickets': 0, 'balls': 0, 'superOverRuns': 0, 'targetRuns': 0, 'isChasing': 0});
         score['superOverRuns'] = 0;
       }
       scores[firstTeam]!['superOverRuns'] = firstRuns;
