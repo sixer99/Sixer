@@ -186,6 +186,84 @@ class _ReportsScreenState extends State<ReportsScreen> {
     await _savePdf(doc,'Partnerships_${_safeName(match['match_name']?.toString()??'Match')}');
   }
 
+  Future<List<Map<String,dynamic>>> _buildPointsTable() async {
+    final rows=<String,Map<String,dynamic>>{};
+    for(final team in _teamList){
+      final id=team['teamId'].toString();
+      rows[id]={'team':team['teamName'].toString(),'played':0,'won':0,'lost':0,'tied':0,'nr':0,'points':0,'runsFor':0,'ballsFor':0,'runsAgainst':0,'ballsAgainst':0};
+    }
+    for(final match in _matchList.where((m)=>['completed','abandoned'].contains(m['status']))){
+      final a=match['team_a_id'].toString(),b=match['team_b_id'].toString();
+      if(!rows.containsKey(a)||!rows.containsKey(b))continue;
+      if(match['status']=='abandoned'){
+        for(final id in [a,b]){rows[id]!['played']++;rows[id]!['nr']++;rows[id]!['points']++;}
+        continue;
+      }
+      final data=await _matchData(match);
+      final totals=data['teamTotals'] as Map<String,Map<String,int>>;
+      final aScore=totals[a]??{'runs':0,'wickets':0,'balls':0};
+      final bScore=totals[b]??{'runs':0,'wickets':0,'balls':0};
+      final allocated=(match['overs_per_innings'] as int? ?? 0)*6;
+      final aBalls=aScore['wickets']!>=10&&allocated>0?allocated:aScore['balls']!;
+      final bBalls=bScore['wickets']!>=10&&allocated>0?allocated:bScore['balls']!;
+      final isGroup=(match['match_stage']??'Group').toString().toLowerCase()=='group';
+      if(isGroup){
+        rows[a]!['runsFor']+=aScore['runs']!;rows[a]!['ballsFor']+=aBalls;
+        rows[a]!['runsAgainst']+=bScore['runs']!;rows[a]!['ballsAgainst']+=bBalls;
+        rows[b]!['runsFor']+=bScore['runs']!;rows[b]!['ballsFor']+=bBalls;
+        rows[b]!['runsAgainst']+=aScore['runs']!;rows[b]!['ballsAgainst']+=aBalls;
+      }
+      var winnerId=aScore['runs']!>bScore['runs']?a:aScore['runs']!<bScore['runs']!?b:null;
+      if(winnerId==null){
+        for(var round=5;;round+=2){
+          final first=await _matches.getBallEvents(match['id'].toString(),round,isSuperOver:true);
+          final second=await _matches.getBallEvents(match['id'].toString(),round+1,isSuperOver:true);
+          if(first.isEmpty||second.isEmpty)break;
+          int runs(List<Map<String,dynamic>> events)=>events.fold<int>(0,(sum,e)=>sum+(e['batter_runs'] as int? ?? 0)+(e['extra_runs'] as int? ?? 0)-(e['penalty_runs'] as int? ?? 0));
+          final firstRuns=runs(first),secondRuns=runs(second);
+          if(firstRuns!=secondRuns){winnerId=firstRuns>secondRuns?first.first['batting_team_id'].toString():second.first['batting_team_id'].toString();break;}
+        }
+      }
+      for(final id in [a,b]){
+        rows[id]!['played']++;
+        if(winnerId==null){rows[id]!['tied']++;rows[id]!['points']++;}
+        else if(id==winnerId){rows[id]!['won']++;rows[id]!['points']+=2;}
+        else{rows[id]!['lost']++;}
+      }
+    }
+    double nrr(Map<String,dynamic> r){
+      final f=r['ballsFor'] as int,a=r['ballsAgainst'] as int;
+      final fr=f==0?0.0:(r['runsFor'] as int)/(f/6.0);
+      final ar=a==0?0.0:(r['runsAgainst'] as int)/(a/6.0);
+      return fr-ar;
+    }
+    final result=rows.values.toList()..sort((a,b){final points=(b['points'] as int).compareTo(a['points'] as int);return points!=0?points:nrr(b).compareTo(nrr(a));});
+    for(var i=0;i<result.length;i++){result[i]['rank']=i+1;result[i]['nrr']=nrr(result[i]);}
+    return result;
+  }
+
+  Future<void> _exportPointsTableExcel() async {
+    final table=await _buildPointsTable();
+    final workbook=Excel.createExcel();workbook.rename('Sheet1','Points Table');final sheet=workbook['Points Table'];
+    sheet.appendRow(['Rank','Team','Played','Won','Lost','Tied','No Result','Points','NRR'].map((v)=>TextCellValue(v)).toList());
+    for(final row in table){sheet.appendRow([IntCellValue(row['rank']),TextCellValue(row['team']),IntCellValue(row['played']),IntCellValue(row['won']),IntCellValue(row['lost']),IntCellValue(row['tied']),IntCellValue(row['nr']),IntCellValue(row['points']),TextCellValue((row['nrr'] as double).toStringAsFixed(2))]);}
+    final bytes=workbook.save();if(bytes==null)throw Exception('Excel workbook could not be generated.');
+    await _saveExcel(Uint8List.fromList(bytes),'Points_Table_${_safeName(widget.tournamentName)}');
+  }
+
+  Future<void> _exportPointsTablePdf() async {
+    final table=await _buildPointsTable();
+    final rows=<List<String>>[['Rank','Team','P','W','L','T','NR','Pts','NRR']];
+    for(final row in table){rows.add([row['rank'].toString(),row['team'].toString(),row['played'].toString(),row['won'].toString(),row['lost'].toString(),row['tied'].toString(),row['nr'].toString(),row['points'].toString(),(row['nrr'] as double).toStringAsFixed(2)]);}
+    final doc=pw.Document();
+    doc.addPage(pw.MultiPage(pageFormat:PdfPageFormat.a4,build:(ctx)=>[
+      pw.Header(level:0,child:pw.Text('Points Table')),
+      pw.Text(widget.tournamentName),
+      pw.TableHelper.fromTextArray(headers:rows.first,data:rows.skip(1).toList()),
+    ]));
+    await _savePdf(doc,'Points_Table_${_safeName(widget.tournamentName)}');
+  }
+
   Future<void> _exportTournamentResultsExcel() async {
     final workbook=Excel.createExcel();workbook.rename('Sheet1','Match Results');
     final sheet=workbook['Match Results'];
@@ -320,6 +398,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
         Wrap(spacing:8,runSpacing:8,children:[
           _exportButton('Complete Tournament Report PDF',Icons.description,_exportTournamentPdf),
           _exportButton('Tournament Results Excel',Icons.table_chart,_exportTournamentResultsExcel),
+          _exportButton('Points Table PDF',Icons.picture_as_pdf,_exportPointsTablePdf),
+          _exportButton('Points Table Excel',Icons.table_chart,_exportPointsTableExcel),
           _exportButton('Player Stats Excel',Icons.person_search,_exportPlayerStatsExcel),
         ]),
       ]))),
