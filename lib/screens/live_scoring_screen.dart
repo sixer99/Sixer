@@ -329,6 +329,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
       else if(_nonStrikerPlayerId==dismissedId){_nonStrikerPlayerId=chosenId;_nonStriker.text=replacement['player_name'].toString();}
       else{_show('Dismissed batter could not be matched to the active pair.');}
     });
+    try{await _persistCurrentPlayers(eventId:event['id']?.toString());}catch(e){_show('Could not save replacement batsman: $e');}
   }
 
   Future<void> _load() async {
