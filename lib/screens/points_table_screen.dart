@@ -131,8 +131,11 @@ class _PointsTableScreenState extends State<PointsTableScreen> {
               final chasingId=secondInningsEvents.first['batting_team_id'].toString();
               final otherId=chasingId==a?b:a;
               final chasingRuns=scores[chasingId]?['runs']??0;
-              final winnerId=chasingRuns>=correctedTarget?chasingId:otherId;
-              targetResultOverride=winnerId==a?1:-1;
+              if(chasingRuns>=correctedTarget){final winnerId=chasingId;targetResultOverride=winnerId==a?1:-1;}
+              else if(chasingRuns==correctedTarget-1){
+                final superA=superOverScores[a]??0,superB=superOverScores[b]??0;
+                targetResultOverride=superA==superB?2:(superA>superB?1:-1);
+              }else{final winnerId=otherId;targetResultOverride=winnerId==a?1:-1;}
             }
           }
         }
@@ -148,9 +151,11 @@ class _PointsTableScreenState extends State<PointsTableScreen> {
             rows[id]!['runsAgainst'] = rows[id]!['runsAgainst'] + (scores[opponent]?['runs'] ?? 0);
             rows[id]!['ballsAgainst'] = rows[id]!['ballsAgainst'] + (scores[opponent]?['balls'] ?? 0);
           }
-          final aResult = targetResultOverride != 0
-              ? targetResultOverride
-              : aScore == bScore
+          final aResult = targetResultOverride == 2
+              ? 0
+              : targetResultOverride != 0
+                  ? targetResultOverride
+                  : aScore == bScore
                   ? (superOverScores[a] ?? 0).compareTo(superOverScores[b] ?? 0)
                   : aScore.compareTo(bScore);
           if (aResult == 0) {
