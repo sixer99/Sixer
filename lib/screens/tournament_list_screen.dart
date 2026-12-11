@@ -17,15 +17,24 @@ class TournamentListScreen extends StatefulWidget {
 class _TournamentListScreenState extends State<TournamentListScreen> {
   final SupabaseTournamentService _tournamentService = SupabaseTournamentService();
   late Future<List<Map<String, dynamic>>> _tournamentsFuture;
+  late Future<String?> _roleFuture;
 
   @override
   void initState() {
     super.initState();
+    _roleFuture = _fetchRole();
     _loadTournaments();
   }
 
   void _loadTournaments() {
     _tournamentsFuture = _fetchTournaments();
+  }
+
+  Future<String?> _fetchRole() async {
+    final user=Supabase.instance.client.auth.currentUser;
+    if(user==null)return null;
+    final row=await Supabase.instance.client.from('user_roles').select('role').eq('user_id',user.id).maybeSingle();
+    return row?['role'] as String?;
   }
 
   Future<List<Map<String, dynamic>>> _fetchTournaments() async {
@@ -149,26 +158,25 @@ class _TournamentListScreenState extends State<TournamentListScreen> {
                       padding: const EdgeInsets.only(top: 6),
                       child: Text('Year: $year\nStart Date: $date'),
                     ),
-                    trailing: Supabase.instance.client.auth.currentUser == null
-                        ? const Icon(Icons.arrow_forward_ios, size: 16)
-                        : PopupMenuButton<String>(
-                      onSelected: (value) {
-                        if (value == 'open') {
-                          _openTournament(tournament);
-                        } else if (value == 'delete') {
-                          _deleteTournament(id, name);
+                    trailing: FutureBuilder<String?>(
+                      future: _roleFuture,
+                      builder: (context, roleSnapshot) {
+                        final role=roleSnapshot.data;
+                        final canDelete=role=='super_admin'||role=='tournament_organizer';
+                        if(Supabase.instance.client.auth.currentUser==null || roleSnapshot.connectionState==ConnectionState.waiting) {
+                          return const Icon(Icons.arrow_forward_ios,size:16);
                         }
+                        return PopupMenuButton<String>(
+                          onSelected:(value){
+                            if(value=='open')_openTournament(tournament);
+                            else if(value=='delete' && canDelete)_deleteTournament(id,name);
+                          },
+                          itemBuilder:(context)=>[
+                            const PopupMenuItem(value:'open',child:Row(children:[Icon(Icons.open_in_new),SizedBox(width:8),Text('Open')])),
+                            if(canDelete)const PopupMenuItem(value:'delete',child:Row(children:[Icon(Icons.delete,color:Colors.red),SizedBox(width:8),Text('Delete')])),
+                          ],
+                        );
                       },
-                      itemBuilder: (context) => const [
-                        PopupMenuItem(
-                          value: 'open',
-                          child: Row(children: [Icon(Icons.open_in_new), SizedBox(width: 8), Text('Open')]),
-                        ),
-                        PopupMenuItem(
-                          value: 'delete',
-                          child: Row(children: [Icon(Icons.delete, color: Colors.red), SizedBox(width: 8), Text('Delete')]),
-                        ),
-                      ],
                     ),
                     onTap: () => _openTournament(tournament),
                   ),
