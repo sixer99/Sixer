@@ -213,7 +213,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
         rows[b]!['runsFor']+=bScore['runs']!;rows[b]!['ballsFor']+=bBalls;
         rows[b]!['runsAgainst']+=aScore['runs']!;rows[b]!['ballsAgainst']+=aBalls;
       }
-      var winnerId=aScore['runs']!>bScore['runs']?a:aScore['runs']!<bScore['runs']!?b:null;
+      var winnerId = aScore['runs']! > bScore['runs']! ? a : aScore['runs']! < bScore['runs']! ? b : null;
       if(winnerId==null){
         for(var round=5;;round+=2){
           final first=await _matches.getBallEvents(match['id'].toString(),round,isSuperOver:true);
