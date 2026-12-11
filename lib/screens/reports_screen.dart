@@ -110,7 +110,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
         final runs=batterRuns+extras-penalty;
         summary['runs']=summary['runs']!+runs;
         if(e['is_wicket']==true){summary['wickets']=summary['wickets']!+1;final outName=(e['dismissed_batter_name']??'').toString();if(outName.isNotEmpty)dismissedNames.add(playerKey(e['dismissed_batter_player_id'],outName));}
-        if(note=='retired_hurt_batter'){final outName=(e['dismissed_batter_name']??'').toString();if(outName.isNotEmpty)retiredHurtNames.add(playerKey(e['dismissed_batter_player_id'],outName));}
+        if(note=='retired_hurt_batter'){final outName=(e['dismissed_batter_name']??'').toString();if(outName.isNotEmpty){final outKey=playerKey(e['dismissed_batter_player_id'],outName);retiredHurtNames.add(outKey);playerNames[outKey]=outName;batters.putIfAbsent(outKey,()=>{'runs':0,'balls':0,'4s':0,'6s':0,'dots':0,'highest':0,'notOut':0,'innings':0,'30s':0,'50s':0,'100s':0});}}
         if(e['counts_as_legal_ball']==true)summary['balls']=summary['balls']!+1;
         if(!nonDelivery){
           final pairMembers=[batterKey,nonStrikerKey]..sort();
@@ -130,6 +130,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
           if(batterRuns==4)bat['4s']=bat['4s']!+1;
           if(batterRuns==6)bat['6s']=bat['6s']!+1;
           if(e['counts_as_legal_ball']==true && batterRuns==0 && extras==0 && extraType=='none')bat['dots']=bat['dots']!+1;
+          if(!nonDelivery)batters.putIfAbsent(nonStrikerKey,()=>{'runs':0,'balls':0,'4s':0,'6s':0,'dots':0,'highest':0,'notOut':0,'innings':0,'30s':0,'50s':0,'100s':0});
         }
         if(!nonDelivery){
           final bowlRuns=(extraType=='wide'||extraType=='no_ball')?extras:batterRuns;
