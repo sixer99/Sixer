@@ -93,7 +93,8 @@ class _LiveMatchesScreenState extends State<LiveMatchesScreen> {
     final oversLimit=match['overs_per_innings'] as int? ?? 10;
     final tossWinner=match['toss_winner_team_id']?.toString();
     final tossDecision=(match['toss_decision']??'bat').toString();
-    var initialTeamABatting=(tossWinner==teamAId&&tossDecision=='bat')||(tossWinner==teamBId&&tossDecision=='bowl');
+    final battingFirstId=match['batting_first_team_id']?.toString();
+    var initialTeamABatting=battingFirstId!=null?battingFirstId==teamAId:(tossWinner==teamAId&&tossDecision=='bat')||(tossWinner==teamBId&&tossDecision=='bowl');
     var initialInnings=1;
     var initialIsSuperOver=false;
     Map<String,dynamic>? lastEvent;
@@ -160,6 +161,8 @@ class _LiveMatchesScreenState extends State<LiveMatchesScreen> {
       teamBName: _teamNames[teamBId] ?? 'Team B',
       oversLimit: oversLimit,
       inningsPerTeam: inningsPerTeam,
+      matchFormat: (match['match_format']??'Other').toString(),
+      wicketsLimit: match['wickets_limit'] as int? ?? 10,
       superBallEnabled: match['super_ball_enabled'] == true,
       outPenaltyEnabled: match['out_penalty_enabled'] == true,
       initialTeamABatting: initialTeamABatting,
