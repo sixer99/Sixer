@@ -191,6 +191,37 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     }catch(e){_show('Could not change target: $e');}
   }
 
+  Future<String?> _pickSquadPlayer(List<Map<String,dynamic>> squad,{required String title,Set<String> excludedIds=const {},List<String> recentIds=const []}) async {
+    final available=squad.where((p)=>!excludedIds.contains(p['id'].toString())).toList();
+    if(available.isEmpty){_show('No eligible player is available.');return null;}
+    final search=TextEditingController();
+    final selected=await showDialog<String>(context:context,builder:(dialogContext)=>StatefulBuilder(builder:(dialogContext,setDialogState){
+      final query=search.text.trim().toLowerCase();
+      final filtered=available.where((p)=>(p['player_name']??'').toString().toLowerCase().contains(query)).toList()
+        ..sort((a,b){
+          final ai=recentIds.indexOf(a['id'].toString()),bi=recentIds.indexOf(b['id'].toString());
+          if(ai>=0&&bi>=0)return ai.compareTo(bi);
+          if(ai>=0)return -1;if(bi>=0)return 1;
+          return (a['player_name']??'').toString().compareTo((b['player_name']??'').toString());
+        });
+      return AlertDialog(
+        title:Text(title),
+        content:SizedBox(width:440,height:420,child:Column(children:[
+          TextField(controller:search,autofocus:true,decoration:const InputDecoration(labelText:'Search players',prefixIcon:Icon(Icons.search),border:OutlineInputBorder()),onChanged:(_)=>setDialogState((){})),
+          const SizedBox(height:8),
+          Expanded(child:filtered.isEmpty?const Center(child:Text('No matching players.')):ListView.builder(itemCount:filtered.length,itemBuilder:(ctx,index){
+            final player=filtered[index],id=player['id'].toString(),isRecent=recentIds.contains(id);
+            final subtitle=[player['player_role'],player['batting_style'],player['bowling_style']].where((v)=>v!=null&&v.toString().isNotEmpty).join(' • ');
+            return ListTile(leading:CircleAvatar(child:Icon(isRecent?Icons.history:Icons.person)),title:Text(player['player_name'].toString()),subtitle:subtitle.isEmpty?null:Text(subtitle),trailing:isRecent?const Text('Recent',style:TextStyle(color:Color(0xFF087F5B),fontSize:12)):null,onTap:()=>Navigator.pop(dialogContext,id));
+          })),
+        ])),
+        actions:[TextButton(onPressed:()=>Navigator.pop(dialogContext,null),child:const Text('Cancel'))],
+      );
+    }));
+    search.dispose();
+    return selected;
+  }
+
   Future<void> _chooseOpeningLineup() async {
     final battingSquad = _teamABatting ? _teamASquad : _teamBSquad;
     final bowlingSquad = _teamABatting ? _teamBSquad : _teamASquad;
