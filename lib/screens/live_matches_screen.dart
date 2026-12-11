@@ -73,6 +73,8 @@ class _LiveMatchesScreenState extends State<LiveMatchesScreen> {
   Future<void> _openMatch(Map<String, dynamic> match) async {
     final teamAId = match['team_a_id'].toString();
     final teamBId = match['team_b_id'].toString();
+    final inningsPerTeam=match['innings_per_team'] as int? ?? 1;
+    final oversLimit=match['overs_per_innings'] as int? ?? 10;
     if (widget.readOnly) {
       await Navigator.push(context, MaterialPageRoute(builder: (_) => PublicMatchDetailsScreen(
         matchId: match['id'].toString(),
@@ -88,9 +90,7 @@ class _LiveMatchesScreenState extends State<LiveMatchesScreen> {
       if (mounted) _load();
       return;
     }
-    final inningsPerTeam=match['innings_per_team'] as int? ?? 1;
     final maxRegularInnings=inningsPerTeam*2;
-    final oversLimit=match['overs_per_innings'] as int? ?? 10;
     final tossWinner=match['toss_winner_team_id']?.toString();
     final tossDecision=(match['toss_decision']??'bat').toString();
     final battingFirstId=match['batting_first_team_id']?.toString();
@@ -108,7 +108,7 @@ class _LiveMatchesScreenState extends State<LiveMatchesScreen> {
       final regularEvents=await _matchService.getBallEvents(match['id'].toString(),initialInnings,isSuperOver:false);
       final legalBalls=regularEvents.where((e)=>e['counts_as_legal_ball']==true).length;
       final wickets=regularEvents.where((e)=>e['is_wicket']==true).length;
-      if(legalBalls>=oversLimit*6 || wickets>=10){
+      if(legalBalls>=oversLimit*6 || wickets>=(match['wickets_limit'] as int? ?? 10)){
         initialInnings++;
         initialTeamABatting=!initialTeamABatting;
         lastEvent=null;
