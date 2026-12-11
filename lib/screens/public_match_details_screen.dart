@@ -96,6 +96,18 @@ class _PublicMatchDetailsScreenState extends State<PublicMatchDetailsScreen> {
       final bowler = getPlayer(event['bowler_player_id']?.toString(), bowlerName);
       const creditedWickets = {'bowled','caught','lbw','stumped','hit_wicket'};
       if (event['is_wicket']==true && creditedWickets.contains(event['wicket_type'])) bowler.wickets++;
+      if (event['is_wicket']==true && {'caught','one_hand_one_bounce'}.contains(event['wicket_type'])) {
+        final fielderName=(event['fielder_name'] ?? '').toString();
+        if (fielderName.isNotEmpty) getPlayer(event['fielder_player_id']?.toString(),fielderName).fieldingPoints++;
+      }
+      if (event['is_wicket']==true && event['wicket_type']=='stumped') {
+        final keeperName=(event['wicketkeeper_name'] ?? '').toString();
+        if (keeperName.isNotEmpty) getPlayer(event['wicketkeeper_player_id']?.toString(),keeperName).fieldingPoints++;
+      }
+      if (event['is_wicket']==true && event['wicket_type']=='run_out') {
+        final fielderName=(event['fielder_name'] ?? '').toString();
+        if (fielderName.isNotEmpty) getPlayer(event['fielder_player_id']?.toString(),fielderName).fieldingPoints++;
+      }
     }
     final result=scores.values.toList()..sort((a,b)=>b.points.compareTo(a.points));
     return result.where((p)=>p.points>0).toList();
@@ -160,7 +172,7 @@ class _PublicMatchDetailsScreenState extends State<PublicMatchDetailsScreen> {
                             ListTile(dense: true, contentPadding: EdgeInsets.zero,
                               title: Text(player.name),
                               trailing: Text('${player.points} pts', style: const TextStyle(fontWeight: FontWeight.bold))),
-                          const Text('Provisional points: batting and credited bowling wickets. Fielding points and wicket-haul bonuses are not included yet.',
+                          const Text('Provisional points: batting and credited bowling wickets. Wicket-haul bonus stacking still needs the finalized rule.',
                             style: TextStyle(fontSize: 12, color: Colors.grey)),
                         ],
                       ))),
@@ -241,6 +253,7 @@ class _MvpScore {
   int battingRuns = 0;
   int ballsFaced = 0;
   int wickets = 0;
+  int fieldingPoints = 0;
   _MvpScore(this.name);
   int get points {
     var result = battingRuns >= 10 ? battingRuns ~/ 10 : 0;
@@ -248,6 +261,7 @@ class _MvpScore {
     if (battingRuns >= 100) result += 3;
     else if (battingRuns >= 50) result++;
     result += wickets * 2;
+    result += fieldingPoints;
     return result;
   }
 }
