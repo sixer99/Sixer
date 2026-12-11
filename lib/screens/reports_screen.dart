@@ -236,12 +236,12 @@ class _ReportsScreenState extends State<ReportsScreen> {
         widgets.add(pw.SizedBox(height:14));
         widgets.add(pw.Header(level:1,child:pw.Text('Innings ${inning['innings']} • ${inning['teamName']} ${inning['runs']}/${inning['wickets']}')));
         final batters=inning['batters'] as Map<String,Map<String,int>>;
-        final battingRows=<List<String>>[['Batter','Runs','Balls','4s','6s']];
-        for(final entry in batters.entries){battingRows.add([entry.key,entry.value['runs'].toString(),entry.value['balls'].toString(),entry.value['4s'].toString(),entry.value['6s'].toString()]);}
+        final battingRows=<List<String>>[['Batter','Runs','Balls','4s','6s','Dots','NO','30s','50s','100s','SR']];
+        for(final entry in batters.entries){final p=entry.value;final balls=p['balls']!;final sr=balls>0?p['runs']!*100.0/balls:0.0;battingRows.add([entry.key,p['runs'].toString(),balls.toString(),p['4s'].toString(),p['6s'].toString(),p['dots'].toString(),p['notOut'].toString(),p['30s'].toString(),p['50s'].toString(),p['100s'].toString(),sr.toStringAsFixed(2)]);}
         widgets.add(pw.TableHelper.fromTextArray(headers:battingRows.first,data:battingRows.skip(1).toList()));
         final bowlers=inning['bowlers'] as Map<String,Map<String,int>>;
-        final bowlingRows=<List<String>>[['Bowler','Runs Conceded','Legal Balls','Overs','Wickets']];
-        for(final entry in bowlers.entries){final balls=entry.value['balls']!;bowlingRows.add([entry.key,entry.value['runs'].toString(),balls.toString(),'${balls~/6}.${balls%6}',entry.value['wickets'].toString()]);}
+        final bowlingRows=<List<String>>[['Bowler','Runs','Legal Balls','Overs','M','W','Dots','3W','5W','Wides','NB','Best']];
+        for(final entry in bowlers.entries){final p=entry.value;final balls=p['balls']!;bowlingRows.add([entry.key,p['runs'].toString(),balls.toString(),'${balls~/6}.${balls%6}',p['maidens'].toString(),p['wickets'].toString(),p['dotBalls'].toString(),p['3w'].toString(),p['5w'].toString(),p['wides'].toString(),p['noBalls'].toString(),'${p['bestWickets']}/${p['bestRuns']}']);}
         widgets.add(pw.SizedBox(height:8));
         widgets.add(pw.TableHelper.fromTextArray(headers:bowlingRows.first,data:bowlingRows.skip(1).toList()));
       }
@@ -272,13 +272,13 @@ class _ReportsScreenState extends State<ReportsScreen> {
       for(final inning in data['innings'] as List<Map<String,dynamic>>){
         final n=inning['innings'];
         final batting=workbook['Innings $n Batting'];
-        batting.appendRow(['Batter','Runs','Balls','4s','6s'].map((v)=>TextCellValue(v)).toList());
+        batting.appendRow(['Batter','Runs','Balls','4s','6s','Dots','Not Out','30s','50s','100s','Strike Rate'].map((v)=>TextCellValue(v)).toList());
         final batters=inning['batters'] as Map<String,Map<String,int>>;
-        for(final entry in batters.entries){batting.appendRow([TextCellValue(entry.key),IntCellValue(entry.value['runs']!),IntCellValue(entry.value['balls']!),IntCellValue(entry.value['4s']!),IntCellValue(entry.value['6s']!)]);}
+        for(final entry in batters.entries){final p=entry.value;final balls=p['balls']!;final sr=balls>0?p['runs']!*100.0/balls:0.0;batting.appendRow([TextCellValue(entry.key),IntCellValue(p['runs']!),IntCellValue(balls),IntCellValue(p['4s']!),IntCellValue(p['6s']!),IntCellValue(p['dots']!),IntCellValue(p['notOut']!),IntCellValue(p['30s']!),IntCellValue(p['50s']!),IntCellValue(p['100s']!),TextCellValue(sr.toStringAsFixed(2))]);}
         final bowling=workbook['Innings $n Bowling'];
-        bowling.appendRow(['Bowler','Runs Conceded','Legal Balls','Overs','Wickets'].map((v)=>TextCellValue(v)).toList());
+        bowling.appendRow(['Bowler','Runs Conceded','Legal Balls','Overs','Maidens','Wickets','Dots','3W','5W','Wides','No Balls','Best Bowling'].map((v)=>TextCellValue(v)).toList());
         final bowlers=inning['bowlers'] as Map<String,Map<String,int>>;
-        for(final entry in bowlers.entries){final ballsCount=entry.value['balls']!;bowling.appendRow([TextCellValue(entry.key),IntCellValue(entry.value['runs']!),IntCellValue(ballsCount),TextCellValue('${ballsCount~/6}.${ballsCount%6}'),IntCellValue(entry.value['wickets']!)]);}
+        for(final entry in bowlers.entries){final p=entry.value;final ballsCount=p['balls']!;bowling.appendRow([TextCellValue(entry.key),IntCellValue(p['runs']!),IntCellValue(ballsCount),TextCellValue('${ballsCount~/6}.${ballsCount%6}'),IntCellValue(p['maidens']!),IntCellValue(p['wickets']!),IntCellValue(p['dotBalls']!),IntCellValue(p['3w']!),IntCellValue(p['5w']!),IntCellValue(p['wides']!),IntCellValue(p['noBalls']!),TextCellValue('${p['bestWickets']}/${p['bestRuns']}')]);}
       }
       final balls=workbook['Ball by Ball'];
       balls.appendRow(['Innings','Over','Ball','Batter','Bowler','Batter Runs','Extras','Extra Type','Wicket','Dismissal','Dismissed Batter'].map((v)=>TextCellValue(v)).toList());
