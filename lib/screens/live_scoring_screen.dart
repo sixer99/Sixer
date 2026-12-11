@@ -352,6 +352,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
       _show('Select opening players or replacement batsman before scoring.');
       return;
     }
+    if(_currentInningsCompleted && !allowAfterInningsLimit){_show('This innings has ended. Use Undo or finish the match; no more deliveries can be recorded.');return;}
     if (_striker.text.trim().isEmpty || _nonStriker.text.trim().isEmpty ||
         _bowler.text.trim().isEmpty) {
       _show('Please enter batter and bowler names.');
