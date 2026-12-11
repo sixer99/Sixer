@@ -1028,49 +1028,44 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
   }
 
   Future<void> _changeInnings() async {
-    if (_busy) return;
-    final maxInnings = widget.inningsPerTeam * 2;
-    if (!_isSuperOver && _innings >= maxInnings) {
-      _show('Maximum $maxInnings innings reached for this match.');
-      return;
+    if(_busy)return;
+    final maxInnings=widget.inningsPerTeam*2;
+    if(!_isSuperOver && _innings>=maxInnings){_show('Maximum $maxInnings innings reached for this match. Finish the match or start a Super Over if tied.');return;}
+    final inningsClosedByOvers=_legalBalls>=_effectiveOversLimit*6;
+    final inningsClosedByWickets=_wickets>=_maxWickets;
+    if(!inningsClosedByOvers&&!inningsClosedByWickets){
+      final confirmed=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+        title:const Text('End this innings early?'),
+        content:Text('This innings has $_oversText overs and $_wickets wickets. The $_effectiveOversLimit-over limit has not been reached. Continue only if the innings is being ended early.'),
+        actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Keep scoring')),TextButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('End innings'))],
+      ));
+      if(confirmed!=true||!mounted)return;
     }
-    final inningsClosedByOvers = _legalBalls >= _effectiveOversLimit * 6;
-    final inningsClosedByWickets = _wickets >= _maxWickets;
-    if (!inningsClosedByOvers && !inningsClosedByWickets) {
-      final confirmed = await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('End this innings early?'),
-          content: Text('This innings has $_oversText overs and $_wickets wickets. The $_effectiveOversLimit-over limit has not been reached. Continue only if the innings is being ended early.'),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Keep scoring')),
-            TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('End innings')),
-          ],
-        ),
-      );
-      if (confirmed != true || !mounted) return;
+    final nextInnings=_innings+1;
+    final nextIsSuperOver=_isSuperOver;
+    var nextTeamABatting=false;
+    if(nextIsSuperOver){
+      final firstTeamId=_superOverFirstBattingTeamId??widget.teamBId;
+      final round=((nextInnings-5)~/2)+1;
+      final firstTeamThisRound=round.isOdd?firstTeamId:(firstTeamId==widget.teamAId?widget.teamBId:widget.teamAId);
+      nextTeamABatting=nextInnings.isOdd?firstTeamThisRound==widget.teamAId:firstTeamThisRound!=widget.teamAId;
+    }else{
+      nextTeamABatting=!_teamABatting;
     }
+    try{
+      await _service.updateCurrentInnings(widget.matchId,nextInnings,nextIsSuperOver,superOverFirstBattingTeamId:_superOverFirstBattingTeamId);
+    }catch(e){_show('Could not save innings change: $e');return;}
+    if(!mounted)return;
     setState(() {
-      _innings++;
-      if (_isSuperOver) {
-        // Batting order alternates by round: previous round's second side
-        // bats first, then the other side. In round one, Team B bats first.
-        final round = ((_innings - 5) ~/ 2) + 1;
-        final firstInRoundIsTeamA = round.isEven;
-        final firstInningOfRound = _innings.isOdd;
-        _teamABatting = firstInningOfRound
-            ? firstInRoundIsTeamA
-            : !firstInRoundIsTeamA;
-      } else {
-        _teamABatting = !_teamABatting;
-      }
-      _events = [];
-      _superBall = false;
+      _innings=nextInnings;_teamABatting=nextTeamABatting;_events=[];_superBall=false;
+      _striker.clear();_nonStriker.clear();_bowler.clear();_strikerPlayerId=null;_nonStrikerPlayerId=null;_bowlerPlayerId=null;
+      _lineupReady=false;_replacementPending=false;
     });
     await _load();
-    if (mounted && _innings==2 && !_isSuperOver) await _refreshTarget();
-    if (mounted && _events.isEmpty) await _chooseOpeningLineup();
+    if(mounted && _innings==2 && !_isSuperOver)await _refreshTarget();
+    if(mounted && _events.isEmpty)await _chooseOpeningLineup();
   }
+
 
   @override
   void initState() {
