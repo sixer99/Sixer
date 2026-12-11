@@ -1022,7 +1022,8 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     String? lastRegularBattingTeamId;
     for (var n = 1; n <= regularInnings; n++) {
       final events = await _service.getBallEvents(widget.matchId, n,isSuperOver:false);
-      if(events.isNotEmpty)lastRegularBattingTeamId=events.first['batting_team_id']?.toString();
+      if(events.isEmpty){_show('Regular innings $n has no recorded events. Complete the match innings before starting a Super Over.');return;}
+      lastRegularBattingTeamId=events.first['batting_team_id']?.toString();
       for (final event in events) {
         final teamId = event['batting_team_id']?.toString();
         if (teamId != null) battedTeams.add(teamId);
