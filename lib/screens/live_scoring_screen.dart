@@ -338,6 +338,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     try {
       final deliveryIsSuperBall = superBallDelivery ?? (_superBall && widget.superBallEnabled);
       final actualRuns = deliveryIsSuperBall ? runs * 2 : runs;
+      final actualExtras = deliveryIsSuperBall ? extras * 2 : extras;
       final nextBall = _legalBalls;
       await _service.addBallEvent(
         matchId: widget.matchId,
@@ -351,7 +352,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
         bowlerName: _bowler.text,
         batterRuns: actualRuns,
         extraType: extra,
-        extraRuns: extras,
+        extraRuns: actualExtras,
         isWicket: wicket,
         wicketType: wicketType,
         isSuperBall: deliveryIsSuperBall,
@@ -371,10 +372,12 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
       final data = await _service.getBallEvents(widget.matchId, _innings, isSuperOver: _isSuperOver);
       if (mounted && wicket && _wickets < _maxWickets) setState(() => _replacementPending = true);
       final isLegalDelivery = countsAsLegalBall ?? !['wide', 'no_ball'].contains(extra);
-      // Penalty deductions affect the team total, not the physical runs completed for strike rotation.
-      final deliveryRuns = actualRuns + extras;
+      // Score multipliers affect the team total, not physical strike rotation. Wide/No-ball base extras are not completed runs.
+      final isManualAdjustment = note=='manual_add_runs' || note=='manual_penalty' || (note?.startsWith('retired_hurt_') ?? false);
+      final physicalExtras = (extra=='wide' || extra=='no_ball') ? (extras>0?extras-1:0) : extras;
+      final physicalRuns = isManualAdjustment ? 0 : runs + physicalExtras;
       final legalBallCount = data.where((event) => event['counts_as_legal_ball'] == true).length;
-      final rotateForRuns = deliveryRuns.isOdd;
+      final rotateForRuns = physicalRuns.isOdd;
       final rotateAtOverEnd = isLegalDelivery && legalBallCount > 0 && legalBallCount % 6 == 0;
       if (rotateForRuns != rotateAtOverEnd) {
         final oldStriker = _striker.text;
