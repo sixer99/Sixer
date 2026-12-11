@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../services/supabase_tournament_service.dart';
 import '../services/supabase_match_service.dart';
 import '../services/supabase_team_group_service.dart';
+import 'public_match_details_screen.dart';
 
 class MatchResultsScreen extends StatefulWidget {
   const MatchResultsScreen({super.key});
@@ -207,6 +208,22 @@ class _MatchResultsScreenState extends State<MatchResultsScreen> {
                                                   style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF087F5B)),
                                                 )
                                               : const Text('Calculating match result…'),
+                                        ),
+                                        const SizedBox(height: 8),
+                                        OutlinedButton.icon(
+                                          icon: const Icon(Icons.scoreboard),
+                                          label: const Text('View Complete Scorecard'),
+                                          onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => PublicMatchDetailsScreen(
+                                            matchId: matchId,
+                                            teamAId: teamAId,
+                                            teamBId: teamBId,
+                                            teamAName: teamAName,
+                                            teamBName: teamBName,
+                                            matchFormat: (match['match_format'] ?? 'Other').toString(),
+                                            matchStatus: (match['status'] ?? 'completed').toString(),
+                                            oversLimit: match['overs_per_innings'] as int? ?? 10,
+                                            inningsPerTeam: inningsPerTeam,
+                                          ))),
                                         ),
                                       ]),
                                     ),
