@@ -142,10 +142,9 @@ class _ReportsScreenState extends State<ReportsScreen> {
     final tossDecision=(match['toss_decision']??'bat').toString();
     final aBattingFirst=(tossWinner==teamAId&&tossDecision=='bat')||(tossWinner==teamBId&&tossDecision=='bowl');
     String resultLabel='Match tied';
-    if(a['runs']!!=b['runs']!){
-      final winnerId=a['runs']!>b['runs']!?teamAId:teamBId;
+    if (a['runs']! != b['runs']!) {
+      final winnerId = a['runs']! > b['runs']! ? teamAId : teamBId;
       final winnerName=winnerId==teamAId?aName:bName;
-      final winnerRuns=winnerId==teamAId?a['runs']!:b['runs']!;
       final margin=(a['runs']!-b['runs']!).abs();
       final chasingId=aBattingFirst?teamBId:teamAId;
       if(winnerId==chasingId){final wicketsLeft=10-(winnerId==teamAId?a['wickets']!:b['wickets']!);resultLabel='$winnerName won by $wicketsLeft wickets';}
