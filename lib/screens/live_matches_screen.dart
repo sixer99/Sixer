@@ -174,6 +174,24 @@ class _LiveMatchesScreenState extends State<LiveMatchesScreen> {
         initialInnings=nextRound;initialTeamABatting=firstNextRoundTeamA;lastEvent=null;break;
       }
     }
+    final persistedInnings=match['current_innings'] as int?;
+    if(persistedInnings!=null){
+      initialInnings=persistedInnings;
+      initialIsSuperOver=match['current_is_super_over']==true;
+      final currentEvents=await _matchService.getBallEvents(match['id'].toString(),initialInnings,isSuperOver:initialIsSuperOver);
+      lastEvent=currentEvents.isEmpty?null:currentEvents.last;
+      if(currentEvents.isNotEmpty){
+        initialTeamABatting=currentEvents.first['batting_team_id'].toString()==teamAId;
+      }else if(initialIsSuperOver){
+        final firstSuperId=match['super_over_first_batting_team_id']?.toString()??teamBId;
+        final round=((initialInnings-5)~/2)+1;
+        final firstTeamThisRound=round.isOdd?firstSuperId:(firstSuperId==teamAId?teamBId:teamAId);
+        initialTeamABatting=initialInnings.isOdd?firstTeamThisRound==teamAId:firstTeamThisRound!=teamAId;
+      }else{
+        final firstId=match['batting_first_team_id']?.toString()??(initialTeamABatting?teamAId:teamBId);
+        initialTeamABatting=initialInnings.isOdd?firstId==teamAId:firstId!=teamAId;
+      }
+    }
     await Navigator.push(context, MaterialPageRoute(builder: (_) => LiveScoringScreen(
       matchId: match['id'].toString(),
       teamAId: teamAId,
@@ -189,6 +207,8 @@ class _LiveMatchesScreenState extends State<LiveMatchesScreen> {
       initialTeamABatting: initialTeamABatting,
       initialInnings: initialInnings,
       initialIsSuperOver: initialIsSuperOver,
+      superOverFirstBattingTeamId: match['super_over_first_batting_team_id']?.toString(),
+      initialInningsCompleted: match['current_innings_completed'] == true,
     )));
     if (mounted) _load();
   }
