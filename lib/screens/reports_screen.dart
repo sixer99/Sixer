@@ -422,22 +422,27 @@ class _ReportsScreenState extends State<ReportsScreen> {
     Map<String,dynamic> ensure(String name)=>players.putIfAbsent(name,()=>{'name':name,'runs':0,'balls':0,'wickets':0,'fielding':0,'battingPoints':0,'bowlingPoints':0,'total':0});
     for(final match in _matchList){
       final data=await _matchData(match);
+      final matchBatting=<String,Map<String,int>>{};
+      final matchBowling=<String,int>{};
       for(final inning in data['innings'] as List<Map<String,dynamic>>){
         final batters=inning['batters'] as Map<String,Map<String,int>>;
         for(final entry in batters.entries){
-          final p=ensure(entry.key);final runs=entry.value['runs']!,balls=entry.value['balls']!;
-          p['runs']+=runs;p['balls']+=balls;
-          var battingPoints=runs>=10?runs~/10:0;
-          if(runs>=10 && balls>0 && runs*100/balls>=130)battingPoints++;
-          if(runs>=100)battingPoints+=3;else if(runs>=50)battingPoints++;
-          p['battingPoints']+=battingPoints;
+          final row=matchBatting.putIfAbsent(entry.key,()=>{'runs':0,'balls':0});
+          row['runs']=row['runs']!+entry.value['runs']!;row['balls']=row['balls']!+entry.value['balls']!;
         }
         final bowlers=inning['bowlers'] as Map<String,Map<String,int>>;
-        for(final entry in bowlers.entries){
-          final p=ensure(entry.key);final wickets=entry.value['wickets']!;
-          p['wickets']+=wickets;
-          p['bowlingPoints']+=wickets*2;
-        }
+        for(final entry in bowlers.entries){matchBowling[entry.key]=(matchBowling[entry.key]??0)+entry.value['wickets']!;}
+      }
+      for(final entry in matchBatting.entries){
+        final p=ensure(entry.key);final runs=entry.value['runs']!,balls=entry.value['balls']!;
+        p['runs']+=runs;p['balls']+=balls;
+        var battingPoints=runs>=10?runs~/10:0;
+        if(runs>=10 && balls>0 && runs*100/balls>=130)battingPoints++;
+        if(runs>=100)battingPoints+=3;else if(runs>=50)battingPoints++;
+        p['battingPoints']+=battingPoints;
+      }
+      for(final entry in matchBowling.entries){
+        final p=ensure(entry.key);p['wickets']+=entry.value;p['bowlingPoints']+=entry.value*2;
       }
       final fielding=data['fieldingStats'] as Map<String,int>;
       for(final entry in fielding.entries){final p=ensure(entry.key);p['fielding']+=entry.value;}
