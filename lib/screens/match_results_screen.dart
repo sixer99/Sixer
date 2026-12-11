@@ -66,6 +66,48 @@ class _MatchResultsScreenState extends State<MatchResultsScreen> {
     }
   }
 
+  Future<void> _editManOfTheMatch(Map<String, dynamic> match) async {
+    final matchId=match['id'].toString();
+    final inningsPerTeam=match['innings_per_team'] as int? ?? 1;
+    final players=<String,String>{};
+    void addPlayer(dynamic idValue,dynamic nameValue){
+      final name=(nameValue??'').toString().trim();
+      if(name.isEmpty)return;
+      final id=idValue?.toString();
+      final key=id==null || id.isEmpty || id=='null' ? 'name:$name' : id;
+      players[key]=name;
+    }
+    for(var innings=1;innings<=inningsPerTeam*2;innings++){
+      final events=await _matchesService.getBallEvents(matchId,innings,isSuperOver:false);
+      for(final event in events){
+        addPlayer(event['striker_player_id'],event['striker_name']);
+        addPlayer(event['non_striker_player_id'],event['non_striker_name']);
+        addPlayer(event['bowler_player_id'],event['bowler_name']);
+      }
+    }
+    if(!mounted)return;
+    if(players.isEmpty){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('No player records are available for this match.')));return;}
+    final currentId=match['motm_player_id']?.toString();
+    final currentName=(match['motm_player_name']??'').toString();
+    String? selectedKey=currentId!=null && players.containsKey(currentId)
+      ? currentId
+      : currentName.isNotEmpty ? players.keys.firstWhere((k)=>players[k]==currentName,orElse:()=> '__auto__') : '__auto__';
+    final choice=await showDialog<String>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialogState)=>AlertDialog(
+      title:const Text('Edit Man of the Match'),
+      content:DropdownButtonFormField<String>(value:selectedKey,decoration:const InputDecoration(labelText:'MOTM Player'),
+        items:[
+          const DropdownMenuItem(value:'__auto__',child:Text('Auto / MVP points')),
+          ...players.entries.map((entry)=>DropdownMenuItem(value:entry.key,child:Text(entry.value))),
+        ],
+        onChanged:(v)=>setDialogState(()=>selectedKey=v)),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx,null),child:const Text('Cancel')),FilledButton(onPressed:selectedKey==null?null:()=>Navigator.pop(ctx,selectedKey),child:const Text('Save'))],
+    )));
+    if(choice==null || !mounted)return;
+    final auto=choice=='__auto__';
+    await _matchesService.updateManOfTheMatch(matchId,playerId:auto || choice.startsWith('name:')?null:choice,playerName:auto?'':players[choice]??'');
+    if(mounted && _selectedTournament!=null)await _loadTournamentMatches(_selectedTournament!);
+  }
+
   Future<Map<String, Map<String, int>>> _scoresForMatch(String matchId, int inningsPerTeam) async {
     final scores = <String, Map<String, int>>{};
     // Regular match innings only: Super Over data is isolated from normal score totals.
@@ -228,6 +270,12 @@ class _MatchResultsScreenState extends State<MatchResultsScreen> {
                                               inningsPerTeam: inningsPerTeam,
                                             ))),
                                           ),
+                                          if (!widget.readOnly && !isAbandoned)
+                                            OutlinedButton.icon(
+                                              icon: const Icon(Icons.emoji_events),
+                                              label: const Text('Edit MOTM'),
+                                              onPressed: () => _editManOfTheMatch(match),
+                                            ),
                                           if (!widget.readOnly)
                                             OutlinedButton.icon(
                                               icon: const Icon(Icons.edit_note),
