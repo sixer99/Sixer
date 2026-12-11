@@ -184,8 +184,21 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
           _lineupReady=true;
         });
       }else if(_events.isEmpty){
-        setState(() {_striker.clear();_nonStriker.clear();_bowler.clear();_strikerPlayerId=null;_nonStrikerPlayerId=null;_bowlerPlayerId=null;_lineupReady=false;_replacementPending=false;});
-        await _chooseOpeningLineup();
+        final savedLineup=await _service.getInningsLineup(widget.matchId,_innings,isSuperOver:_isSuperOver);
+        final savedStrikerId=savedLineup?['striker_player_id']?.toString(),savedNonStrikerId=savedLineup?['non_striker_player_id']?.toString(),savedBowlerId=savedLineup?['bowler_player_id']?.toString();
+        final savedStrikerName=(savedLineup?['striker_name']??'').toString(),savedNonStrikerName=(savedLineup?['non_striker_name']??'').toString(),savedBowlerName=(savedLineup?['bowler_name']??'').toString();
+        final hasSavedLineup=savedStrikerId!=null&&savedNonStrikerId!=null&&savedBowlerId!=null&&savedStrikerName.isNotEmpty&&savedNonStrikerName.isNotEmpty&&savedBowlerName.isNotEmpty;
+        setState(() {
+          if(hasSavedLineup){
+            _striker.text=savedStrikerName;_strikerPlayerId=savedStrikerId;
+            _nonStriker.text=savedNonStrikerName;_nonStrikerPlayerId=savedNonStrikerId;
+            _bowler.text=savedBowlerName;_bowlerPlayerId=savedBowlerId;_lineupReady=true;
+          }else{
+            _striker.clear();_nonStriker.clear();_bowler.clear();_strikerPlayerId=null;_nonStrikerPlayerId=null;_bowlerPlayerId=null;_lineupReady=false;
+          }
+          _replacementPending=false;
+        });
+        if(hasSavedLineup){await _persistCurrentPlayers(saveAsOpening:true);}else{await _chooseOpeningLineup();}
       }else{
         setState(()=>_restoreLegacyActivePlayers(_events));
       }
