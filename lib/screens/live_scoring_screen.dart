@@ -765,6 +765,19 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     return amount;
   }
 
+  Future<void> _selectReplacementBowlerForRetiredHurt(Map<String,dynamic> event) async {
+    final dismissedBowlerId=event['bowler_player_id']?.toString()??_bowlerPlayerId;
+    final bowlingSquad=_teamABatting?_teamBSquad:_teamASquad;
+    final available=bowlingSquad.where((p)=>p['id'].toString()!=dismissedBowlerId).toList();
+    if(available.isEmpty){_show('No replacement bowler is available in the bowling squad.');return;}
+    final recentIds=_teamABatting?_teamBRecentIds:_teamARecentIds;
+    final id=await _pickSquadPlayer(available,title:'Select Replacement Bowler',recentIds:recentIds);
+    if(id==null||!mounted)return;
+    final replacement=available.firstWhere((p)=>p['id'].toString()==id);
+    setState(() {_bowlerPlayerId=id;_bowler.text=replacement['player_name'].toString();});
+    await _persistCurrentPlayers(eventId:event['id']?.toString());
+  }
+
   Future<void> _retiredHurt() async {
     if(_busy || !_lineupReady)return;
     final choice=await showDialog<String>(context:context,builder:(ctx)=>AlertDialog(
@@ -785,17 +798,8 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
         await _selectReplacementForDismissal(_events.last);
       }
     }else{
-      final bowlingSquad=_teamABatting?_teamBSquad:_teamASquad;
-      final available=bowlingSquad.where((p)=>p['id'].toString()!=_bowlerPlayerId).toList();
-      if(available.isEmpty){_show('No replacement bowler is available in the bowling squad.');return;}
-      final recentIds=_teamABatting?_teamBRecentIds:_teamARecentIds;
-      final id=await _pickSquadPlayer(available,title:'Select Replacement Bowler',recentIds:recentIds);
-      if(id==null || !mounted)return;
       await _record(wicket:false,superBallDelivery:false,countsAsLegalBall:false,note:'retired_hurt_bowler',allowAfterInningsLimit:true);
-      if(_events.isNotEmpty && _events.last['note']=='retired_hurt_bowler'){
-        final replacement=available.firstWhere((p)=>p['id'].toString()==id);
-        setState(() { _bowlerPlayerId=id; _bowler.text=replacement['player_name'].toString(); });
-      }
+      if(_events.isNotEmpty && _events.last['note']=='retired_hurt_bowler')await _selectReplacementBowlerForRetiredHurt(_events.last);
     }
   }
 
