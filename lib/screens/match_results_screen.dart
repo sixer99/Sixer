@@ -352,11 +352,21 @@ class _MatchResultsScreenState extends State<MatchResultsScreen> {
                                                   if (events.isEmpty) break;
                                                   editInnings = n; editIsSuperOver = true; lastEvent = events.last;
                                                 }
+                                                final persistedInnings=match['current_innings'] as int?;
+                                                if(persistedInnings!=null){
+                                                  editInnings=persistedInnings;
+                                                  editIsSuperOver=match['current_is_super_over']==true;
+                                                  final currentEvents=await _matchesService.getBallEvents(matchId,editInnings,isSuperOver:editIsSuperOver);
+                                                  lastEvent=currentEvents.isEmpty?null:currentEvents.last;
+                                                }
                                                 final tossWinner = match['toss_winner_team_id']?.toString();
                                                 final tossDecision = (match['toss_decision'] ?? 'bat').toString();
                                                 final battingFirstId=match['batting_first_team_id']?.toString();
                                                 final defaultTeamABatting=battingFirstId!=null?battingFirstId==teamAId:(tossWinner==teamAId&&tossDecision=='bat')||(tossWinner==teamBId&&tossDecision=='bowl');
-                                                final teamABatting = lastEvent == null ? defaultTeamABatting : lastEvent['batting_team_id']?.toString() == teamAId;
+                                                final firstId=battingFirstId??(defaultTeamABatting?teamAId:teamBId);
+                                                var teamABatting=lastEvent==null?defaultTeamABatting:lastEvent['batting_team_id']?.toString()==teamAId;
+                                                if(lastEvent==null && editIsSuperOver){final firstSuperId=match['super_over_first_batting_team_id']?.toString()??teamBId;final round=((editInnings-5)~/2)+1;final firstTeamThisRound=round.isOdd?firstSuperId:(firstSuperId==teamAId?teamBId:teamAId);teamABatting=editInnings.isOdd?firstTeamThisRound==teamAId:firstTeamThisRound!=teamAId;}
+                                                else if(lastEvent==null){teamABatting=editInnings.isOdd?firstId==teamAId:firstId!=teamAId;}
                                                 if (!mounted) return;
                                                 await Navigator.push(context, MaterialPageRoute(builder: (_) => LiveScoringScreen(
                                                   matchId: matchId,
@@ -373,6 +383,8 @@ class _MatchResultsScreenState extends State<MatchResultsScreen> {
                                                   initialTeamABatting: teamABatting,
                                                   initialInnings: editInnings,
                                                   initialIsSuperOver: editIsSuperOver,
+                                                  superOverFirstBattingTeamId: match['super_over_first_batting_team_id']?.toString(),
+                                                  initialInningsCompleted: match['current_innings_completed'] == true,
                                                 )));
                                                 if (mounted && _selectedTournament != null) await _loadTournamentMatches(_selectedTournament!);
                                               },
