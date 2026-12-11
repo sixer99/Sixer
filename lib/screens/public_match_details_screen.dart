@@ -38,6 +38,7 @@ class _PublicMatchDetailsScreenState extends State<PublicMatchDetailsScreen> {
   String _manualMotmName = '';
   int? _targetRuns;
   bool _targetWasCorrected = false;
+  String _walkoverWinnerName = '';
 
   @override
   void initState() {
@@ -52,6 +53,8 @@ class _PublicMatchDetailsScreenState extends State<PublicMatchDetailsScreen> {
     });
     try {
       final matchInfo = await _service.getMatch(widget.matchId);
+      final walkoverWinnerId=matchInfo['walkover_winner_team_id']?.toString();
+      final walkoverWinnerName=matchInfo['result_type']=='walkover'?(walkoverWinnerId==widget.teamAId?widget.teamAName:widget.teamBName):'';
       final correctedTarget=await _service.getTargetCorrection(widget.matchId,2);
       final result = <_InningsScorecard>[];
       final allEvents = <Map<String, dynamic>>[];
@@ -75,6 +78,7 @@ class _PublicMatchDetailsScreenState extends State<PublicMatchDetailsScreen> {
         _innings = result;
         _mvpScores = _calculateMvp(allEvents);
         _manualMotmName = (matchInfo['motm_player_name'] ?? '').toString().trim();
+        _walkoverWinnerName=walkoverWinnerName;
         final firstInnings=result.where((i)=>i.number==1).toList();
         _targetRuns=correctedTarget??(firstInnings.isNotEmpty?firstInnings.first.runs+1:null);
         _targetWasCorrected=correctedTarget!=null;
@@ -166,6 +170,12 @@ class _PublicMatchDetailsScreenState extends State<PublicMatchDetailsScreen> {
                         ]),
                       ),
                     ),
+                    if(_walkoverWinnerName.isNotEmpty)
+                      Card(child:Padding(padding:const EdgeInsets.all(14),child:Row(children:[
+                        const Icon(Icons.emoji_events,color:Color(0xFF087F5B),size:30),
+                        const SizedBox(width:10),
+                        Expanded(child:Text('$_walkoverWinnerName won by Walkover (W/O). No player statistics or NRR are recorded.',style:const TextStyle(fontWeight:FontWeight.bold))),
+                      ]))),
                     if (_targetRuns!=null && (_innings.any((i)=>i.number==2) || widget.matchStatus=='live'))
                       Card(child:Padding(padding:const EdgeInsets.all(14),child:Row(children:[
                         const Icon(Icons.flag,color:Color(0xFF087F5B)),
@@ -197,9 +207,9 @@ class _PublicMatchDetailsScreenState extends State<PublicMatchDetailsScreen> {
                         ],
                       ))),
                     if (_innings.isEmpty)
-                      const Card(child: Padding(
-                        padding: EdgeInsets.all(18),
-                        child: Text('No balls have been recorded for this match yet.'),
+                      Card(child: Padding(
+                        padding: const EdgeInsets.all(18),
+                        child: Text(_walkoverWinnerName.isNotEmpty?'No innings or player statistics are recorded for this walkover.':'No balls have been recorded for this match yet.'),
                       )),
                     for (final inning in _innings) ...[
                       Card(
