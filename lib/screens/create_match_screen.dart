@@ -24,6 +24,8 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
   late Future<List<Map<String, dynamic>>> _teams;
   String? _teamA;
   String? _teamB;
+  String _tossWinner = 'A';
+  String _tossDecision = 'bat';
   String _format = 'T10';
   String _matchStage = 'Group';
   int _overs = 10;
@@ -68,6 +70,8 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
         matchStage: _matchStage,
         superBallEnabled: _superBall,
         outPenaltyEnabled: _outPenalty,
+        tossWinnerTeamId: _tossWinner == 'A' ? _teamA! : _teamB!,
+        tossDecision: _tossDecision,
       );
       final teams = await _teams;
       final teamA = teams.firstWhere((t) => t['teamId'].toString() == _teamA);
@@ -83,6 +87,7 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
         inningsPerTeam: _inningsPerTeam,
         superBallEnabled: _superBall,
         outPenaltyEnabled: _outPenalty,
+        initialTeamABatting: (_tossWinner == 'A' && _tossDecision == 'bat') || (_tossWinner == 'B' && _tossDecision == 'bowl'),
       )));
     } catch (e) {
       _message('Unable to save match: $e');
@@ -194,6 +199,32 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
                       value: t['teamId'].toString(), child: Text(t['teamName'].toString()))).toList(),
                     onChanged: (v) => setState(() => _teamB = v),
                   ),
+                ]),
+              )),
+              const SizedBox(height: 12),
+              Card(child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Text('Toss & Batting First', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    value: _tossWinner,
+                    decoration: const InputDecoration(labelText: 'Toss Winner *', border: OutlineInputBorder()),
+                    items: [
+                      DropdownMenuItem(value: 'A', child: Text('Team A: ${teams.firstWhere((t)=>t['teamId'].toString()==_teamA,orElse:()=>teams.first)['teamName']}')),
+                      DropdownMenuItem(value: 'B', child: Text('Team B: ${teams.firstWhere((t)=>t['teamId'].toString()==_teamB,orElse:()=>teams.last)['teamName']}')),
+                    ],
+                    onChanged: (v) => setState(() => _tossWinner = v ?? 'A'),
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    value: _tossDecision,
+                    decoration: const InputDecoration(labelText: 'Toss Decision *', border: OutlineInputBorder()),
+                    items: const [DropdownMenuItem(value: 'bat', child: Text('Batting')), DropdownMenuItem(value: 'bowl', child: Text('Bowling'))],
+                    onChanged: (v) => setState(() => _tossDecision = v ?? 'bat'),
+                  ),
+                  const SizedBox(height: 8),
+                  Text('Batting first: ${(_tossWinner == 'A' && _tossDecision == 'bat') || (_tossWinner == 'B' && _tossDecision == 'bowl') ? 'Team A' : 'Team B'}', style: const TextStyle(fontWeight: FontWeight.w600)),
                 ]),
               )),
               const SizedBox(height: 12),
