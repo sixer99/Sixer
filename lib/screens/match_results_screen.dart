@@ -304,7 +304,8 @@ class _MatchResultsScreenState extends State<MatchResultsScreen> {
                                                 }
                                                 final tossWinner = match['toss_winner_team_id']?.toString();
                                                 final tossDecision = (match['toss_decision'] ?? 'bat').toString();
-                                                final defaultTeamABatting = (tossWinner == teamAId && tossDecision == 'bat') || (tossWinner == teamBId && tossDecision == 'bowl');
+                                                final battingFirstId=match['batting_first_team_id']?.toString();
+                                                final defaultTeamABatting=battingFirstId!=null?battingFirstId==teamAId:(tossWinner==teamAId&&tossDecision=='bat')||(tossWinner==teamBId&&tossDecision=='bowl');
                                                 final teamABatting = lastEvent == null ? defaultTeamABatting : lastEvent['batting_team_id']?.toString() == teamAId;
                                                 if (!mounted) return;
                                                 await Navigator.push(context, MaterialPageRoute(builder: (_) => LiveScoringScreen(
@@ -315,6 +316,8 @@ class _MatchResultsScreenState extends State<MatchResultsScreen> {
                                                   teamBName: teamBName,
                                                   oversLimit: match['overs_per_innings'] as int? ?? 10,
                                                   inningsPerTeam: inningsPerTeam,
+                                                  matchFormat: (match['match_format']??'Other').toString(),
+                                                  wicketsLimit: match['wickets_limit'] as int? ?? 10,
                                                   superBallEnabled: match['super_ball_enabled'] == true,
                                                   outPenaltyEnabled: match['out_penalty_enabled'] == true,
                                                   initialTeamABatting: teamABatting,
