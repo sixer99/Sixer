@@ -385,12 +385,19 @@ class _ReportsScreenState extends State<ReportsScreen> {
       final b=totals[match['team_b_id'].toString()]??{'runs':0,'wickets':0};
       rows.add([(match['match_name']??'Match').toString(),_teamNames[match['team_a_id'].toString()]??'Team A','${a['runs']}/${a['wickets']}',_teamNames[match['team_b_id'].toString()]??'Team B','${b['runs']}/${b['wickets']}',(match['status']??'scheduled').toString()]);
     }
+    final points=await _buildPointsTable();
+    final pointsRows=<List<String>>[['Rank','Team','Played','Won','Lost','Tied','NR','Points','NRR']];
+    for(final row in points){pointsRows.add([row['rank'].toString(),row['team'].toString(),row['played'].toString(),row['won'].toString(),row['lost'].toString(),row['tied'].toString(),row['nr'].toString(),row['points'].toString(),(row['nrr'] as double).toStringAsFixed(2)]);}
     final doc=pw.Document();
     doc.addPage(pw.MultiPage(pageFormat:PdfPageFormat.a4,build:(ctx)=>[
       pw.Header(level:0,child:pw.Text('Complete Tournament Report')),
       pw.Text(widget.tournamentName,style:pw.TextStyle(fontSize:14,fontWeight:pw.FontWeight.bold)),
       pw.SizedBox(height:12),
+      pw.Header(level:1,child:pw.Text('Match Results')),
       pw.TableHelper.fromTextArray(headers:rows.first,data:rows.skip(1).toList()),
+      pw.SizedBox(height:16),
+      pw.Header(level:1,child:pw.Text('Points Table')),
+      pw.TableHelper.fromTextArray(headers:pointsRows.first,data:pointsRows.skip(1).toList()),
     ]));
     await _savePdf(doc,'Tournament_Report_${_safeName(widget.tournamentName)}');
   }
