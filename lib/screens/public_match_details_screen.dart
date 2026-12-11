@@ -36,6 +36,8 @@ class _PublicMatchDetailsScreenState extends State<PublicMatchDetailsScreen> {
   List<_InningsScorecard> _innings = [];
   List<_MvpScore> _mvpScores = [];
   String _manualMotmName = '';
+  int? _targetRuns;
+  bool _targetWasCorrected = false;
 
   @override
   void initState() {
@@ -50,6 +52,7 @@ class _PublicMatchDetailsScreenState extends State<PublicMatchDetailsScreen> {
     });
     try {
       final matchInfo = await _service.getMatch(widget.matchId);
+      final correctedTarget=await _service.getTargetCorrection(widget.matchId,2);
       final result = <_InningsScorecard>[];
       final allEvents = <Map<String, dynamic>>[];
       for (var number = 1; number <= widget.inningsPerTeam * 2; number++) {
@@ -72,6 +75,9 @@ class _PublicMatchDetailsScreenState extends State<PublicMatchDetailsScreen> {
         _innings = result;
         _mvpScores = _calculateMvp(allEvents);
         _manualMotmName = (matchInfo['motm_player_name'] ?? '').toString().trim();
+        final firstInnings=result.where((i)=>i.number==1).toList();
+        _targetRuns=correctedTarget??(firstInnings.isNotEmpty?firstInnings.first.runs+1:null);
+        _targetWasCorrected=correctedTarget!=null;
         _loading = false;
       });
     } catch (e) {
@@ -160,6 +166,15 @@ class _PublicMatchDetailsScreenState extends State<PublicMatchDetailsScreen> {
                         ]),
                       ),
                     ),
+                    if (_targetRuns!=null && (_innings.any((i)=>i.number==2) || widget.matchStatus=='live'))
+                      Card(child:Padding(padding:const EdgeInsets.all(14),child:Row(children:[
+                        const Icon(Icons.flag,color:Color(0xFF087F5B)),
+                        const SizedBox(width:10),
+                        Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                          Text('Second Innings Target: $_targetRuns',style:const TextStyle(fontWeight:FontWeight.bold,fontSize:16)),
+                          if(_targetWasCorrected)const Text('Corrected • Old Scoring Mistake',style:TextStyle(color:Colors.grey,fontSize:12)),
+                        ])),
+                      ]))),
                     if (_mvpScores.isNotEmpty)
                       Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
