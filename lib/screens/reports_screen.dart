@@ -250,8 +250,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
       final aScore=totals[a]??{'runs':0,'wickets':0,'balls':0};
       final bScore=totals[b]??{'runs':0,'wickets':0,'balls':0};
       final allocated=(match['overs_per_innings'] as int? ?? 0)*6;
-      final aBalls=aScore['wickets']!>=10&&allocated>0?allocated:aScore['balls']!;
-      final bBalls=bScore['wickets']!>=10&&allocated>0?allocated:bScore['balls']!;
+      final aBalls=aScore['wickets']!>=(match['wickets_limit'] as int? ?? 10)&&allocated>0?allocated:aScore['balls']!;
+      final bBalls=bScore['wickets']!>=(match['wickets_limit'] as int? ?? 10)&&allocated>0?allocated:bScore['balls']!;
       final isGroup=(match['match_stage']??'Group').toString().toLowerCase()=='group';
       if(isGroup){
         rows[a]!['runsFor']+=aScore['runs']!;rows[a]!['ballsFor']+=aBalls;
