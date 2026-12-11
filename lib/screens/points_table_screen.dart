@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../services/supabase_tournament_service.dart';
 import '../services/supabase_match_service.dart';
+import 'reports_screen.dart';
 import '../services/supabase_team_group_service.dart';
 
 class PointsTableScreen extends StatefulWidget {
@@ -69,7 +70,7 @@ class _PointsTableScreenState extends State<PointsTableScreen> {
           for (final event in events) {
             final batId = event['batting_team_id'].toString();
             final runs = (event['batter_runs'] as int? ?? 0) + (event['extra_runs'] as int? ?? 0) - (event['penalty_runs'] as int? ?? 0);
-            final legal = !['wide', 'no_ball'].contains(event['extra_type']);
+            final legal = event['counts_as_legal_ball'] == true;
             final bat = inning.putIfAbsent(batId, () => {'runs': 0, 'balls': 0, 'wickets': 0});
             bat['runs'] = bat['runs']! + runs;
             if (legal) bat['balls'] = bat['balls']! + 1;
@@ -85,7 +86,7 @@ class _PointsTableScreenState extends State<PointsTableScreen> {
             final row = scores.putIfAbsent(id, () => {'runs': 0, 'balls': 0});
             row['runs'] = row['runs']! + inningScore['runs']!;
             // For NRR, an innings ending all out is charged the full allocated overs.
-            final balls = inningScore['wickets']! >= 10 && allocatedBalls > 0
+            final balls = inningScore['wickets']! >= (match['wickets_limit'] as int? ?? 10) && allocatedBalls > 0
                 ? allocatedBalls
                 : inningScore['balls']!;
             row['balls'] = row['balls']! + balls;
@@ -116,6 +117,28 @@ class _PointsTableScreenState extends State<PointsTableScreen> {
         if (!rows.containsKey(a) || !rows.containsKey(b)) continue;
         final aScore = scores[a]?['runs'] ?? 0;
         final bScore = scores[b]?['runs'] ?? 0;
+        var targetResultOverride=0;
+        if(match['result_type']=='walkover'){
+          final walkoverWinner=match['walkover_winner_team_id']?.toString();
+          if(walkoverWinner==a)targetResultOverride=1;
+          else if(walkoverWinner==b)targetResultOverride=-1;
+        }
+        if(targetResultOverride==0 && inningsPerTeam==1){
+          final correctedTarget=await _matchService.getTargetCorrection(match['id'].toString(),2);
+          if(correctedTarget!=null){
+            final secondInningsEvents=await _matchService.getBallEvents(match['id'].toString(),2,isSuperOver:false);
+            if(secondInningsEvents.isNotEmpty){
+              final chasingId=secondInningsEvents.first['batting_team_id'].toString();
+              final otherId=chasingId==a?b:a;
+              final chasingRuns=scores[chasingId]?['runs']??0;
+              if(chasingRuns>=correctedTarget){final winnerId=chasingId;targetResultOverride=winnerId==a?1:-1;}
+              else if(chasingRuns==correctedTarget-1){
+                final superA=superOverScores[a]??0,superB=superOverScores[b]??0;
+                targetResultOverride=superA==superB?2:(superA>superB?1:-1);
+              }else{final winnerId=otherId;targetResultOverride=winnerId==a?1:-1;}
+            }
+          }
+        }
         for (final id in [a, b]) {
           rows[id]!['played'] = rows[id]!['played'] + 1;
           // Knockout fixtures count toward played/won/lost/points, but not group-stage NRR.
@@ -128,9 +151,13 @@ class _PointsTableScreenState extends State<PointsTableScreen> {
             rows[id]!['runsAgainst'] = rows[id]!['runsAgainst'] + (scores[opponent]?['runs'] ?? 0);
             rows[id]!['ballsAgainst'] = rows[id]!['ballsAgainst'] + (scores[opponent]?['balls'] ?? 0);
           }
-          final aResult = aScore == bScore
-              ? (superOverScores[a] ?? 0).compareTo(superOverScores[b] ?? 0)
-              : aScore.compareTo(bScore);
+          final aResult = targetResultOverride == 2
+              ? 0
+              : targetResultOverride != 0
+                  ? targetResultOverride
+                  : aScore == bScore
+                  ? (superOverScores[a] ?? 0).compareTo(superOverScores[b] ?? 0)
+                  : aScore.compareTo(bScore);
           if (aResult == 0) {
             rows[id]!['tied'] = rows[id]!['tied'] + 1;
             rows[id]!['points'] = rows[id]!['points'] + 1;
@@ -202,7 +229,10 @@ class _PointsTableScreenState extends State<PointsTableScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Points Table'), backgroundColor: const Color(0xFF087F5B), foregroundColor: Colors.white,
-      actions: [IconButton(icon: const Icon(Icons.refresh), onPressed: _load)]),
+      actions: [
+        IconButton(tooltip:'Reports & Downloads',icon:const Icon(Icons.analytics),onPressed:_selectedTournament==null?null:(){final tournament=_tournaments.firstWhere((t)=>t['tournamentId'].toString()==_selectedTournament);Navigator.push(context,MaterialPageRoute(builder:(_)=>ReportsScreen(tournamentId:_selectedTournament!,tournamentName:tournament['tournamentName'].toString())));}),
+        IconButton(icon: const Icon(Icons.refresh), onPressed: _load),
+      ]),
     body: _loading ? const Center(child: CircularProgressIndicator())
       : _error != null ? Center(child: Padding(padding: const EdgeInsets.all(20), child: Text('Unable to calculate standings.\n$_error', textAlign: TextAlign.center)))
       : _tournaments.isEmpty ? const Center(child: Text('Create a tournament first.'))

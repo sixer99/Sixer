@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../services/supabase_match_service.dart';
+import '../services/supabase_player_service.dart';
 
 class LiveScoringScreen extends StatefulWidget {
   final String matchId;
@@ -9,8 +10,15 @@ class LiveScoringScreen extends StatefulWidget {
   final String teamBName;
   final int oversLimit;
   final int inningsPerTeam;
+  final String matchFormat;
+  final int wicketsLimit;
   final bool superBallEnabled;
   final bool outPenaltyEnabled;
+  final bool initialTeamABatting;
+  final int initialInnings;
+  final bool initialIsSuperOver;
+  final String? superOverFirstBattingTeamId;
+  final bool initialInningsCompleted;
 
   const LiveScoringScreen({
     super.key,
@@ -21,8 +29,15 @@ class LiveScoringScreen extends StatefulWidget {
     required this.teamBName,
     required this.oversLimit,
     required this.inningsPerTeam,
+    this.matchFormat = 'Other',
+    this.wicketsLimit = 10,
     required this.superBallEnabled,
     required this.outPenaltyEnabled,
+    this.initialTeamABatting = true,
+    this.initialInnings = 1,
+    this.initialIsSuperOver = false,
+    this.superOverFirstBattingTeamId,
+    this.initialInningsCompleted = false,
   });
 
   @override
@@ -31,18 +46,36 @@ class LiveScoringScreen extends StatefulWidget {
 
 class _LiveScoringScreenState extends State<LiveScoringScreen> {
   final _service = SupabaseMatchService();
-  final _striker = TextEditingController(text: 'Batsman 1');
-  final _nonStriker = TextEditingController(text: 'Batsman 2');
-  final _bowler = TextEditingController(text: 'Bowler 1');
+  final _playerService = SupabasePlayerService();
+  final _striker = TextEditingController();
+  final _nonStriker = TextEditingController();
+  final _bowler = TextEditingController();
+  List<Map<String, dynamic>> _teamASquad = [];
+  List<Map<String, dynamic>> _teamBSquad = [];
+  List<String> _teamARecentIds=[];
+  List<String> _teamBRecentIds=[];
+  String? _strikerPlayerId;
+  String? _nonStrikerPlayerId;
+  String? _bowlerPlayerId;
+  bool _lineupReady = false;
+  bool _replacementPending = false;
+  int? _targetRuns;
   List<Map<String, dynamic>> _events = [];
   int _innings = 1;
   bool _teamABatting = true;
+  late int _oversLimit;
+  late int _wicketsLimit;
+  late String _matchFormat;
   bool _superBall = false;
   bool _isSuperOver = false;
+  String? _superOverFirstBattingTeamId;
+  bool _currentInningsCompleted=false;
+  String? _lastRecordedEventId;
+  int _matchEventCount=0;
   bool _busy = false;
 
-  int get _effectiveOversLimit => _isSuperOver ? 1 : widget.oversLimit;
-  int get _maxWickets => _isSuperOver ? 2 : 10;
+  int get _effectiveOversLimit => _isSuperOver ? 1 : _oversLimit;
+  int get _maxWickets => _isSuperOver ? 2 : _wicketsLimit;
 
   String get _battingId => _teamABatting ? widget.teamAId : widget.teamBId;
   String get _bowlingId => _teamABatting ? widget.teamBId : widget.teamAId;
@@ -54,8 +87,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
 
   int get _wickets => _events.where((e) => e['is_wicket'] == true).length;
 
-  int get _legalBalls => _events.where((e) =>
-      !['wide', 'no_ball'].contains(e['extra_type'])).length;
+  int get _legalBalls => _events.where((e) => e['counts_as_legal_ball'] == true).length;
 
   String get _oversText => '${_legalBalls ~/ 6}.${_legalBalls % 6}';
   Map<String, Map<String, int>> get _batterStats {
@@ -67,7 +99,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
       if (note == 'boundary_4') row['fours'] = row['fours']! + 1;
       if (note == 'boundary_6') row['sixes'] = row['sixes']! + 1;
       row['runs'] = row['runs']! + (event['batter_runs'] as int? ?? 0);
-      if (event['extra_type'] != 'wide') row['balls'] = row['balls']! + 1;
+      if (event['extra_type'] != 'wide' && event['wicket_type'] != 'retired') row['balls'] = row['balls']! + 1;
     }
     return stats;
   }
@@ -83,7 +115,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
         conceded += event['extra_runs'] as int? ?? 0;
       }
       row['runs'] = row['runs']! + conceded;
-      if (!['wide', 'no_ball'].contains(type)) row['balls'] = row['balls']! + 1;
+      if (event['counts_as_legal_ball'] == true) row['balls'] = row['balls']! + 1;
       // Bowler is credited only for bowled, caught, LBW, stumped, and hit-wicket dismissals.
       const creditedWicketTypes = {'bowled', 'caught', 'lbw', 'stumped', 'hit_wicket'};
       if (event['is_wicket'] == true && creditedWicketTypes.contains(event['wicket_type'])) {
@@ -93,6 +125,250 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     return stats;
   }
 
+
+  void _restoreLegacyActivePlayers(List<Map<String,dynamic>> events) {
+    if(events.isEmpty)return;
+    final last=events.last;
+    _striker.text=(last['striker_name']??'').toString();_strikerPlayerId=last['striker_player_id']?.toString();
+    _nonStriker.text=(last['non_striker_name']??'').toString();_nonStrikerPlayerId=last['non_striker_player_id']?.toString();
+    _bowler.text=(last['bowler_name']??'').toString();_bowlerPlayerId=last['bowler_player_id']?.toString();
+    final note=(last['note']??'').toString(),wicketType=(last['wicket_type']??'').toString();
+    final nonDelivery=['manual_add_runs','manual_penalty','retired_hurt_batter','retired_hurt_bowler'].contains(note)||wicketType=='retired';
+    if(!nonDelivery){
+      final isSuperBall=last['is_super_ball']==true;
+      final batterRuns=last['batter_runs'] as int? ?? 0,extraRuns=last['extra_runs'] as int? ?? 0;
+      final rawRuns=isSuperBall?batterRuns~/2:batterRuns;
+      final rawExtras=isSuperBall?extraRuns~/2:extraRuns;
+      final extraType=(last['extra_type']??'none').toString();
+      final physicalExtras=(extraType=='wide'||extraType=='no_ball')?(rawExtras>0?rawExtras-1:0):rawExtras;
+      final physicalRuns=rawRuns+physicalExtras;
+      final legalCount=events.where((e)=>e['counts_as_legal_ball']==true).length;
+      final legal=last['counts_as_legal_ball']==true;
+      final rotateRuns=physicalRuns.isOdd,rotateOver=legal&&legalCount>0&&legalCount%6==0;
+      if(rotateRuns!=rotateOver){
+        final oldName=_striker.text;_striker.text=_nonStriker.text;_nonStriker.text=oldName;
+        final oldId=_strikerPlayerId;_strikerPlayerId=_nonStrikerPlayerId;_nonStrikerPlayerId=oldId;
+      }
+    }
+    _lineupReady=_strikerPlayerId!=null&&_nonStrikerPlayerId!=null&&_bowlerPlayerId!=null&&_striker.text.isNotEmpty&&_nonStriker.text.isNotEmpty&&_bowler.text.isNotEmpty;
+  }
+
+  Future<void> _prepareLineup() async {
+    try {
+      final squads=await Future.wait([_playerService.getTeamSquad(widget.teamAId),_playerService.getTeamSquad(widget.teamBId)]);
+      List<String> recentA=[],recentB=[];
+      try{
+        final recent=await Future.wait([_playerService.getRecentlyUsedPlayersForTeam(widget.teamAId,limit:20),_playerService.getRecentlyUsedPlayersForTeam(widget.teamBId,limit:20)]);
+        recentA=recent[0].map((p)=>p['id'].toString()).toList();recentB=recent[1].map((p)=>p['id'].toString()).toList();
+      }catch(_){recentA=[];recentB=[];}
+      if(!mounted)return;
+      setState(() {_teamASquad=squads[0];_teamBSquad=squads[1];_teamARecentIds=recentA;_teamBRecentIds=recentB;});
+      await _load();
+      if(!mounted)return;
+      _matchEventCount=(await _service.getAllBallEvents(widget.matchId)).length;
+      if(_innings==2&&!_isSuperOver)await _refreshTarget();
+      final matchInfo=await _service.getMatch(widget.matchId);
+      _currentInningsCompleted=matchInfo['current_innings_completed']==true;
+      final strikerId=matchInfo['current_striker_player_id']?.toString();
+      final nonStrikerId=matchInfo['current_non_striker_player_id']?.toString();
+      final bowlerId=matchInfo['current_bowler_player_id']?.toString();
+      final strikerName=(matchInfo['current_striker_name']??'').toString();
+      final nonStrikerName=(matchInfo['current_non_striker_name']??'').toString();
+      final bowlerName=(matchInfo['current_bowler_name']??'').toString();
+      final hasPersistedPlayers=strikerId!=null&&nonStrikerId!=null&&bowlerId!=null&&strikerName.isNotEmpty&&nonStrikerName.isNotEmpty&&bowlerName.isNotEmpty;
+      if(hasPersistedPlayers){
+        setState(() {
+          _striker.text=strikerName;_strikerPlayerId=strikerId;
+          _nonStriker.text=nonStrikerName;_nonStrikerPlayerId=nonStrikerId;
+          _bowler.text=bowlerName;_bowlerPlayerId=bowlerId;
+          _lineupReady=true;
+        });
+      }else if(_events.isEmpty){
+        final savedLineup=await _service.getInningsLineup(widget.matchId,_innings,isSuperOver:_isSuperOver);
+        final savedStrikerId=savedLineup?['striker_player_id']?.toString(),savedNonStrikerId=savedLineup?['non_striker_player_id']?.toString(),savedBowlerId=savedLineup?['bowler_player_id']?.toString();
+        final savedStrikerName=(savedLineup?['striker_name']??'').toString(),savedNonStrikerName=(savedLineup?['non_striker_name']??'').toString(),savedBowlerName=(savedLineup?['bowler_name']??'').toString();
+        final hasSavedLineup=savedStrikerId!=null&&savedNonStrikerId!=null&&savedBowlerId!=null&&savedStrikerName.isNotEmpty&&savedNonStrikerName.isNotEmpty&&savedBowlerName.isNotEmpty;
+        setState(() {
+          if(hasSavedLineup){
+            _striker.text=savedStrikerName;_strikerPlayerId=savedStrikerId;
+            _nonStriker.text=savedNonStrikerName;_nonStrikerPlayerId=savedNonStrikerId;
+            _bowler.text=savedBowlerName;_bowlerPlayerId=savedBowlerId;_lineupReady=true;
+          }else{
+            _striker.clear();_nonStriker.clear();_bowler.clear();_strikerPlayerId=null;_nonStrikerPlayerId=null;_bowlerPlayerId=null;_lineupReady=false;
+          }
+          _replacementPending=false;
+        });
+        if(hasSavedLineup){await _persistCurrentPlayers(saveAsOpening:true);}else{await _chooseOpeningLineup();}
+      }else{
+        setState(()=>_restoreLegacyActivePlayers(_events));
+      }
+      _lastRecordedEventId=_events.isEmpty?null:_events.last['id']?.toString();
+      if(_events.isNotEmpty){try{await _persistCurrentPlayers(eventId:_lastRecordedEventId);}catch(e){_show('Could not refresh current player state: $e');}}
+      if(!mounted||_events.isEmpty)return;
+      final last=_events.last;
+      final dismissedId=last['dismissed_batter_player_id']?.toString();
+      if(last['is_wicket']==true&&_wickets<_maxWickets&&dismissedId!=null&&(_strikerPlayerId==dismissedId||_nonStrikerPlayerId==dismissedId)){
+        setState(()=>_replacementPending=true);
+        await _selectReplacementForDismissal(last);
+      }else if(last['note']=='retired_hurt_batter'&&dismissedId!=null&&(_strikerPlayerId==dismissedId||_nonStrikerPlayerId==dismissedId)){
+        setState(()=>_replacementPending=true);
+        await _selectReplacementForDismissal(last);
+      }else if(last['note']=='retired_hurt_bowler'&&last['bowler_player_id']?.toString()==_bowlerPlayerId){
+        await _selectReplacementBowlerForRetiredHurt(last);
+      }
+    }catch(e){_show('Unable to load team squads: $e');}
+  }
+
+
+  Future<void> _refreshTarget() async {
+    if(_isSuperOver || _innings!=2)return;
+    final first=await _service.getBallEvents(widget.matchId,1,isSuperOver:false);
+    final firstRuns=first.fold<int>(0,(sum,e)=>sum+(e['batter_runs'] as int? ?? 0)+(e['extra_runs'] as int? ?? 0)-(e['penalty_runs'] as int? ?? 0));
+    final correction=await _service.getTargetCorrection(widget.matchId,2);
+    if(mounted)setState(()=>_targetRuns=correction??firstRuns+1);
+  }
+
+  Future<void> _changeTarget() async {
+    if(_innings!=2 || _isSuperOver){_show('Change Target is available only in the second innings.');return;}
+    if(_targetRuns==null)await _refreshTarget();
+    final controller=TextEditingController(text:(_targetRuns??1).toString());
+    final target=await showDialog<int>(context:context,builder:(ctx)=>AlertDialog(
+      title:const Text('Change Target'),
+      content:Column(mainAxisSize:MainAxisSize.min,children:[
+        Text('Current target: '+(_targetRuns?.toString()??'Not set')),
+        const SizedBox(height:8),
+        TextField(controller:controller,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'New Target (numeric)')),
+        const SizedBox(height:8),
+        const Text('Reason will be saved automatically as “Old Scoring Mistake”.',style:TextStyle(color:Colors.grey,fontSize:12)),
+      ]),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx,null),child:const Text('Cancel')),FilledButton(onPressed:(){
+        final value=int.tryParse(controller.text.trim());
+        if(value==null||value<1){ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(content:Text('Target must be a positive number.')));}
+        else Navigator.pop(ctx,value);
+      },child:const Text('Save Target'))],
+    ));
+    controller.dispose();
+    if(target==null||!mounted)return;
+    try{
+      await _service.saveTargetCorrection(widget.matchId,2,target);
+      setState(()=>_targetRuns=target);
+      _show('Target corrected. Reason: Old Scoring Mistake.',good:true);
+    }catch(e){_show('Could not change target: $e');}
+  }
+
+  Future<String?> _pickSquadPlayer(List<Map<String,dynamic>> squad,{required String title,Set<String> excludedIds=const {},List<String> recentIds=const []}) async {
+    final available=squad.where((p)=>!excludedIds.contains(p['id'].toString())).toList();
+    if(available.isEmpty){_show('No eligible player is available.');return null;}
+    final search=TextEditingController();
+    final selected=await showDialog<String>(context:context,builder:(dialogContext)=>StatefulBuilder(builder:(dialogContext,setDialogState){
+      final query=search.text.trim().toLowerCase();
+      final filtered=available.where((p)=>(p['player_name']??'').toString().toLowerCase().contains(query)).toList()
+        ..sort((a,b){
+          final ai=recentIds.indexOf(a['id'].toString()),bi=recentIds.indexOf(b['id'].toString());
+          if(ai>=0&&bi>=0)return ai.compareTo(bi);
+          if(ai>=0)return -1;if(bi>=0)return 1;
+          return (a['player_name']??'').toString().compareTo((b['player_name']??'').toString());
+        });
+      return AlertDialog(
+        title:Text(title),
+        content:SizedBox(width:440,height:420,child:Column(children:[
+          TextField(controller:search,autofocus:true,decoration:const InputDecoration(labelText:'Search players',prefixIcon:Icon(Icons.search),border:OutlineInputBorder()),onChanged:(_)=>setDialogState((){})),
+          const SizedBox(height:8),
+          Expanded(child:filtered.isEmpty?const Center(child:Text('No matching players.')):ListView.builder(itemCount:filtered.length,itemBuilder:(ctx,index){
+            final player=filtered[index],id=player['id'].toString(),isRecent=recentIds.contains(id);
+            final subtitle=[player['player_role'],player['batting_style'],player['bowling_style']].where((v)=>v!=null&&v.toString().isNotEmpty).join(' • ');
+            return ListTile(leading:CircleAvatar(child:Icon(isRecent?Icons.history:Icons.person)),title:Text(player['player_name'].toString()),subtitle:subtitle.isEmpty?null:Text(subtitle),trailing:isRecent?const Text('Recent',style:TextStyle(color:Color(0xFF087F5B),fontSize:12)):null,onTap:()=>Navigator.pop(dialogContext,id));
+          })),
+        ])),
+        actions:[TextButton(onPressed:()=>Navigator.pop(dialogContext,null),child:const Text('Cancel'))],
+      );
+    }));
+    search.dispose();
+    return selected;
+  }
+
+  Future<void> _chooseOpeningLineup() async {
+    final battingSquad=_teamABatting?_teamASquad:_teamBSquad;
+    final bowlingSquad=_teamABatting?_teamBSquad:_teamASquad;
+    final battingRecent=_teamABatting?_teamARecentIds:_teamBRecentIds;
+    final bowlingRecent=_teamABatting?_teamBRecentIds:_teamARecentIds;
+    if(battingSquad.length<2 || bowlingSquad.isEmpty){
+      _show('Squad selection is required. Add at least 2 players to the batting team and 1 player to the bowling team in Manage Teams > Squad, then open scoring again.');
+      if(mounted)Navigator.pop(context);return;
+    }
+    String? strikerId=battingSquad[0]['id'].toString();
+    String? nonStrikerId=battingSquad[1]['id'].toString();
+    String? bowlerId=bowlingSquad[0]['id'].toString();
+    final selected=await showDialog<bool>(context:context,barrierDismissible:false,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialogState)=>AlertDialog(
+      title:const Text('Select Opening Players'),
+      content:SizedBox(width:440,child:Column(mainAxisSize:MainAxisSize.min,children:[
+        Text('Batting: $_battingName',style:const TextStyle(fontWeight:FontWeight.bold)),
+        const SizedBox(height:8),
+        OutlinedButton.icon(
+          icon:const Icon(Icons.person_search),
+          label:Text('Opening Batsman 1 *\n${battingSquad.firstWhere((p)=>p['id'].toString()==strikerId)['player_name']}'),
+          onPressed:() async {final id=await _pickSquadPlayer(battingSquad,title:'Opening Batsman 1',excludedIds:{if(nonStrikerId!=null)nonStrikerId!},recentIds:battingRecent);if(id!=null)setDialogState(()=>strikerId=id);},
+        ),
+        OutlinedButton.icon(
+          icon:const Icon(Icons.person_search),
+          label:Text('Opening Batsman 2 *\n${battingSquad.firstWhere((p)=>p['id'].toString()==nonStrikerId)['player_name']}'),
+          onPressed:() async {final id=await _pickSquadPlayer(battingSquad,title:'Opening Batsman 2',excludedIds:{if(strikerId!=null)strikerId!},recentIds:battingRecent);if(id!=null)setDialogState(()=>nonStrikerId=id);},
+        ),
+        const SizedBox(height:8),
+        Text('Bowling: ${_teamABatting?widget.teamBName:widget.teamAName}',style:const TextStyle(fontWeight:FontWeight.bold)),
+        OutlinedButton.icon(
+          icon:const Icon(Icons.sports_cricket),
+          label:Text('Opening Bowler *\n${bowlingSquad.firstWhere((p)=>p['id'].toString()==bowlerId)['player_name']}'),
+          onPressed:() async {final id=await _pickSquadPlayer(bowlingSquad,title:'Opening Bowler',recentIds:bowlingRecent);if(id!=null)setDialogState(()=>bowlerId=id);},
+        ),
+      ])),
+      actions:[FilledButton(onPressed:strikerId!=null&&nonStrikerId!=null&&bowlerId!=null&&strikerId!=nonStrikerId?()=>Navigator.pop(ctx,true):null,child:const Text('Start Scoring'))],
+    )));
+    if(selected!=true||!mounted)return;
+    final striker=battingSquad.firstWhere((p)=>p['id'].toString()==strikerId);
+    final nonStriker=battingSquad.firstWhere((p)=>p['id'].toString()==nonStrikerId);
+    final bowler=bowlingSquad.firstWhere((p)=>p['id'].toString()==bowlerId);
+    setState(() {
+      _striker.text=striker['player_name'].toString();_strikerPlayerId=strikerId;
+      _nonStriker.text=nonStriker['player_name'].toString();_nonStrikerPlayerId=nonStrikerId;
+      _bowler.text=bowler['player_name'].toString();_bowlerPlayerId=bowlerId;
+      _lineupReady=true;_replacementPending=false;
+    });
+    try{await _persistCurrentPlayers(saveAsOpening:true);}catch(e){_show('Could not save opening lineup: $e');if(mounted)setState(()=>_lineupReady=false);}
+  }
+
+  Future<void> _selectBowler() async {
+    final bowlingSquad=_teamABatting?_teamBSquad:_teamASquad;
+    if(bowlingSquad.isEmpty){_show('The bowling team has no squad players configured.');return;}
+    final recentIds=_teamABatting?_teamBRecentIds:_teamARecentIds;
+    final chosenId=await _pickSquadPlayer(bowlingSquad,title:'Select Bowler',recentIds:recentIds);
+    if(chosenId==null||!mounted)return;
+    final player=bowlingSquad.firstWhere((p)=>p['id'].toString()==chosenId);
+    setState(() {_bowlerPlayerId=chosenId;_bowler.text=player['player_name'].toString();});
+    try{await _persistCurrentPlayers();}catch(e){_show('Could not save bowler selection: $e');}
+  }
+
+
+  Future<void> _selectReplacementForDismissal(Map<String,dynamic> event) async {
+    final dismissedId=event['dismissed_batter_player_id']?.toString();
+    final dismissedName=(event['dismissed_batter_name']??'').toString();
+    if(dismissedId==null||dismissedId.isEmpty){_show('Choose the dismissed batter and replacement before continuing scoring.');return;}
+    final battingSquad=_teamABatting?_teamASquad:_teamBSquad;
+    final alreadyDismissed=_events.where((e)=>e['is_wicket']==true).map((e)=>e['dismissed_batter_player_id']?.toString()).whereType<String>().toSet();
+    final currentIds={_strikerPlayerId,_nonStrikerPlayerId};
+    final available=battingSquad.where((p){final id=p['id'].toString();return !alreadyDismissed.contains(id)&&!currentIds.contains(id);}).toList();
+    if(available.isEmpty){_show('No eligible replacement remains in this squad. Add the remaining players to the team squad.');return;}
+    final recentIds=_teamABatting?_teamARecentIds:_teamBRecentIds;
+    final chosenId=await _pickSquadPlayer(available,title:'Select New Batsman • replacing $dismissedName',recentIds:recentIds);
+    if(chosenId==null||!mounted)return;
+    final replacement=available.firstWhere((p)=>p['id'].toString()==chosenId);
+    setState(() {
+      if(_strikerPlayerId==dismissedId){_strikerPlayerId=chosenId;_striker.text=replacement['player_name'].toString();}
+      else if(_nonStrikerPlayerId==dismissedId){_nonStrikerPlayerId=chosenId;_nonStriker.text=replacement['player_name'].toString();}
+      else{_show('Dismissed batter could not be matched to the active pair.');}
+    });
+    try{await _persistCurrentPlayers(eventId:event['id']?.toString());}catch(e){_show('Could not save replacement batsman: $e');}
+  }
 
   Future<void> _load() async {
     setState(() => _busy = true);
@@ -106,34 +382,65 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     }
   }
 
-  void _show(String message) {
+  void _show(String message,{bool good=false}) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message),backgroundColor:good?Colors.green:Colors.red));
+  }
+
+  Future<void> _persistCurrentPlayers({bool saveAsOpening=false,bool clearOpening=false,String? eventId}) async {
+    await _service.updateCurrentPlayers(widget.matchId,
+      strikerPlayerId:_strikerPlayerId,strikerName:_striker.text.trim(),
+      nonStrikerPlayerId:_nonStrikerPlayerId,nonStrikerName:_nonStriker.text.trim(),
+      bowlerPlayerId:_bowlerPlayerId,bowlerName:_bowler.text.trim(),
+      saveAsOpening:saveAsOpening||((eventId==null&&_lastRecordedEventId==null&&_events.isEmpty)&&!clearOpening),clearOpening:clearOpening,
+      inningsNumber:_innings,isSuperOver:_isSuperOver,
+    );
+    final snapshotId=eventId??_lastRecordedEventId;
+    if(snapshotId!=null&&snapshotId.isNotEmpty){
+      await _service.updateBallEventAfterState(snapshotId,
+        strikerPlayerId:_strikerPlayerId,strikerName:_striker.text.trim(),
+        nonStrikerPlayerId:_nonStrikerPlayerId,nonStrikerName:_nonStriker.text.trim(),
+        bowlerPlayerId:_bowlerPlayerId,bowlerName:_bowler.text.trim(),
+      );
+    }
   }
 
   Future<void> _record({int runs = 0, String extra = 'none', int extras = 0,
     bool wicket = false, int penalty = 0, String? wicketType, bool? superBallDelivery,
-    bool boundary = false, String? note}) async {
+    bool boundary = false, String? note, String? dismissedBatterId, String? dismissedBatterName,
+    String? fielderPlayerId,String? fielderName,String? fielder2PlayerId,String? fielder2Name,
+    String? wicketkeeperPlayerId,String? wicketkeeperName,bool? countsAsLegalBall,bool allowAfterInningsLimit=false}) async {
     if (_busy) return;
+    if (_replacementPending) {
+      _show('Select the new batsman after the wicket before scoring again.');
+      return;
+    }
+    if (!_lineupReady || _strikerPlayerId == null || _nonStrikerPlayerId == null || _bowlerPlayerId == null) {
+      _show('Select opening players or replacement batsman before scoring.');
+      return;
+    }
+    if(_currentInningsCompleted && !allowAfterInningsLimit){_show('This innings has ended. Use Undo or finish the match; no more deliveries can be recorded.');return;}
     if (_striker.text.trim().isEmpty || _nonStriker.text.trim().isEmpty ||
         _bowler.text.trim().isEmpty) {
       _show('Please enter batter and bowler names.');
       return;
     }
-    if (_wickets >= _maxWickets) {
+    if (_wickets >= _maxWickets && !allowAfterInningsLimit) {
       _show('All out: $_maxWickets wickets reached. Change innings to continue.');
       return;
     }
-    if (_legalBalls >= _effectiveOversLimit * 6) {
+    if (_legalBalls >= _effectiveOversLimit * 6 && !allowAfterInningsLimit) {
       _show('Overs limit reached for this innings.');
       return;
     }
     setState(() => _busy = true);
+    String? recordedEventId;
     try {
       final deliveryIsSuperBall = superBallDelivery ?? (_superBall && widget.superBallEnabled);
       final actualRuns = deliveryIsSuperBall ? runs * 2 : runs;
+      final actualExtras = deliveryIsSuperBall ? extras * 2 : extras;
       final nextBall = _legalBalls;
-      await _service.addBallEvent(
+      recordedEventId=await _service.addBallEvent(
         matchId: widget.matchId,
         inningsNumber: _innings,
         battingTeamId: _battingId,
@@ -145,28 +452,62 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
         bowlerName: _bowler.text,
         batterRuns: actualRuns,
         extraType: extra,
-        extraRuns: extras,
+        extraRuns: actualExtras,
         isWicket: wicket,
         wicketType: wicketType,
         isSuperBall: deliveryIsSuperBall,
         isSuperOver: _isSuperOver,
         penaltyRuns: penalty,
         note: note ?? (boundary ? 'boundary_$runs' : null),
+        strikerPlayerId: _strikerPlayerId,
+        nonStrikerPlayerId: _nonStrikerPlayerId,
+        bowlerPlayerId: _bowlerPlayerId,
+        dismissedBatterPlayerId: dismissedBatterId,
+        dismissedBatterName: dismissedBatterName,
+        fielderPlayerId: fielderPlayerId,fielderName: fielderName,
+        fielder2PlayerId: fielder2PlayerId,fielder2Name: fielder2Name,
+        wicketkeeperPlayerId: wicketkeeperPlayerId,wicketkeeperName: wicketkeeperName,
+        countsAsLegalBall: countsAsLegalBall,
       );
-      final data = await _service.getBallEvents(widget.matchId, _innings, isSuperOver: _isSuperOver);
-      final isLegalDelivery = !['wide', 'no_ball'].contains(extra);
-      // Penalty deductions affect the team total, not the physical runs completed for strike rotation.
-      final deliveryRuns = actualRuns + extras;
-      final legalBallCount = data.where((event) =>
-          !['wide', 'no_ball'].contains(event['extra_type'])).length;
-      final rotateForRuns = deliveryRuns.isOdd;
+      _lastRecordedEventId=recordedEventId;
+      if(mounted)setState(()=>_matchEventCount++);
+      List<Map<String,dynamic>> data;
+      try{
+        data=await _service.getBallEvents(widget.matchId,_innings,isSuperOver:_isSuperOver);
+      }catch(refreshError){
+        final localEvent=<String,dynamic>{
+          'id':recordedEventId,'match_id':widget.matchId,'innings_number':_innings,'batting_team_id':_battingId,'bowling_team_id':_bowlingId,
+          'over_number':nextBall~/6,'ball_number':(nextBall%6)+1,'striker_name':_striker.text,'non_striker_name':_nonStriker.text,'bowler_name':_bowler.text,
+          'batter_runs':actualRuns,'extra_type':extra,'extra_runs':actualExtras,'is_wicket':wicket,'wicket_type':wicketType,
+          'is_super_ball':deliveryIsSuperBall,'is_super_over':_isSuperOver,'penalty_runs':penalty,'note':note??(boundary?'boundary_$runs':null),
+          'striker_player_id':_strikerPlayerId,'non_striker_player_id':_nonStrikerPlayerId,'bowler_player_id':_bowlerPlayerId,
+          'dismissed_batter_player_id':dismissedBatterId,'dismissed_batter_name':dismissedBatterName,
+          'fielder_player_id':fielderPlayerId,'fielder_name':fielderName,'fielder2_player_id':fielder2PlayerId,'fielder2_name':fielder2Name,
+          'wicketkeeper_player_id':wicketkeeperPlayerId,'wicketkeeper_name':wicketkeeperName,
+          'counts_as_legal_ball':countsAsLegalBall??!['wide','no_ball'].contains(extra),'created_at':DateTime.now().toUtc().toIso8601String(),
+        };
+        data=[..._events,localEvent];
+        _show('Ball recorded; score refresh is temporarily unavailable.');
+      }
+      if (mounted && wicket && _wickets < _maxWickets) setState(() => _replacementPending = true);
+      final isLegalDelivery = countsAsLegalBall ?? !['wide', 'no_ball'].contains(extra);
+      // Score multipliers affect the team total, not physical strike rotation. Wide/No-ball base extras are not completed runs.
+      final isManualAdjustment = note=='manual_add_runs' || note=='manual_penalty' || (note?.startsWith('retired_hurt_') ?? false);
+      final physicalExtras = (extra=='wide' || extra=='no_ball') ? (extras>0?extras-1:0) : extras;
+      final physicalRuns = isManualAdjustment ? 0 : runs + physicalExtras;
+      final legalBallCount = data.where((event) => event['counts_as_legal_ball'] == true).length;
+      final rotateForRuns = physicalRuns.isOdd;
       final rotateAtOverEnd = isLegalDelivery && legalBallCount > 0 && legalBallCount % 6 == 0;
       if (rotateForRuns != rotateAtOverEnd) {
         final oldStriker = _striker.text;
         _striker.text = _nonStriker.text;
         _nonStriker.text = oldStriker;
+        final oldStrikerId = _strikerPlayerId;
+        _strikerPlayerId = _nonStrikerPlayerId;
+        _nonStrikerPlayerId = oldStrikerId;
       }
       if (mounted) setState(() => _events = data);
+      try{await _persistCurrentPlayers(eventId:recordedEventId);}catch(e){_show('Ball recorded, but current player state could not be saved: $e');}
     } catch (e) {
       _show('Could not record ball: $e');
     } finally {
@@ -175,37 +516,100 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
   }
 
   Future<void> _undoLastBall() async {
-    if (_busy || _events.isEmpty) return;
-    final latest = _events.last;
-    final eventId = latest['id']?.toString();
-    if (eventId == null || eventId.isEmpty) {
-      _show('Cannot undo: ball event ID is missing.');
-      return;
-    }
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Undo last ball?'),
-        content: const Text('The most recently recorded ball will be removed from this innings.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-          TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Undo')),
-        ],
-      ),
-    );
-    if (confirmed != true || !mounted) return;
-    setState(() => _busy = true);
-    try {
+    if(_busy||_matchEventCount==0)return;
+    final allEvents=await _service.getAllBallEvents(widget.matchId);
+    if(allEvents.isEmpty){_show('There are no recorded events to undo.');return;}
+    final latest=allEvents.last,eventId=latest['id']?.toString();
+    if(eventId==null||eventId.isEmpty){_show('Cannot undo: event ID is missing.');return;}
+    final confirmed=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+      title:const Text('Undo last event?'),
+      content:const Text('The latest event in the match will be removed, including an event from a previous innings if needed. The score and active player state will be restored.'),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),TextButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Undo'))],
+    ));
+    if(confirmed!=true||!mounted)return;
+    setState(()=>_busy=true);
+    try{
       await _service.deleteBallEvent(eventId);
-      final data = await _service.getBallEvents(widget.matchId, _innings, isSuperOver: _isSuperOver);
-      if (mounted) setState(() => _events = data);
-      _show('Last ball undone.');
-    } catch (e) {
-      _show('Could not undo ball: $e');
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
+      final remaining=await _service.getAllBallEvents(widget.matchId);
+      if(mounted)setState(()=>_matchEventCount=remaining.length);
+      _currentInningsCompleted=false;
+
+      if(remaining.isEmpty){
+        final matchInfo=await _service.getMatch(widget.matchId);
+        final firstId=matchInfo['batting_first_team_id']?.toString()??widget.teamAId;
+        final savedLineup=await _service.getInningsLineup(widget.matchId,1,isSuperOver:false);
+        await _service.updateCurrentInnings(widget.matchId,1,false,inningsCompleted:false,clearSuperOverFirstBattingTeamId:true,clearPlayers:true);
+        if(!mounted)return;
+        final savedStrikerId=savedLineup?['striker_player_id']?.toString(),savedNonStrikerId=savedLineup?['non_striker_player_id']?.toString(),savedBowlerId=savedLineup?['bowler_player_id']?.toString();
+        final savedStrikerName=(savedLineup?['striker_name']??'').toString(),savedNonStrikerName=(savedLineup?['non_striker_name']??'').toString(),savedBowlerName=(savedLineup?['bowler_name']??'').toString();
+        final hasSavedLineup=savedStrikerId!=null&&savedNonStrikerId!=null&&savedBowlerId!=null&&savedStrikerName.isNotEmpty&&savedNonStrikerName.isNotEmpty&&savedBowlerName.isNotEmpty;
+        setState(() {
+          _innings=1;_isSuperOver=false;_teamABatting=firstId==widget.teamAId;_superOverFirstBattingTeamId=null;
+          _currentInningsCompleted=false;_events=[];_lastRecordedEventId=null;_replacementPending=false;
+          if(hasSavedLineup){
+            _striker.text=savedStrikerName;_strikerPlayerId=savedStrikerId;
+            _nonStriker.text=savedNonStrikerName;_nonStrikerPlayerId=savedNonStrikerId;
+            _bowler.text=savedBowlerName;_bowlerPlayerId=savedBowlerId;_lineupReady=true;
+          }else{
+            _lineupReady=false;_striker.clear();_nonStriker.clear();_bowler.clear();_strikerPlayerId=null;_nonStrikerPlayerId=null;_bowlerPlayerId=null;
+          }
+        });
+        if(hasSavedLineup){await _persistCurrentPlayers(saveAsOpening:true);}else{await _chooseOpeningLineup();}
+      }else{
+        final last=remaining.last;
+        final newInnings=last['innings_number'] as int? ?? 1;
+        final newIsSuperOver=last['is_super_over']==true;
+        final currentEvents=await _service.getBallEvents(widget.matchId,newInnings,isSuperOver:newIsSuperOver);
+        final matchInfo=await _service.getMatch(widget.matchId);
+        String? firstSuperId;
+        if(newIsSuperOver){
+          firstSuperId=matchInfo['super_over_first_batting_team_id']?.toString();
+          if(firstSuperId==null||firstSuperId.isEmpty){
+            final firstRound=await _service.getBallEvents(widget.matchId,5,isSuperOver:true);
+            firstSuperId=firstRound.isEmpty?widget.teamBId:firstRound.first['batting_team_id']?.toString()??widget.teamBId;
+          }
+        }
+        final crossedInnings=newInnings!=_innings||newIsSuperOver!=_isSuperOver;
+        await _service.updateCurrentInnings(widget.matchId,newInnings,newIsSuperOver,inningsCompleted:false,superOverFirstBattingTeamId:firstSuperId,clearSuperOverFirstBattingTeamId:!newIsSuperOver,clearPlayers:crossedInnings);
+        if(!mounted)return;
+        setState(() {
+          _innings=newInnings;_isSuperOver=newIsSuperOver;_teamABatting=last['batting_team_id']?.toString()==widget.teamAId;
+          _superOverFirstBattingTeamId=firstSuperId;_currentInningsCompleted=false;_events=currentEvents;
+          _lastRecordedEventId=currentEvents.isEmpty?null:currentEvents.last['id']?.toString();_replacementPending=false;
+        });
+        if(currentEvents.isNotEmpty){
+          final stateEvent=currentEvents.last;
+          final strikerId=stateEvent['striker_player_id_after']?.toString(),nonStrikerId=stateEvent['non_striker_player_id_after']?.toString(),bowlerId=stateEvent['bowler_player_id_after']?.toString();
+          final strikerName=(stateEvent['striker_name_after']??'').toString(),nonStrikerName=(stateEvent['non_striker_name_after']??'').toString(),bowlerName=(stateEvent['bowler_name_after']??'').toString();
+          final hasSnapshot=strikerId!=null&&nonStrikerId!=null&&bowlerId!=null&&strikerName.isNotEmpty&&nonStrikerName.isNotEmpty&&bowlerName.isNotEmpty;
+          setState(() {
+            if(hasSnapshot){
+              _striker.text=strikerName;_strikerPlayerId=strikerId;
+              _nonStriker.text=nonStrikerName;_nonStrikerPlayerId=nonStrikerId;
+              _bowler.text=bowlerName;_bowlerPlayerId=bowlerId;_lineupReady=true;
+            }else{
+              _restoreLegacyActivePlayers(currentEvents);
+            }
+          });
+          await _persistCurrentPlayers(eventId:_lastRecordedEventId);
+          final dismissedId=stateEvent['dismissed_batter_player_id']?.toString();
+          if((stateEvent['is_wicket']==true||stateEvent['note']=='retired_hurt_batter')&&dismissedId!=null&&(_strikerPlayerId==dismissedId||_nonStrikerPlayerId==dismissedId)&&_wickets<_maxWickets){
+            setState(()=>_replacementPending=true);
+            await _selectReplacementForDismissal(stateEvent);
+          }else if(stateEvent['note']=='retired_hurt_bowler'&&stateEvent['bowler_player_id']?.toString()==_bowlerPlayerId){
+            await _selectReplacementBowlerForRetiredHurt(stateEvent);
+          }
+        }else{
+          setState(() {_lineupReady=false;_striker.clear();_nonStriker.clear();_bowler.clear();_strikerPlayerId=null;_nonStrikerPlayerId=null;_bowlerPlayerId=null;});
+          await _chooseOpeningLineup();
+        }
+        if(mounted&&_innings==2&&!_isSuperOver)await _refreshTarget();
+      }
+      _show('Last event undone. Match state restored.');
+    }catch(e){_show('Could not undo event: $e');}
+    finally{if(mounted)setState(()=>_busy=false);}
   }
+
 
   Future<int?> _selectPenaltyRuns({required String title, required String prompt}) async {
     return showDialog<int>(
@@ -225,61 +629,234 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
   }
 
   Future<String?> _selectWicketType() async {
-    return showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Select dismissal'),
-        content: const Text('Choose how the batter was dismissed.'),
-        actions: [
-          for (final item in [
-            ('Bowled', 'bowled'), ('Caught', 'caught'), ('LBW', 'lbw'),
-            ('Stumped', 'stumped'), ('Hit wicket', 'hit_wicket'),
-            ('Run out', 'run_out'), ('Obstructing the field', 'obstructing_field'),
-            ('Hit the ball twice', 'hit_ball_twice'),
-          ])
-            TextButton(onPressed: () => Navigator.pop(context, item.$2), child: Text(item.$1)),
-        ],
-      ),
-    );
+    const dismissals = [
+      ('Bowled', 'bowled'), ('Caught', 'caught'), ('Stumped', 'stumped'),
+      ('LBW', 'lbw'), ('Run Out', 'run_out'), ('Mankad', 'mankad'),
+      ('Retired', 'retired'), ('Over The Fence', 'over_the_fence'),
+      ('One Hand One Bounce', 'one_hand_one_bounce'),
+      ('Obstructing The Field', 'obstructing_field'),
+      ('Hit Wicket', 'hit_wicket'), ('Hit The Ball Twice', 'hit_ball_twice'),
+      ('Timed Out', 'timed_out'),
+    ];
+    return showDialog<String>(context: context, builder: (ctx)=>AlertDialog(
+      title: const Text('Select dismissal'),
+      content: SizedBox(width: 420, height: 380, child: ListView(
+        children: [for (final item in dismissals)
+          ListTile(title: Text(item.$1), trailing: const Icon(Icons.chevron_right),
+            onTap: ()=>Navigator.pop(ctx,item.$2))],
+      )),
+    ));
+  }
+
+  Future<Map<String, dynamic>?> _selectOutBatter() async {
+    final id = await showDialog<String>(context: context, builder: (ctx)=>AlertDialog(
+      title: const Text('Select dismissed batsman'),
+      content: const Text('Choose which current batter is out.'),
+      actions: [
+        TextButton(onPressed:()=>Navigator.pop(ctx,_strikerPlayerId),child:Text('Striker: '+_striker.text)),
+        TextButton(onPressed:()=>Navigator.pop(ctx,_nonStrikerPlayerId),child:Text('Non-striker: '+_nonStriker.text)),
+      ],
+    ));
+    if (id==null || !mounted) return null;
+    final squad=_teamABatting ? _teamASquad : _teamBSquad;
+    final player=squad.firstWhere((p)=>p['id'].toString()==id);
+    return {'id':id,'name':player['player_name'].toString()};
+  }
+
+  Future<Map<String,dynamic>?> _selectFielder({String title='Select Fielder'}) async {
+    final squad=_teamABatting?_teamBSquad:_teamASquad;
+    if(squad.isEmpty){_show('The fielding team squad is empty.');return null;}
+    final recentIds=_teamABatting?_teamBRecentIds:_teamARecentIds;
+    final id=await _pickSquadPlayer(squad,title:title,recentIds:recentIds);
+    if(id==null||!mounted)return null;
+    final player=squad.firstWhere((p)=>p['id'].toString()==id);
+    return {'id':id,'name':player['player_name'].toString()};
+  }
+
+
+  Future<Map<String,dynamic>?> _selectStumpingDetails() async {
+    final squad=_teamABatting?_teamBSquad:_teamASquad;
+    if(squad.isEmpty){_show('The fielding team squad is empty.');return null;}
+    final recentIds=_teamABatting?_teamBRecentIds:_teamARecentIds;
+    final search=TextEditingController();
+    String? keeperId;
+    bool wide=false;
+    final result=await showDialog<Map<String,dynamic>>(context:context,builder:(dialogContext)=>StatefulBuilder(builder:(dialogContext,setDialogState){
+      final query=search.text.trim().toLowerCase();
+      final filtered=squad.where((p)=>(p['player_name']??'').toString().toLowerCase().contains(query)).toList()
+        ..sort((a,b){final ai=recentIds.indexOf(a['id'].toString()),bi=recentIds.indexOf(b['id'].toString());if(ai>=0&&bi>=0)return ai.compareTo(bi);if(ai>=0)return -1;if(bi>=0)return 1;return (a['player_name']??'').toString().compareTo((b['player_name']??'').toString());});
+      return AlertDialog(
+        title:const Text('Stumped'),
+        content:SizedBox(width:440,height:440,child:Column(children:[
+          SwitchListTile(title:const Text('Wide delivery'),subtitle:const Text('Wide adds 1 extra and does not count as a ball'),value:wide,onChanged:(v)=>setDialogState(()=>wide=v)),
+          TextField(controller:search,decoration:const InputDecoration(labelText:'Search wicketkeepers',prefixIcon:Icon(Icons.search),border:OutlineInputBorder()),onChanged:(_)=>setDialogState((){})),
+          const SizedBox(height:8),
+          Expanded(child:filtered.isEmpty?const Center(child:Text('No matching players.')):ListView.builder(itemCount:filtered.length,itemBuilder:(ctx,index){
+            final player=filtered[index],id=player['id'].toString(),isRecent=recentIds.contains(id);
+            return ListTile(leading:Icon(isRecent?Icons.history:Icons.person),title:Text(player['player_name'].toString()),trailing:Radio<String>(value:id,groupValue:keeperId,onChanged:(v)=>setDialogState(()=>keeperId=v)),onTap:()=>setDialogState(()=>keeperId=id));
+          })),
+        ])),
+        actions:[TextButton(onPressed:()=>Navigator.pop(dialogContext,null),child:const Text('Cancel')),FilledButton(onPressed:keeperId==null?null:()=>Navigator.pop(dialogContext,{'keeperId':keeperId,'wide':wide}),child:const Text('Done'))],
+      );
+    }));
+    search.dispose();
+    if(result==null||!mounted)return null;
+    final keeper=squad.firstWhere((p)=>p['id'].toString()==result['keeperId']);
+    return {'id':result['keeperId'],'name':keeper['player_name'].toString(),'wide':result['wide']};
+  }
+
+
+  Future<String?> _selectHitWicketDelivery() async {
+    return showDialog<String>(context:context,builder:(ctx)=>AlertDialog(
+      title:const Text('Hit Wicket'),
+      content:const Text('Select delivery type.'),
+      actions:[
+        TextButton(onPressed:()=>Navigator.pop(ctx,'legal'),child:const Text('Legal Ball')),
+        TextButton(onPressed:()=>Navigator.pop(ctx,'wide'),child:const Text('Wide Ball')),
+      ],
+    ));
+  }
+
+  Future<Map<String, dynamic>?> _runOutForm() async {
+    final batting=_teamABatting ? _teamASquad : _teamBSquad;
+    final fielding=_teamABatting ? _teamBSquad : _teamASquad;
+    final activeBatters=batting.where((p)=>p['id'].toString()==_strikerPlayerId || p['id'].toString()==_nonStrikerPlayerId).toList();
+    if(activeBatters.length<2 || fielding.isEmpty){_show('Run Out form needs both current batsmen and at least one fielder in the squads.');return null;}
+    String? outId=_strikerPlayerId;
+    String? fielder1Id=fielding.first['id'].toString();
+    String? fielder2Id;
+    final recentFielders=_teamABatting?_teamBRecentIds:_teamARecentIds;
+    bool includeFielder2=false;
+    int completedRuns=0;
+    String runType='none';
+    String deliveryType='none';
+    final result=await showDialog<Map<String,dynamic>>(context:context,barrierDismissible:false,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialogState)=>AlertDialog(
+      title:const Text('Run Out'),
+      content:SizedBox(width:440,child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
+        DropdownButtonFormField<String>(value:outId,decoration:const InputDecoration(labelText:'Out Batsman *'),
+          items:activeBatters.map((p)=>DropdownMenuItem(value:p['id'].toString(),child:Text(p['player_name'].toString()))).toList(),onChanged:(v)=>setDialogState(()=>outId=v)),
+        OutlinedButton.icon(icon:const Icon(Icons.person_search),label:Text('Fielder 01 *\n${fielding.firstWhere((p)=>p['id'].toString()==fielder1Id)['player_name']}'),
+          onPressed:() async {final id=await _pickSquadPlayer(fielding,title:'Fielder 01',excludedIds:{if(fielder2Id!=null)fielder2Id!},recentIds:recentFielders);if(id!=null)setDialogState(() { fielder1Id=id; if(fielder2Id==id)fielder2Id=null; });}),
+        SwitchListTile(title:const Text('Add Fielder 02 (optional)'),value:includeFielder2,onChanged:(v)=>setDialogState(()=>includeFielder2=v)),
+        if(includeFielder2) OutlinedButton.icon(icon:const Icon(Icons.person_search),label:Text('Fielder 02\n'+(fielder2Id==null?'Select Fielder 02':fielding.firstWhere((p)=>p['id'].toString()==fielder2Id)['player_name'].toString())),
+          onPressed:() async {final id=await _pickSquadPlayer(fielding,title:'Fielder 02',excludedIds:{if(fielder1Id!=null)fielder1Id!},recentIds:recentFielders);if(id!=null)setDialogState(()=>fielder2Id=id);}),
+        DropdownButtonFormField<int>(value:completedRuns,decoration:const InputDecoration(labelText:'Completed Runs (optional)'),
+          items:[for(int n=0;n<=7;n++)DropdownMenuItem(value:n,child:Text(n==0?'None':'$n runs'))],onChanged:(v)=>setDialogState(()=>completedRuns=v??0)),
+        DropdownButtonFormField<String>(value:runType,decoration:const InputDecoration(labelText:'Run Type (optional)'),
+          items:const [DropdownMenuItem(value:'none',child:Text('None')),DropdownMenuItem(value:'bye',child:Text('Byes')),DropdownMenuItem(value:'leg_bye',child:Text('Leg Byes'))],onChanged:(v)=>setDialogState(()=>runType=v??'none')),
+        DropdownButtonFormField<String>(value:deliveryType,decoration:const InputDecoration(labelText:'Delivery Type (optional)'),
+          items:const [DropdownMenuItem(value:'none',child:Text('None')),DropdownMenuItem(value:'no_ball',child:Text('No Ball')),DropdownMenuItem(value:'wide',child:Text('Wide'))],onChanged:(v)=>setDialogState(()=>deliveryType=v??'none')),
+      ]))),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx,null),child:const Text('Cancel')),FilledButton(onPressed:outId!=null && fielder1Id!=null?()=>Navigator.pop(ctx,{
+        'outId':outId,'fielder1Id':fielder1Id,'fielder2Id':includeFielder2?fielder2Id:null,'completedRuns':completedRuns,'runType':runType,'deliveryType':deliveryType
+      }):null,child:const Text('DONE'))],
+    )));
+    if(result==null || !mounted)return null;
+    final out=activeBatters.firstWhere((p)=>p['id'].toString()==result['outId']);
+    final fielder1=fielding.firstWhere((p)=>p['id'].toString()==result['fielder1Id']);
+    final fielder2IdResult=result['fielder2Id']?.toString();
+    final fielder2=fielder2IdResult==null?null:fielding.firstWhere((p)=>p['id'].toString()==fielder2IdResult);
+    final runs=result['completedRuns'] as int? ?? 0;
+    final runTypeResult=result['runType'].toString();
+    final deliveryTypeResult=result['deliveryType'].toString();
+    var actualRuns=runs;
+    var extra='none';
+    var extras=0;
+    var countsLegal=true;
+    if(deliveryTypeResult!='none'){
+      extra=deliveryTypeResult;
+      extras=runs+1;
+      actualRuns=0;
+      countsLegal=false;
+    }else if(runTypeResult!='none'){
+      extra=runTypeResult;
+      extras=runs;
+      actualRuns=0;
+    }
+    return {
+      'dismissedBatterId':result['outId'],'dismissedBatterName':out['player_name'].toString(),
+      'runs':actualRuns,'extra':extra,'extras':extras,'countsAsLegalBall':countsLegal,
+      'fielderPlayerId':result['fielder1Id'],'fielderName':fielder1['player_name'].toString(),
+      'fielder2PlayerId':fielder2IdResult,'fielder2Name':fielder2?['player_name']?.toString(),
+      'note':'run_out_form|run_type=$runTypeResult|delivery_type=$deliveryTypeResult',
+    };
+  }
+
+  Future<Map<String, dynamic>?> _collectDismissalDetails(String dismissal) async {
+    if(dismissal=='run_out') return _runOutForm();
+    final out=await _selectOutBatter();
+    if(out==null)return null;
+    final details=<String,dynamic>{
+      'dismissedBatterId':out['id'],'dismissedBatterName':out['name'],
+      'runs':0,'extra':'none','extras':0,'countsAsLegalBall':true,
+      'fielderPlayerId':null,'fielderName':null,'fielder2PlayerId':null,'fielder2Name':null,
+      'wicketkeeperPlayerId':null,'wicketkeeperName':null,'note':null,
+    };
+    if(dismissal=='caught' || dismissal=='one_hand_one_bounce'){
+      final fielder=await _selectFielder(title:dismissal=='caught'?'Select Catching Fielder':'Select Fielder');
+      if(fielder==null)return null;
+      details['fielderPlayerId']=fielder['id'];details['fielderName']=fielder['name'];
+    }else if(dismissal=='stumped'){
+      final keeper=await _selectStumpingDetails();
+      if(keeper==null)return null;
+      details['wicketkeeperPlayerId']=keeper['id'];details['wicketkeeperName']=keeper['name'];
+      if(keeper['wide']==true){details['extra']='wide';details['extras']=1;details['countsAsLegalBall']=false;}
+    }else if(dismissal=='hit_wicket'){
+      final delivery=await _selectHitWicketDelivery();
+      if(delivery==null)return null;
+      if(delivery=='wide'){details['extra']='wide';details['extras']=1;details['countsAsLegalBall']=false;}
+    }else if(dismissal=='retired'){
+      details['countsAsLegalBall']=false;
+    }
+    return details;
   }
 
   Future<void> _wicket() async {
-    final dismissal = await _selectWicketType();
-    if (dismissal == null || !mounted) return;
-    // A wicket on a Super Ball uses its own mandatory 1–6 penalty selection.
-    if (_superBall && widget.superBallEnabled) {
-      final deduction = await _selectPenaltyRuns(
-        title: 'Super Ball: Wicket',
-        prompt: 'How many runs should be deducted from the team score?',
-      );
-      if (deduction == null || !mounted) return;
-      await _record(
-        wicket: true,
-        penalty: deduction,
-        wicketType: dismissal,
-        superBallDelivery: true,
-      );
-      return;
+    final dismissal=await _selectWicketType();
+    if(dismissal==null || !mounted)return;
+    final details=await _collectDismissalDetails(dismissal);
+    if(details==null || !mounted)return;
+    final isSuperBallDelivery=_superBall && widget.superBallEnabled;
+    var penalty=0;
+    if(isSuperBallDelivery){
+      final selectedPenalty=await _selectPenaltyRuns(title:'Super Ball: Wicket',prompt:'How many runs should be deducted from the team score?');
+      if(selectedPenalty==null || !mounted)return;
+      penalty=selectedPenalty;
     }
-
-    await _record(wicket: true, wicketType: dismissal, superBallDelivery: false);
+    await _record(
+      runs:details['runs'] as int? ?? 0,
+      extra:details['extra']?.toString() ?? 'none',
+      extras:details['extras'] as int? ?? 0,
+      wicket:true,penalty:penalty,wicketType:dismissal,
+      superBallDelivery:isSuperBallDelivery,
+      dismissedBatterId:details['dismissedBatterId']?.toString(),
+      dismissedBatterName:details['dismissedBatterName']?.toString(),
+      fielderPlayerId:details['fielderPlayerId']?.toString(),fielderName:details['fielderName']?.toString(),
+      fielder2PlayerId:details['fielder2PlayerId']?.toString(),fielder2Name:details['fielder2Name']?.toString(),
+      wicketkeeperPlayerId:details['wicketkeeperPlayerId']?.toString(),wicketkeeperName:details['wicketkeeperName']?.toString(),
+      note:details['note']?.toString(),countsAsLegalBall:details['countsAsLegalBall'] as bool?,
+    );
+    if(_events.isNotEmpty && _events.last['is_wicket']==true && _wickets<_maxWickets) await _selectReplacementForDismissal(_events.last);
   }
 
   Future<void> _outWithPenalty() async {
-    if (!widget.outPenaltyEnabled || _busy) return;
-    final dismissal = await _selectWicketType();
-    if (dismissal == null || !mounted) return;
-    final deduction = await _selectPenaltyRuns(
-      title: 'Out with Penalty',
-      prompt: 'Select 1–6 runs to deduct from the team total.',
-    );
-    if (deduction == null || !mounted) return;
+    if(!widget.outPenaltyEnabled || _busy)return;
+    final dismissal=await _selectWicketType();
+    if(dismissal==null || !mounted)return;
+    final details=await _collectDismissalDetails(dismissal);
+    if(details==null || !mounted)return;
+    final deduction=await _selectPenaltyRuns(title:'Out with Penalty',prompt:'Select 1–6 runs to deduct from the team total.');
+    if(deduction==null || !mounted)return;
     await _record(
-      wicket: true,
-      penalty: deduction,
-      wicketType: dismissal,
-      superBallDelivery: false,
+      runs:details['runs'] as int? ?? 0,extra:details['extra']?.toString() ?? 'none',extras:details['extras'] as int? ?? 0,
+      wicket:true,penalty:deduction,wicketType:dismissal,superBallDelivery:false,
+      dismissedBatterId:details['dismissedBatterId']?.toString(),dismissedBatterName:details['dismissedBatterName']?.toString(),
+      fielderPlayerId:details['fielderPlayerId']?.toString(),fielderName:details['fielderName']?.toString(),
+      fielder2PlayerId:details['fielder2PlayerId']?.toString(),fielder2Name:details['fielder2Name']?.toString(),
+      wicketkeeperPlayerId:details['wicketkeeperPlayerId']?.toString(),wicketkeeperName:details['wicketkeeperName']?.toString(),
+      note:details['note']?.toString(),countsAsLegalBall:details['countsAsLegalBall'] as bool?,
     );
+    if(_events.isNotEmpty && _events.last['is_wicket']==true && _wickets<_maxWickets) await _selectReplacementForDismissal(_events.last);
   }
 
   Future<void> _manualRuns(int amount) async {
@@ -300,17 +877,174 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     await _record(extra: type, extras: amount);
   }
 
+  Future<int?> _selectNumericAmount({required String title,required String prompt}) async {
+    final controller=TextEditingController();
+    final amount=await showDialog<int>(context:context,builder:(ctx)=>AlertDialog(
+      title:Text(title),
+      content:Column(mainAxisSize:MainAxisSize.min,children:[
+        Text(prompt),
+        const SizedBox(height:12),
+        TextField(controller:controller,keyboardType:TextInputType.number,autofocus:true,decoration:const InputDecoration(labelText:'Runs (numeric only)',border:OutlineInputBorder())),
+      ]),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx,null),child:const Text('Cancel')),FilledButton(onPressed:(){
+        final value=int.tryParse(controller.text.trim());
+        if(value==null||value<1){ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(content:Text('Enter a positive numeric value.')));}
+        else Navigator.pop(ctx,value);
+      },child:const Text('Confirm'))],
+    ));
+    controller.dispose();
+    return amount;
+  }
+
+  Future<void> _selectReplacementBowlerForRetiredHurt(Map<String,dynamic> event) async {
+    final dismissedBowlerId=event['bowler_player_id']?.toString()??_bowlerPlayerId;
+    final bowlingSquad=_teamABatting?_teamBSquad:_teamASquad;
+    final available=bowlingSquad.where((p)=>p['id'].toString()!=dismissedBowlerId).toList();
+    if(available.isEmpty){_show('No replacement bowler is available in the bowling squad.');return;}
+    final recentIds=_teamABatting?_teamBRecentIds:_teamARecentIds;
+    final id=await _pickSquadPlayer(available,title:'Select Replacement Bowler',recentIds:recentIds);
+    if(id==null||!mounted)return;
+    final replacement=available.firstWhere((p)=>p['id'].toString()==id);
+    setState(() {_bowlerPlayerId=id;_bowler.text=replacement['player_name'].toString();});
+    await _persistCurrentPlayers(eventId:event['id']?.toString());
+  }
+
+  Future<void> _retiredHurt() async {
+    if(_busy || !_lineupReady)return;
+    final choice=await showDialog<String>(context:context,builder:(ctx)=>AlertDialog(
+      title:const Text('Retired Hurt'),
+      content:const Text('Select who must be replaced. No ball will be counted.'),
+      actions:[
+        TextButton(onPressed:()=>Navigator.pop(ctx,'batter'),child:const Text('Current Batsman')),
+        TextButton(onPressed:()=>Navigator.pop(ctx,'bowler'),child:const Text('Current Bowler')),
+      ],
+    ));
+    if(choice==null || !mounted)return;
+    if(choice=='batter'){
+      final out=await _selectOutBatter();
+      if(out==null || !mounted)return;
+      await _record(wicket:false,superBallDelivery:false,countsAsLegalBall:false,note:'retired_hurt_batter',dismissedBatterId:out['id'].toString(),dismissedBatterName:out['name'].toString(),allowAfterInningsLimit:true);
+      if(_events.isNotEmpty && _events.last['note']=='retired_hurt_batter'){
+        setState(()=>_replacementPending=true);
+        await _selectReplacementForDismissal(_events.last);
+      }
+    }else{
+      await _record(wicket:false,superBallDelivery:false,countsAsLegalBall:false,note:'retired_hurt_bowler',allowAfterInningsLimit:true);
+      if(_events.isNotEmpty && _events.last['note']=='retired_hurt_bowler')await _selectReplacementBowlerForRetiredHurt(_events.last);
+    }
+  }
+
+  Future<void> _abandonMatch() async {
+    if(_busy)return;
+    final confirmed=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+      title:const Text('Abandon Match?'),
+      content:const Text('The match will end as Abandoned / No Result. Both teams will receive 1 point.'),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Continue Match')),TextButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Abandon',style:TextStyle(color:Colors.red)))],
+    ));
+    if(confirmed!=true || !mounted)return;
+    try{
+      await _service.updateMatchStatus(widget.matchId,'abandoned');
+      _show('Match abandoned. Points are divided 1/1.',good:true);
+      if(mounted)Navigator.pop(context);
+    }catch(e){_show('Could not abandon match: $e');}
+  }
+
+  Future<void> _manualAddRuns() async {
+    if(_busy)return;
+    final amount=await _selectNumericAmount(title:'Add Runs',prompt:'Add runs to the team total only. These runs are not credited to a batter.');
+    if(amount==null||!mounted)return;
+    await _record(extras:amount,extra:'none',superBallDelivery:false,countsAsLegalBall:false,note:'manual_add_runs',allowAfterInningsLimit:true);
+  }
+
+  Future<void> _manualPenalty() async {
+    if(_busy)return;
+    final amount=await _selectNumericAmount(title:'Penalty',prompt:'Deduct the entered runs from the team score.');
+    if(amount==null||!mounted)return;
+    await _record(penalty:amount,superBallDelivery:false,countsAsLegalBall:false,note:'manual_penalty',allowAfterInningsLimit:true);
+  }
+
+  Future<void> _openMatchSettings() async {
+    final matchInfo=await _service.getMatch(widget.matchId);
+    var canCorrectToss=true;
+    for(var n=1;n<=widget.inningsPerTeam*2;n++){
+      final events=await _service.getBallEvents(widget.matchId,n,isSuperOver:false);
+      if(events.isNotEmpty){canCorrectToss=false;break;}
+    }
+    final oversController=TextEditingController(text:_oversLimit.toString());
+    final wicketsController=TextEditingController(text:_wicketsLimit.toString());
+    String format=_matchFormat;
+    String tossWinner=(matchInfo['toss_winner_team_id']??widget.teamAId).toString();
+    String tossDecision=(matchInfo['toss_decision']??'bat').toString();
+    String battingFirst=(matchInfo['batting_first_team_id']??(_teamABatting?widget.teamAId:widget.teamBId)).toString();
+    final selected=await showDialog<Map<String,dynamic>>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialogState)=>AlertDialog(
+      title:const Text('Match Settings'),
+      content:SizedBox(width:440,child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
+        DropdownButtonFormField<String>(value:format,decoration:const InputDecoration(labelText:'Match Format'),
+          items:const ['T6','T8','T10','T20','ODI','Test','Other'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v)=>setDialogState(()=>format=v??'Other')),
+        TextField(controller:oversController,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Overs per innings')),
+        TextField(controller:wicketsController,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'All Out Wickets')),
+        const SizedBox(height:12),
+        if(canCorrectToss)...[
+          const Text('Toss Correction (no ball recorded yet)',style:TextStyle(fontWeight:FontWeight.bold)),
+          DropdownButtonFormField<String>(value:tossWinner,decoration:const InputDecoration(labelText:'Toss Winner'),
+            items:[DropdownMenuItem(value:widget.teamAId,child:Text(widget.teamAName)),DropdownMenuItem(value:widget.teamBId,child:Text(widget.teamBName))],onChanged:(v)=>setDialogState(()=>tossWinner=v??widget.teamAId)),
+          DropdownButtonFormField<String>(value:tossDecision,decoration:const InputDecoration(labelText:'Toss Decision'),
+            items:const [DropdownMenuItem(value:'bat',child:Text('Batting')),DropdownMenuItem(value:'bowl',child:Text('Bowling'))],onChanged:(v)=>setDialogState(()=>tossDecision=v??'bat')),
+          DropdownButtonFormField<String>(value:battingFirst,decoration:const InputDecoration(labelText:'Manually Select Batting First'),
+            items:[DropdownMenuItem(value:widget.teamAId,child:Text(widget.teamAName)),DropdownMenuItem(value:widget.teamBId,child:Text(widget.teamBName))],onChanged:(v)=>setDialogState(()=>battingFirst=v??widget.teamAId)),
+        ]else const Text('Toss correction is unavailable because a ball has already been recorded.',style:TextStyle(color:Colors.grey)),
+      ]))),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx,null),child:const Text('Cancel')),FilledButton(onPressed:(){
+        final overs=int.tryParse(oversController.text.trim());
+        final wickets=int.tryParse(wicketsController.text.trim());
+        if(overs==null||overs<1||wickets==null||wickets<1){ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(content:Text('Overs and wickets must be positive numbers.')));}
+        else Navigator.pop(ctx,{'format':format,'overs':overs,'wickets':wickets,'tossWinner':tossWinner,'tossDecision':tossDecision,'battingFirst':battingFirst});
+      },child:const Text('Save Settings'))],
+    )));
+    oversController.dispose();wicketsController.dispose();
+    if(selected==null || !mounted)return;
+    try{
+      await _service.updateMatchSettings(widget.matchId,format:selected['format'].toString(),oversPerInnings:selected['overs'] as int,wicketsLimit:selected['wickets'] as int);
+      if(canCorrectToss){
+        await _service.updateTossCorrection(widget.matchId,tossWinnerTeamId:selected['tossWinner'].toString(),tossDecision:selected['tossDecision'].toString(),battingFirstTeamId:selected['battingFirst'].toString());
+      }
+      final newBattingFirst=selected['battingFirst'].toString()==widget.teamAId;
+      final battingFirstChanged=canCorrectToss && newBattingFirst!=_teamABatting;
+      setState((){
+        _matchFormat=selected['format'].toString();_oversLimit=selected['overs'] as int;_wicketsLimit=selected['wickets'] as int;
+        if(battingFirstChanged){
+          _teamABatting=newBattingFirst;_striker.clear();_nonStriker.clear();_bowler.clear();
+          _strikerPlayerId=null;_nonStrikerPlayerId=null;_bowlerPlayerId=null;_lineupReady=false;_replacementPending=false;
+        }
+      });
+      if(battingFirstChanged)await _chooseOpeningLineup();
+      _show('Match settings updated.',good:true);
+    }catch(e){_show('Could not update match settings: $e');}
+  }
+
   Future<void> _openMoreOptions() async {
     final choice = await showModalBottomSheet<String>(context: context, builder: (context) => SafeArea(child: Wrap(children: [
       ListTile(leading: const Icon(Icons.swap_horiz), title: const Text('Swap strike'), onTap: () => Navigator.pop(context, 'swap')),
       if (widget.superBallEnabled) ListTile(leading: const Icon(Icons.bolt), title: const Text('Toggle Super Ball'), onTap: () => Navigator.pop(context, 'superball')),
-      ListTile(leading: const Icon(Icons.change_circle_outlined), title: const Text('Change innings'), onTap: () => Navigator.pop(context, 'innings')),
-      ListTile(leading: const Icon(Icons.flag), title: const Text('Finish match'), onTap: () => Navigator.pop(context, 'finish')),
+      ListTile(leading: const Icon(Icons.add_circle_outline), title: const Text('Add Runs'), onTap: () => Navigator.pop(context, 'add_runs')),
+      ListTile(leading: const Icon(Icons.remove_circle_outline), title: const Text('Penalty'), onTap: () => Navigator.pop(context, 'penalty')),
+      ListTile(leading: const Icon(Icons.person_off_outlined), title: const Text('Retired Hurt'), onTap: () => Navigator.pop(context, 'retired_hurt')),
+      if (_innings == 2) ListTile(leading: const Icon(Icons.flag_outlined), title: const Text('Change Target'), onTap: () => Navigator.pop(context, 'target')),
+      ListTile(leading: const Icon(Icons.settings), title: const Text('Match Settings'), onTap: () => Navigator.pop(context, 'settings')),
+      ListTile(leading: const Icon(Icons.change_circle_outlined), title: const Text('End Innings'), onTap: () => Navigator.pop(context, 'innings')),
+      ListTile(leading: const Icon(Icons.block, color: Colors.red), title: const Text('Abandon Match'), onTap: () => Navigator.pop(context, 'abandon')),
+      ListTile(leading: const Icon(Icons.flag), title: const Text('Finish Match'), onTap: () => Navigator.pop(context, 'finish')),
     ])));
     if (!mounted || choice == null) return;
-    if (choice == 'swap') { final old = _striker.text; _striker.text = _nonStriker.text; _nonStriker.text = old; setState(() {}); }
+    if (choice == 'swap') { final old = _striker.text; _striker.text = _nonStriker.text; _nonStriker.text = old; final oldId = _strikerPlayerId; _strikerPlayerId = _nonStrikerPlayerId; _nonStrikerPlayerId = oldId; setState(() {}); try{await _persistCurrentPlayers();}catch(e){_show('Could not save strike change: $e');} }
     else if (choice == 'superball') setState(() => _superBall = !_superBall);
+    else if (choice == 'add_runs') await _manualAddRuns();
+    else if (choice == 'penalty') await _manualPenalty();
+    else if (choice == 'retired_hurt') await _retiredHurt();
+    else if (choice == 'target') await _changeTarget();
+    else if (choice == 'settings') await _openMatchSettings();
     else if (choice == 'innings') await _changeInnings();
+    else if (choice == 'abandon') await _abandonMatch();
     else if (choice == 'finish') await _finishMatch();
   }
 
@@ -343,12 +1077,21 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
 
   Future<void> _startSuperOver() async {
     if (_busy || _isSuperOver) return;
+    final finalRegularInnings=widget.inningsPerTeam*2;
+    if(_innings!=finalRegularInnings){_show('Complete all regular innings before starting a Super Over.');return;}
+    final finalInningsEvents=await _service.getBallEvents(widget.matchId,finalRegularInnings,isSuperOver:false);
+    final finalLegalBalls=finalInningsEvents.where((e)=>e['counts_as_legal_ball']==true).length;
+    final finalWickets=finalInningsEvents.where((e)=>e['is_wicket']==true).length;
+    if(!_currentInningsCompleted && finalLegalBalls<_effectiveOversLimit*6 && finalWickets<_maxWickets){_show('End the final regular innings first using End Innings, then start the Super Over.');return;}
     final regularInnings = widget.inningsPerTeam * 2;
     var teamARuns = 0;
     var teamBRuns = 0;
     final battedTeams = <String>{};
+    String? lastRegularBattingTeamId;
     for (var n = 1; n <= regularInnings; n++) {
-      final events = await _service.getBallEvents(widget.matchId, n);
+      final events = await _service.getBallEvents(widget.matchId, n,isSuperOver:false);
+      if(events.isEmpty){_show('Regular innings $n has no recorded events. Complete the match innings before starting a Super Over.');return;}
+      lastRegularBattingTeamId=events.first['batting_team_id']?.toString();
       for (final event in events) {
         final teamId = event['batting_team_id']?.toString();
         if (teamId != null) battedTeams.add(teamId);
@@ -379,132 +1122,181 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
       ),
     );
     if (confirmed != true || !mounted) return;
+    if(lastRegularBattingTeamId==null){
+      final matchInfo=await _service.getMatch(widget.matchId);
+      final firstId=matchInfo['batting_first_team_id']?.toString()??widget.teamAId;
+      lastRegularBattingTeamId=firstId==widget.teamAId?widget.teamBId:widget.teamAId;
+    }
+    try{await _service.updateCurrentInnings(widget.matchId,5,true,superOverFirstBattingTeamId:lastRegularBattingTeamId,clearPlayers:true);}catch(e){_show('Could not start Super Over: $e');return;}
     setState(() {
       _isSuperOver = true;
       _innings = 5;
-      // ICC procedure: the side that batted second in the regular match bats first.
-      _teamABatting = false;
+      _superOverFirstBattingTeamId=lastRegularBattingTeamId;
+      _teamABatting = lastRegularBattingTeamId==widget.teamAId;
       _events = [];
       _superBall = false;
+      _striker.clear();_nonStriker.clear();_bowler.clear();_strikerPlayerId=null;_nonStrikerPlayerId=null;_bowlerPlayerId=null;
+      _lineupReady=false;_replacementPending=false;_lastRecordedEventId=null;
     });
     await _load();
+    if(mounted && _events.isEmpty)await _chooseOpeningLineup();
   }
 
   Future<void> _finishMatch() async {
-    if (_busy) return;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Finish match?'),
-        content: Text(_isSuperOver
-            ? 'This will finish the match using the Super Over result.'
-            : 'This will finish the regular match. If scores are tied, a Super Over must be played first.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Continue scoring')),
-          TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Finish match')),
-        ],
-      ),
-    );
-    if (confirmed != true || !mounted) return;
-    setState(() => _busy = true);
-    try {
-      final regularInnings = widget.inningsPerTeam * 2;
-      var teamARuns = 0;
-      var teamBRuns = 0;
-      final battingTeams = <String>{};
-      for (var n = 1; n <= regularInnings; n++) {
-        final events = await _service.getBallEvents(widget.matchId, n, isSuperOver: false);
-        for (final event in events) {
-          final teamId = event['batting_team_id']?.toString();
-          if (teamId != null && teamId.isNotEmpty) battingTeams.add(teamId);
-          final runs = (event['batter_runs'] as int? ?? 0) +
-              (event['extra_runs'] as int? ?? 0) -
-              (event['penalty_runs'] as int? ?? 0);
-          if (teamId == widget.teamAId) teamARuns += runs;
-          if (teamId == widget.teamBId) teamBRuns += runs;
+    if(_busy||!mounted)return;
+    setState(()=>_busy=true);
+    try{
+      final regularInnings=widget.inningsPerTeam*2;
+      final matchInfo=await _service.getMatch(widget.matchId);
+      var teamARuns=0,teamBRuns=0;
+      final battingTeams=<String>{};
+      for(var n=1;n<=regularInnings;n++){
+        final events=await _service.getBallEvents(widget.matchId,n,isSuperOver:false);
+        for(final event in events){
+          final teamId=event['batting_team_id']?.toString();
+          if(teamId!=null&&teamId.isNotEmpty)battingTeams.add(teamId);
+          final runs=(event['batter_runs'] as int? ??0)+(event['extra_runs'] as int? ??0)-(event['penalty_runs'] as int? ??0);
+          if(teamId==widget.teamAId)teamARuns+=runs;if(teamId==widget.teamBId)teamBRuns+=runs;
         }
       }
-      if (!battingTeams.contains(widget.teamAId) || !battingTeams.contains(widget.teamBId)) {
-        _show('Cannot finish match yet: both teams must have at least one recorded batting innings.');
-        return;
+      if(!battingTeams.contains(widget.teamAId)||!battingTeams.contains(widget.teamBId)){
+        _show('Cannot finish match yet: both teams must have at least one recorded batting innings.');return;
       }
-      if (!_isSuperOver && teamARuns == teamBRuns) {
-        _show('Regular match is tied. Start the Super Over before finishing the match.');
-        return;
+
+      if(_isSuperOver){
+        final roundStart=5+((_innings-5)~/2)*2;
+        if(_innings.isOdd){_show('Both innings of this Super Over round must be completed first.');return;}
+        final first=await _service.getBallEvents(widget.matchId,roundStart,isSuperOver:true);
+        final second=await _service.getBallEvents(widget.matchId,roundStart+1,isSuperOver:true);
+        if(first.isEmpty||second.isEmpty){_show('Both teams must bat in this Super Over round before finishing.');return;}
+        int score(List<Map<String,dynamic>> events)=>events.fold<int>(0,(sum,e)=>sum+(e['batter_runs'] as int? ??0)+(e['extra_runs'] as int? ??0)-(e['penalty_runs'] as int? ??0));
+        final firstRuns=score(first),secondRuns=score(second);
+        final secondLegal=second.where((e)=>e['counts_as_legal_ball']==true).length;
+        final secondWickets=second.where((e)=>e['is_wicket']==true).length;
+        final secondClosed=_currentInningsCompleted||secondLegal>=_effectiveOversLimit*6||secondWickets>=_maxWickets;
+        if(secondRuns<=firstRuns&&!secondClosed){_show('End the second Super Over innings before finishing the match.');return;}
+        if(firstRuns==secondRuns){_show('Super Over is tied. End the round and start the next Super Over round; the match cannot be finalized yet.');return;}
+      }else{
+        if(_innings<regularInnings){
+          if(widget.inningsPerTeam==1&&_innings==2){
+            final firstId=matchInfo['batting_first_team_id']?.toString()??widget.teamAId;
+            final chasingId=firstId==widget.teamAId?widget.teamBId:widget.teamAId;
+            final firstRuns=firstId==widget.teamAId?teamARuns:teamBRuns;
+            final chasingRuns=chasingId==widget.teamAId?teamARuns:teamBRuns;
+            final target=await _service.getTargetCorrection(widget.matchId,2)??(firstRuns+1);
+            if(chasingRuns<target){
+              final closed=_currentInningsCompleted||_legalBalls>=_effectiveOversLimit*6||_wickets>=_maxWickets;
+              if(!closed){_show('Complete or end the second innings before finishing the match.');return;}
+              if(chasingRuns==target-1){_show('Regular match is tied. Start the Super Over before finishing the match.');return;}
+            }
+          }else{
+            _show('Complete all regular innings before finishing the match.');return;
+          }
+        }else{
+          final closed=_currentInningsCompleted||_legalBalls>=_effectiveOversLimit*6||_wickets>=_maxWickets;
+          if(widget.inningsPerTeam==1){
+            final firstId=matchInfo['batting_first_team_id']?.toString()??widget.teamAId;
+            final chasingId=firstId==widget.teamAId?widget.teamBId:widget.teamAId;
+            final firstRuns=firstId==widget.teamAId?teamARuns:teamBRuns;
+            final chasingRuns=chasingId==widget.teamAId?teamARuns:teamBRuns;
+            final target=await _service.getTargetCorrection(widget.matchId,2)??(firstRuns+1);
+            if(chasingRuns<target&&!closed){_show('Complete or end the final innings before finishing the match.');return;}
+            if(chasingRuns==target-1){_show('Regular match is tied. Start the Super Over before finishing the match.');return;}
+          }else{
+            if(!closed){_show('Complete or end the final innings before finishing the match.');return;}
+            if(teamARuns==teamBRuns){_show('Regular match is tied. Start the Super Over before finishing the match.');return;}
+          }
+        }
       }
-      if (_isSuperOver) {
-        // Only the currently active round can decide the match. A round is
-        // complete once both its innings (odd/even pair) have recorded balls.
-        final roundStart = 5 + ((_innings - 5) ~/ 2) * 2;
-        if (_innings.isOdd) {
-          _show('Both innings of this Super Over round must be completed first.');
-          return;
-        }
-        final first = await _service.getBallEvents(widget.matchId, roundStart, isSuperOver: true);
-        final second = await _service.getBallEvents(widget.matchId, roundStart + 1, isSuperOver: true);
-        if (first.isEmpty || second.isEmpty) {
-          _show('Both teams must bat in this Super Over round before finishing.');
-          return;
-        }
-        int score(List<Map<String, dynamic>> events) => events.fold<int>(
-            0, (sum, e) => sum + (e['batter_runs'] as int? ?? 0) +
-                (e['extra_runs'] as int? ?? 0) - (e['penalty_runs'] as int? ?? 0));
-        if (score(first) == score(second)) {
-          _show('Super Over is tied. Start the next Super Over round; the match cannot be finalized yet.');
-          return;
-        }
-      }
-      await _service.updateMatchStatus(widget.matchId, 'completed');
+
+      await _service.updateCurrentInnings(widget.matchId,_innings,_isSuperOver,inningsCompleted:true,superOverFirstBattingTeamId:_superOverFirstBattingTeamId);
+      await _service.updateMatchStatus(widget.matchId,'completed');
       _show('Match marked as completed.');
-      if (mounted) Navigator.pop(context);
-    } catch (e) {
-      _show('Could not finish match: $e');
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
+      if(mounted)Navigator.pop(context);
+    }catch(e){_show('Could not finish match: $e');}
+    finally{if(mounted)setState(()=>_busy=false);}
   }
 
+
   Future<void> _changeInnings() async {
-    if (_busy) return;
-    final maxInnings = widget.inningsPerTeam * 2;
-    if (!_isSuperOver && _innings >= maxInnings) {
-      _show('Maximum $maxInnings innings reached for this match.');
+    if(_busy)return;
+    final maxInnings=widget.inningsPerTeam*2;
+    final inningsClosedByOvers=_legalBalls>=_effectiveOversLimit*6;
+    final inningsClosedByWickets=_wickets>=_maxWickets;
+    var currentClosed=_currentInningsCompleted||inningsClosedByOvers||inningsClosedByWickets;
+
+    if(!_isSuperOver && _innings>=maxInnings){
+      if(!currentClosed){
+        final confirmed=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+          title:const Text('End final innings early?'),
+          content:Text('This final innings has $_oversText overs and $_wickets wickets. End it now?'),
+          actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Keep scoring')),TextButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('End innings'))],
+        ));
+        if(confirmed!=true||!mounted)return;
+      }
+      try{await _service.updateCurrentInnings(widget.matchId,_innings,false,inningsCompleted:true);}catch(e){_show('Could not save innings completion: $e');return;}
+      if(!mounted)return;
+      setState(()=>_currentInningsCompleted=true);
+      _show('Final innings ended. Finish the match or start a Super Over if tied.');
       return;
     }
-    final inningsClosedByOvers = _legalBalls >= _effectiveOversLimit * 6;
-    final inningsClosedByWickets = _wickets >= _maxWickets;
-    if (!inningsClosedByOvers && !inningsClosedByWickets) {
-      final confirmed = await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('End this innings early?'),
-          content: Text('This innings has $_oversText overs and $_wickets wickets. The $_effectiveOversLimit-over limit has not been reached. Continue only if the innings is being ended early.'),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Keep scoring')),
-            TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('End innings')),
-          ],
-        ),
-      );
-      if (confirmed != true || !mounted) return;
-    }
-    setState(() {
-      _innings++;
-      if (_isSuperOver) {
-        // Batting order alternates by round: previous round's second side
-        // bats first, then the other side. In round one, Team B bats first.
-        final round = ((_innings - 5) ~/ 2) + 1;
-        final firstInRoundIsTeamA = round.isEven;
-        final firstInningOfRound = _innings.isOdd;
-        _teamABatting = firstInningOfRound
-            ? firstInRoundIsTeamA
-            : !firstInRoundIsTeamA;
-      } else {
-        _teamABatting = !_teamABatting;
+
+    if(_isSuperOver && !_innings.isOdd){
+      if(!currentClosed){
+        final confirmed=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+          title:const Text('End Super Over innings early?'),
+          content:Text('This Super Over innings has $_oversText overs and $_wickets wickets. End it now?'),
+          actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Keep scoring')),TextButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('End innings'))],
+        ));
+        if(confirmed!=true||!mounted)return;
+        currentClosed=true;
       }
-      _events = [];
-      _superBall = false;
+      final roundStart=_innings-1;
+      final first=await _service.getBallEvents(widget.matchId,roundStart,isSuperOver:true);
+      final second=await _service.getBallEvents(widget.matchId,_innings,isSuperOver:true);
+      if(first.isEmpty||second.isEmpty){_show('Both Super Over innings must have recorded events before the round result can be checked.');return;}
+      int roundRuns(List<Map<String,dynamic>> events)=>events.fold<int>(0,(sum,e)=>sum+(e['batter_runs'] as int? ?? 0)+(e['extra_runs'] as int? ?? 0)-(e['penalty_runs'] as int? ?? 0));
+      if(roundRuns(first)!=roundRuns(second)){
+        try{await _service.updateCurrentInnings(widget.matchId,_innings,true,inningsCompleted:true,superOverFirstBattingTeamId:_superOverFirstBattingTeamId);}catch(e){_show('Could not save Super Over completion: $e');return;}
+        if(!mounted)return;
+        setState(()=>_currentInningsCompleted=true);
+        _show('Super Over winner decided. Finish the match to finalize the result.');
+        return;
+      }
+    }
+
+    if(!currentClosed){
+      final confirmed=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+        title:const Text('End this innings early?'),
+        content:Text('This innings has $_oversText overs and $_wickets wickets. The $_effectiveOversLimit-over limit has not been reached. Continue only if the innings is being ended early.'),
+        actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Keep scoring')),TextButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('End innings'))],
+      ));
+      if(confirmed!=true||!mounted)return;
+    }
+
+    final nextInnings=_innings+1;
+    final nextIsSuperOver=_isSuperOver;
+    var nextTeamABatting=false;
+    if(nextIsSuperOver){
+      final firstTeamId=_superOverFirstBattingTeamId??widget.teamBId;
+      final round=((nextInnings-5)~/2)+1;
+      final firstTeamThisRound=round.isOdd?firstTeamId:(firstTeamId==widget.teamAId?widget.teamBId:widget.teamAId);
+      nextTeamABatting=nextInnings.isOdd?firstTeamThisRound==widget.teamAId:firstTeamThisRound!=widget.teamAId;
+    }else{
+      nextTeamABatting=!_teamABatting;
+    }
+    try{
+      await _service.updateCurrentInnings(widget.matchId,nextInnings,nextIsSuperOver,inningsCompleted:false,superOverFirstBattingTeamId:_superOverFirstBattingTeamId,clearPlayers:true);
+    }catch(e){_show('Could not save innings change: $e');return;}
+    if(!mounted)return;
+    setState(() {
+      _innings=nextInnings;_teamABatting=nextTeamABatting;_events=[];_superBall=false;_currentInningsCompleted=false;
+      _striker.clear();_nonStriker.clear();_bowler.clear();_strikerPlayerId=null;_nonStrikerPlayerId=null;_bowlerPlayerId=null;
+      _lineupReady=false;_replacementPending=false;_lastRecordedEventId=null;
     });
     await _load();
+    if(mounted && _innings==2 && !_isSuperOver)await _refreshTarget();
+    if(mounted && _events.isEmpty)await _chooseOpeningLineup();
   }
 
   @override
@@ -512,7 +1304,15 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     super.initState();
     // Super Ball rules may be enabled for the match, but apply only when the scorer toggles this ball on.
     _superBall = false;
-    _load();
+    _teamABatting = widget.initialTeamABatting;
+    _oversLimit = widget.oversLimit;
+    _wicketsLimit = widget.wicketsLimit;
+    _matchFormat = widget.matchFormat;
+    _innings = widget.initialInnings;
+    _isSuperOver = widget.initialIsSuperOver;
+    _superOverFirstBattingTeamId=widget.superOverFirstBattingTeamId;
+    _currentInningsCompleted=widget.initialInningsCompleted;
+    _prepareLineup();
   }
 
   @override
@@ -536,25 +1336,31 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
             const SizedBox(height: 8),
             Text('$_total / $_wickets', style: const TextStyle(color: Colors.white, fontSize: 36, fontWeight: FontWeight.bold)),
             Text('Overs $_oversText / $_effectiveOversLimit', style: const TextStyle(color: Colors.white, fontSize: 17)),
+            Text('Format $_matchFormat • All Out $_maxWickets',style:const TextStyle(color:Colors.white,fontSize:14)),
+            if(_innings==2 && !_isSuperOver && _targetRuns!=null) Text('Target $_targetRuns • Required ${_targetRuns! > _total ? _targetRuns! - _total : 0}',style:const TextStyle(color:Colors.white,fontSize:17,fontWeight:FontWeight.bold)),
           ]),
         )),
         Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(children: [
-          TextField(controller: _striker, decoration: const InputDecoration(labelText: 'Striker')),
-          TextField(controller: _nonStriker, decoration: InputDecoration(
+          TextField(controller: _striker, readOnly: true, decoration: const InputDecoration(labelText: 'Striker')),
+          TextField(controller: _nonStriker, readOnly: true, decoration: InputDecoration(
             labelText: 'Non-striker',
             helperText: 'Use the swap button to make this batter striker',
             suffixIcon: IconButton(
               tooltip: 'Swap strike',
               icon: const Icon(Icons.swap_horiz, color: Color(0xFF087F5B)),
-              onPressed: _busy ? null : () {
+              onPressed: _busy ? null : () async {
                 final oldStriker = _striker.text;
                 _striker.text = _nonStriker.text;
                 _nonStriker.text = oldStriker;
+                final oldStrikerId = _strikerPlayerId;
+                _strikerPlayerId = _nonStrikerPlayerId;
+                _nonStrikerPlayerId = oldStrikerId;
                 setState(() {});
+                try{await _persistCurrentPlayers();}catch(e){_show('Could not save strike change: $e');}
               },
             ),
           )),
-          TextField(controller: _bowler, decoration: const InputDecoration(labelText: 'Bowler')),
+          TextField(controller: _bowler, readOnly: true, onTap: _selectBowler, decoration: const InputDecoration(labelText: 'Bowler', suffixIcon: Icon(Icons.edit))),
         ]))),
         if (widget.superBallEnabled)
           SwitchListTile(title: const Text('Super Ball'), subtitle: const Text('Runs scored on this ball will be doubled'),
@@ -589,7 +1395,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
                   if (amount != null && mounted) await _manualRuns(amount);
                 }, child: const Text('4 5 6 7')),
               ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: Colors.orange.shade200, foregroundColor: Colors.black),
-                onPressed: _busy || _events.isEmpty ? null : _undoLastBall, child: const Text('Undo')),
+                onPressed: _busy || _matchEventCount==0 ? null : _undoLastBall, child: const Text('Undo')),
               ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: Colors.red.shade700, foregroundColor: Colors.white),
                 onPressed: _busy ? null : _wicket, child: const Text('Out')),
             ]),
@@ -604,7 +1410,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
             IconButton(
               tooltip: 'Undo last ball',
               icon: const Icon(Icons.undo, color: Colors.deepOrange),
-              onPressed: _busy || _events.isEmpty ? null : _undoLastBall,
+              onPressed: _busy || _matchEventCount==0 ? null : _undoLastBall,
             ),
             IconButton(icon: const Icon(Icons.refresh), onPressed: _busy ? null : _load),
           ]),

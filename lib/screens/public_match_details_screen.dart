@@ -34,6 +34,12 @@ class _PublicMatchDetailsScreenState extends State<PublicMatchDetailsScreen> {
   bool _loading = true;
   String? _error;
   List<_InningsScorecard> _innings = [];
+  List<_MvpScore> _mvpScores = [];
+  List<Map<String,dynamic>> _superOverRounds = [];
+  String _manualMotmName = '';
+  int? _targetRuns;
+  bool _targetWasCorrected = false;
+  String _walkoverWinnerName = '';
 
   @override
   void initState() {
@@ -47,10 +53,16 @@ class _PublicMatchDetailsScreenState extends State<PublicMatchDetailsScreen> {
       _error = null;
     });
     try {
+      final matchInfo = await _service.getMatch(widget.matchId);
+      final walkoverWinnerId=matchInfo['walkover_winner_team_id']?.toString();
+      final walkoverWinnerName=matchInfo['result_type']=='walkover'?(walkoverWinnerId==widget.teamAId?widget.teamAName:widget.teamBName):'';
+      final correctedTarget=await _service.getTargetCorrection(widget.matchId,2);
       final result = <_InningsScorecard>[];
+      final allEvents = <Map<String, dynamic>>[];
       for (var number = 1; number <= widget.inningsPerTeam * 2; number++) {
         final events = await _service.getBallEvents(widget.matchId, number);
         if (events.isEmpty) continue;
+        allEvents.addAll(events);
         final battingId = events.first['batting_team_id'].toString();
         final battingName = battingId == widget.teamAId
             ? widget.teamAName
@@ -63,8 +75,42 @@ class _PublicMatchDetailsScreenState extends State<PublicMatchDetailsScreen> {
           events: events,
         ));
       }
+      final superOverRounds=<Map<String,dynamic>>[];
+      for(var roundStart=5;;roundStart+=2){
+        final first=await _service.getBallEvents(widget.matchId,roundStart,isSuperOver:true);
+        if(first.isEmpty)break;
+        final second=await _service.getBallEvents(widget.matchId,roundStart+1,isSuperOver:true);
+        int score(List<Map<String,dynamic>> events)=>events.fold<int>(0,(sum,e)=>sum+(e['batter_runs'] as int? ?? 0)+(e['extra_runs'] as int? ?? 0)-(e['penalty_runs'] as int? ?? 0));
+        int wickets(List<Map<String,dynamic>> events)=>events.where((e)=>e['is_wicket']==true).length;
+        int balls(List<Map<String,dynamic>> events)=>events.where((e)=>e['counts_as_legal_ball']==true).length;
+        final firstTeamId=first.first['batting_team_id'].toString();
+        final secondTeamId=firstTeamId==widget.teamAId?widget.teamBId:widget.teamAId;
+        final firstRuns=score(first),secondRuns=score(second);
+        var label='Second innings pending';
+        if(second.isNotEmpty){
+          if(firstRuns==secondRuns)label='Round tied • next Super Over may follow';
+          else if(firstRuns>secondRuns)label='${firstTeamId==widget.teamAId?widget.teamAName:widget.teamBName} won this round by ${firstRuns-secondRuns} runs';
+          else label='${secondTeamId==widget.teamAId?widget.teamAName:widget.teamBName} won this round by ${2-wickets(second)} wickets';
+        }
+        superOverRounds.add({
+          'round':'Super Over Round ${((roundStart-5)~/2)+1}',
+          'firstTeamName':firstTeamId==widget.teamAId?widget.teamAName:widget.teamBName,
+          'firstScore':'$firstRuns/${wickets(first)} • ${balls(first)~/6}.${balls(first)%6} overs',
+          'secondTeamName':secondTeamId==widget.teamAId?widget.teamAName:widget.teamBName,
+          'secondScore':second.isEmpty?'Not started':'$secondRuns/${wickets(second)} • ${balls(second)~/6}.${balls(second)%6} overs',
+          'result':label,
+        });
+        if(second.isEmpty || firstRuns!=secondRuns)break;
+      }
       if (mounted) setState(() {
         _innings = result;
+        _superOverRounds = superOverRounds;
+        _mvpScores = _calculateMvp(allEvents);
+        _manualMotmName = (matchInfo['motm_player_name'] ?? '').toString().trim();
+        _walkoverWinnerName=walkoverWinnerName;
+        final firstInnings=result.where((i)=>i.number==1).toList();
+        _targetRuns=correctedTarget??(firstInnings.isNotEmpty?firstInnings.first.runs+1:null);
+        _targetWasCorrected=correctedTarget!=null;
         _loading = false;
       });
     } catch (e) {
@@ -73,6 +119,40 @@ class _PublicMatchDetailsScreenState extends State<PublicMatchDetailsScreen> {
         _loading = false;
       });
     }
+  }
+
+  List<_MvpScore> _calculateMvp(List<Map<String, dynamic>> events) {
+    final scores = <String, _MvpScore>{};
+    _MvpScore getPlayer(String? id, String name) {
+      final key = id == null || id.isEmpty ? 'name:$name' : 'id:$id';
+      return scores.putIfAbsent(key, () => _MvpScore(name));
+    }
+    for (final event in events) {
+      final batterName = (event['striker_name'] ?? 'Unknown batter').toString();
+      final batter = getPlayer(event['striker_player_id']?.toString(), batterName);
+      final runs = event['batter_runs'] as int? ?? 0;
+      final extraType = (event['extra_type'] ?? 'none').toString();
+      batter.battingRuns += runs;
+      if (extraType != 'wide' && event['wicket_type'] != 'retired') batter.ballsFaced++;
+      final bowlerName = (event['bowler_name'] ?? 'Unknown bowler').toString();
+      final bowler = getPlayer(event['bowler_player_id']?.toString(), bowlerName);
+      const creditedWickets = {'bowled','caught','lbw','stumped','hit_wicket'};
+      if (event['is_wicket']==true && creditedWickets.contains(event['wicket_type'])) bowler.wickets++;
+      if (event['is_wicket']==true && {'caught','one_hand_one_bounce'}.contains(event['wicket_type'])) {
+        final fielderName=(event['fielder_name'] ?? '').toString();
+        if (fielderName.isNotEmpty) getPlayer(event['fielder_player_id']?.toString(),fielderName).fieldingPoints++;
+      }
+      if (event['is_wicket']==true && event['wicket_type']=='stumped') {
+        final keeperName=(event['wicketkeeper_name'] ?? '').toString();
+        if (keeperName.isNotEmpty) getPlayer(event['wicketkeeper_player_id']?.toString(),keeperName).fieldingPoints++;
+      }
+      if (event['is_wicket']==true && event['wicket_type']=='run_out') {
+        final fielderName=(event['fielder_name'] ?? '').toString();
+        if (fielderName.isNotEmpty) getPlayer(event['fielder_player_id']?.toString(),fielderName).fieldingPoints++;
+      }
+    }
+    final result=scores.values.toList()..sort((a,b)=>b.points.compareTo(a.points));
+    return result.where((p)=>p.points>0).toList();
   }
 
   String _overs(int balls) => '${balls ~/ 6}.${balls % 6}';
@@ -119,10 +199,59 @@ class _PublicMatchDetailsScreenState extends State<PublicMatchDetailsScreen> {
                         ]),
                       ),
                     ),
+                    if(_walkoverWinnerName.isNotEmpty)
+                      Card(child:Padding(padding:const EdgeInsets.all(14),child:Row(children:[
+                        const Icon(Icons.emoji_events,color:Color(0xFF087F5B),size:30),
+                        const SizedBox(width:10),
+                        Expanded(child:Text('$_walkoverWinnerName won by Walkover (W/O). No player statistics or NRR are recorded.',style:const TextStyle(fontWeight:FontWeight.bold))),
+                      ]))),
+                    if (_targetRuns!=null && (_innings.any((i)=>i.number==2) || widget.matchStatus=='live'))
+                      Card(child:Padding(padding:const EdgeInsets.all(14),child:Row(children:[
+                        const Icon(Icons.flag,color:Color(0xFF087F5B)),
+                        const SizedBox(width:10),
+                        Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                          Text('Second Innings Target: $_targetRuns',style:const TextStyle(fontWeight:FontWeight.bold,fontSize:16)),
+                          if(_targetWasCorrected)const Text('Corrected • Old Scoring Mistake',style:TextStyle(color:Colors.grey,fontSize:12)),
+                        ])),
+                      ]))),
+                    if(_superOverRounds.isNotEmpty)
+                      Card(child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                        const Text('Super Over Scorecard',style:TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
+                        const SizedBox(height:8),
+                        for(final round in _superOverRounds)...[
+                          Text(round['round'].toString(),style:const TextStyle(fontWeight:FontWeight.bold,color:Color(0xFF087F5B))),
+                          const SizedBox(height:4),
+                          Text('${round['firstTeamName']}  ${round['firstScore']}'),
+                          Text('${round['secondTeamName']}  ${round['secondScore']}'),
+                          Text(round['result'].toString(),style:const TextStyle(fontSize:12,color:Colors.grey)),
+                          const Divider(),
+                        ],
+                      ]))),
+                    if (_mvpScores.isNotEmpty)
+                      Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('Player of the Match • MVP Points', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                          const SizedBox(height: 6),
+                          Text(_manualMotmName.isNotEmpty
+                              ? 'Player of the Match: $_manualMotmName'
+                              : _mvpScores.length > 1 && _mvpScores[0].points == _mvpScores[1].points
+                                  ? 'MVP points are tied at ${_mvpScores[0].points}; scorer selection is needed.'
+                                  : 'MOTM MVP leader: ${_mvpScores.first.name} (${_mvpScores.first.points} points)',
+                            style: const TextStyle(color: Color(0xFF087F5B), fontWeight: FontWeight.w600)),
+                          const SizedBox(height: 8),
+                          for (final player in _mvpScores.take(3))
+                            ListTile(dense: true, contentPadding: EdgeInsets.zero,
+                              title: Text(player.name),
+                              trailing: Text('${player.points} pts', style: const TextStyle(fontWeight: FontWeight.bold))),
+                          const Text('Provisional points: batting and credited bowling wickets. Wicket-haul bonus stacking still needs the finalized rule.',
+                            style: TextStyle(fontSize: 12, color: Colors.grey)),
+                        ],
+                      ))),
                     if (_innings.isEmpty)
-                      const Card(child: Padding(
-                        padding: EdgeInsets.all(18),
-                        child: Text('No balls have been recorded for this match yet.'),
+                      Card(child: Padding(
+                        padding: const EdgeInsets.all(18),
+                        child: Text(_walkoverWinnerName.isNotEmpty?'No innings or player statistics are recorded for this walkover.':'No balls have been recorded for this match yet.'),
                       )),
                     for (final inning in _innings) ...[
                       Card(
@@ -191,6 +320,24 @@ class _PublicMatchDetailsScreenState extends State<PublicMatchDetailsScreen> {
   }
 }
 
+class _MvpScore {
+  final String name;
+  int battingRuns = 0;
+  int ballsFaced = 0;
+  int wickets = 0;
+  int fieldingPoints = 0;
+  _MvpScore(this.name);
+  int get points {
+    var result = battingRuns >= 10 ? battingRuns ~/ 10 : 0;
+    if (battingRuns >= 10 && ballsFaced > 0 && battingRuns * 100 / ballsFaced >= 130) result++;
+    if (battingRuns >= 100) result += 3;
+    else if (battingRuns >= 50) result++;
+    result += wickets * 2;
+    result += fieldingPoints;
+    return result;
+  }
+}
+
 class _InningsScorecard {
   final int number;
   final String teamName;
@@ -236,7 +383,7 @@ class _InningsScorecard {
       final extraType = (event['extra_type'] ?? 'none').toString();
       final isWicket = event['is_wicket'] == true;
       final teamRuns = batterRuns + extraRuns - penaltyRuns;
-      final legal = !['wide', 'no_ball'].contains(extraType);
+      final legal = event['counts_as_legal_ball'] == true;
 
       runs += teamRuns;
       if (isWicket) wickets++;
@@ -245,7 +392,7 @@ class _InningsScorecard {
 
       final batter = batters.putIfAbsent(striker, () => _BatterScore(striker));
       batter.runs += batterRuns;
-      if (extraType != 'wide') batter.balls++;
+      if (extraType != 'wide' && event['wicket_type'] != 'retired') batter.balls++;
       final note = (event['note'] ?? '').toString();
       if (note == 'boundary_4') batter.fours++;
       if (note == 'boundary_6') batter.sixes++;

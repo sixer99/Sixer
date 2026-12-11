@@ -21,9 +21,12 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
   final _teamService = SupabaseTeamGroupService();
   final _matchService = SupabaseMatchService();
   final _matchName = TextEditingController();
+  final _wicketsLimitController = TextEditingController(text: '10');
   late Future<List<Map<String, dynamic>>> _teams;
   String? _teamA;
   String? _teamB;
+  String _tossWinner = 'A';
+  String _tossDecision = 'bat';
   String _format = 'T10';
   String _matchStage = 'Group';
   int _overs = 10;
@@ -55,6 +58,9 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
       _message('Please select two different teams.');
       return;
     }
+    final wicketsLimit=int.tryParse(_wicketsLimitController.text.trim());
+    if(wicketsLimit==null || wicketsLimit<1){_message('All Out Wickets must be a positive number.');return;}
+    final battingFirstTeamId=(_tossWinner=='A'&&_tossDecision=='bat')||(_tossWinner=='B'&&_tossDecision=='bowl')?_teamA!:_teamB!;
     setState(() => _saving = true);
     try {
       final id = await _matchService.createMatch(
@@ -68,6 +74,10 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
         matchStage: _matchStage,
         superBallEnabled: _superBall,
         outPenaltyEnabled: _outPenalty,
+        tossWinnerTeamId: _tossWinner == 'A' ? _teamA! : _teamB!,
+        tossDecision: _tossDecision,
+        battingFirstTeamId: battingFirstTeamId,
+        wicketsLimit: wicketsLimit,
       );
       final teams = await _teams;
       final teamA = teams.firstWhere((t) => t['teamId'].toString() == _teamA);
@@ -81,8 +91,11 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
         teamBName: teamB['teamName'].toString(),
         oversLimit: _overs,
         inningsPerTeam: _inningsPerTeam,
+        matchFormat: _format,
+        wicketsLimit: wicketsLimit,
         superBallEnabled: _superBall,
         outPenaltyEnabled: _outPenalty,
+        initialTeamABatting: battingFirstTeamId==_teamA,
       )));
     } catch (e) {
       _message('Unable to save match: $e');
@@ -94,6 +107,7 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
   @override
   void dispose() {
     _matchName.dispose();
+    _wicketsLimitController.dispose();
     super.dispose();
   }
 
@@ -171,6 +185,12 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
                     items: const [1,2].map((n) => DropdownMenuItem(value: n, child: Text('$n innings'))).toList(),
                     onChanged: (v) => setState(() => _inningsPerTeam = v!),
                   ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _wicketsLimitController,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(labelText: 'All Out Wickets (default 10)', hintText: 'e.g. 8, 10, 11, 12', border: OutlineInputBorder()),
+                  ),
                 ]),
               )),
               const SizedBox(height: 12),
@@ -194,6 +214,32 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
                       value: t['teamId'].toString(), child: Text(t['teamName'].toString()))).toList(),
                     onChanged: (v) => setState(() => _teamB = v),
                   ),
+                ]),
+              )),
+              const SizedBox(height: 12),
+              Card(child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Text('Toss & Batting First', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    value: _tossWinner,
+                    decoration: const InputDecoration(labelText: 'Toss Winner *', border: OutlineInputBorder()),
+                    items: [
+                      DropdownMenuItem(value: 'A', child: Text('Team A: ${teams.firstWhere((t)=>t['teamId'].toString()==_teamA,orElse:()=>teams.first)['teamName']}')),
+                      DropdownMenuItem(value: 'B', child: Text('Team B: ${teams.firstWhere((t)=>t['teamId'].toString()==_teamB,orElse:()=>teams.last)['teamName']}')),
+                    ],
+                    onChanged: (v) => setState(() => _tossWinner = v ?? 'A'),
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    value: _tossDecision,
+                    decoration: const InputDecoration(labelText: 'Toss Decision *', border: OutlineInputBorder()),
+                    items: const [DropdownMenuItem(value: 'bat', child: Text('Batting')), DropdownMenuItem(value: 'bowl', child: Text('Bowling'))],
+                    onChanged: (v) => setState(() => _tossDecision = v ?? 'bat'),
+                  ),
+                  const SizedBox(height: 8),
+                  Text('Batting first: ${(_tossWinner == 'A' && _tossDecision == 'bat') || (_tossWinner == 'B' && _tossDecision == 'bowl') ? 'Team A' : 'Team B'}', style: const TextStyle(fontWeight: FontWeight.w600)),
                 ]),
               )),
               const SizedBox(height: 12),
