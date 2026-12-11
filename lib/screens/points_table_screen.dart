@@ -40,10 +40,10 @@ class _PointsTableScreenState extends State<PointsTableScreen> {
         for (final team in teams)
           team['teamId'].toString(): {
             'team': team['teamName'].toString(), 'played': 0, 'won': 0, 'lost': 0,
-            'tied': 0, 'points': 0, 'runsFor': 0, 'ballsFor': 0, 'runsAgainst': 0, 'ballsAgainst': 0,
+            'tied': 0, 'nr': 0, 'points': 0, 'runsFor': 0, 'ballsFor': 0, 'runsAgainst': 0, 'ballsAgainst': 0,
           }
       };
-      for (final match in matches.where((m) => m['status'] == 'completed')) {
+      for (final match in matches.where((m) => ['completed', 'abandoned'].contains(m['status']))) {
         final scores = <String, Map<String, int>>{};
         final inningsScores = <int, Map<String, Map<String, int>>>{};
         final inningsPerTeam = match['innings_per_team'] as int? ?? 1;
@@ -159,11 +159,11 @@ class _PointsTableScreenState extends State<PointsTableScreen> {
           onChanged: (v) { if (v != null) { _selectedTournament = v; _load(); } })),
         if (_table.isEmpty) const Expanded(child: Center(child: Text('Add teams to this tournament to build the points table.')))
         else Expanded(child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: SingleChildScrollView(child: DataTable(
-          columns: const [DataColumn(label: Text('Team')), DataColumn(label: Text('P')), DataColumn(label: Text('W')), DataColumn(label: Text('L')), DataColumn(label: Text('T')), DataColumn(label: Text('Pts')), DataColumn(label: Text('NRR'))],
+          columns: const [DataColumn(label: Text('Team')), DataColumn(label: Text('P')), DataColumn(label: Text('W')), DataColumn(label: Text('L')), DataColumn(label: Text('T')), DataColumn(label: Text('NR')), DataColumn(label: Text('Pts')), DataColumn(label: Text('NRR'))],
           rows: [for (final row in _table) DataRow(cells: [
             DataCell(Text(row['team'].toString())), DataCell(Text(row['played'].toString())),
             DataCell(Text(row['won'].toString())), DataCell(Text(row['lost'].toString())),
-            DataCell(Text(row['tied'].toString())), DataCell(Text(row['points'].toString())),
+            DataCell(Text(row['tied'].toString())), DataCell(Text(row['nr'].toString())), DataCell(Text(row['points'].toString())),
             DataCell(Text(_nrr(row))),
           ])],
         )))),
