@@ -90,13 +90,14 @@ class SupabaseMatchService {
     }).eq('id',eventId);
   }
 
-  Future<void> updateCurrentInnings(String matchId,int inningsNumber,bool isSuperOver,{bool inningsCompleted=false,String? superOverFirstBattingTeamId,bool clearSuperOverFirstBattingTeamId=false}) async {
+  Future<void> updateCurrentInnings(String matchId,int inningsNumber,bool isSuperOver,{bool inningsCompleted=false,String? superOverFirstBattingTeamId,bool clearSuperOverFirstBattingTeamId=false,bool clearPlayers=false}) async {
     final values=<String,dynamic>{
       'current_innings':inningsNumber,'current_is_super_over':isSuperOver,'current_innings_completed':inningsCompleted,
       'updated_at':DateTime.now().toUtc().toIso8601String(),
     };
     if(superOverFirstBattingTeamId!=null)values['super_over_first_batting_team_id']=superOverFirstBattingTeamId;
     if(clearSuperOverFirstBattingTeamId)values['super_over_first_batting_team_id']=null;
+    if(clearPlayers){for(final field in ['current_striker_player_id','current_striker_name','current_non_striker_player_id','current_non_striker_name','current_bowler_player_id','current_bowler_name','innings_start_striker_player_id','innings_start_striker_name','innings_start_non_striker_player_id','innings_start_non_striker_name','innings_start_bowler_player_id','innings_start_bowler_name'])values[field]=null;}
     await _client.from('matches').update(values).eq('id',matchId);
   }
 
