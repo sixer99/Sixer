@@ -177,7 +177,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
       pw.Text(widget.tournamentName,style:pw.TextStyle(fontSize:14,fontWeight:pw.FontWeight.bold)),
       pw.Text('$aName vs $bName'),
       pw.Text('Format: ${match['match_format']??'Other'} • Status: ${match['status']??'scheduled'}'),
-      if(targetValue!=null && (secondInningsExists || match['status']=='live'))pw.Text('Second Innings Target: $targetValue${targetCorrection!=null?' (Corrected • Old Scoring Mistake)':''}'),
+      if(targetValue!=null && (secondInningsExists || match['status']=='live'))pw.Text('Second Innings Target: '+targetValue.toString()+(targetCorrection!=null?' (Corrected • Old Scoring Mistake)':'')),
       if(title=='Match Result')pw.Text(resultLabel,style:pw.TextStyle(fontSize:15,fontWeight:pw.FontWeight.bold)),
       pw.SizedBox(height:12),
       pw.TableHelper.fromTextArray(headers:rows.first,data:rows.skip(1).toList()),
