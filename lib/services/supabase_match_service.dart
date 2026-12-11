@@ -97,6 +97,12 @@ class SupabaseMatchService {
     String? bowlerPlayerId,
     String? dismissedBatterPlayerId,
     String? dismissedBatterName,
+    String? fielderPlayerId,
+    String? fielderName,
+    String? fielder2PlayerId,
+    String? fielder2Name,
+    String? wicketkeeperPlayerId,
+    String? wicketkeeperName,
   }) async {
     final row = await _client.from('match_ball_events').insert({
       'match_id': matchId,
@@ -122,6 +128,12 @@ class SupabaseMatchService {
       'bowler_player_id': bowlerPlayerId,
       'dismissed_batter_player_id': dismissedBatterPlayerId,
       'dismissed_batter_name': dismissedBatterName,
+      'fielder_player_id': fielderPlayerId,
+      'fielder_name': fielderName,
+      'fielder2_player_id': fielder2PlayerId,
+      'fielder2_name': fielder2Name,
+      'wicketkeeper_player_id': wicketkeeperPlayerId,
+      'wicketkeeper_name': wicketkeeperName,
     }).select('id').single();
     try {
       await updateMatchStatus(matchId, 'live');
