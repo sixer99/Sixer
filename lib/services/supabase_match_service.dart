@@ -45,8 +45,7 @@ class SupabaseMatchService {
   Future<void> saveTargetCorrection(String matchId,int inningsNumber,int targetRuns) async {
     await _client.from('match_target_corrections').upsert({
       'match_id':matchId,'innings_number':inningsNumber,'target_runs':targetRuns,
-      'reason':'Old Scoring Mistake','updated_by':_client.auth.currentUser?.id,
-      'updated_at':DateTime.now().toUtc().toIso8601String(),
+      'reason':'Old Scoring Mistake','updated_at':DateTime.now().toUtc().toIso8601String(),
     },onConflict:'match_id,innings_number');
   }
 
