@@ -92,16 +92,24 @@ class _PointsTableScreenState extends State<PointsTableScreen> {
           }
         }
         final superOverScores = <String, int>{};
-        for (final superInnings in [5, 6]) {
-          final events = await _matchService.getBallEvents(
-            match['id'].toString(), superInnings, isSuperOver: true);
-          for (final event in events) {
-            final teamId = event['batting_team_id'].toString();
-            final runs = (event['batter_runs'] as int? ?? 0) +
-                (event['extra_runs'] as int? ?? 0) -
-                (event['penalty_runs'] as int? ?? 0);
-            superOverScores[teamId] = (superOverScores[teamId] ?? 0) + runs;
-          }
+        // Evaluate each Super Over round independently; only the first round
+        // that breaks the tie decides the match. Super Over totals do not enter NRR.
+        for (var roundStart = 5; ; roundStart += 2) {
+          final first = await _matchService.getBallEvents(
+            match['id'].toString(), roundStart, isSuperOver: true);
+          final second = await _matchService.getBallEvents(
+            match['id'].toString(), roundStart + 1, isSuperOver: true);
+          if (first.isEmpty || second.isEmpty) break;
+          int roundScore(List<Map<String, dynamic>> events) => events.fold<int>(
+              0, (sum, event) => sum + (event['batter_runs'] as int? ?? 0) +
+                  (event['extra_runs'] as int? ?? 0) - (event['penalty_runs'] as int? ?? 0));
+          final firstTeam = first.first['batting_team_id'].toString();
+          final secondTeam = second.first['batting_team_id'].toString();
+          final firstRuns = roundScore(first);
+          final secondRuns = roundScore(second);
+          superOverScores[firstTeam] = firstRuns;
+          superOverScores[secondTeam] = secondRuns;
+          if (firstRuns != secondRuns) break;
         }
         final a = match['team_a_id'].toString();
         final b = match['team_b_id'].toString();
