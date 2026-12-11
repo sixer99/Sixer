@@ -61,7 +61,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
     final innings=<Map<String,dynamic>>[];
     final ballRows=<List<String>>[];
     final partnershipRows=<List<String>>[];
-    final partnershipPlayerKeys=<List<List<String>>>[];
+    final partnershipPlayerKeys=<List<String>>[];
     final fieldingStats=<String,int>{};
     final fieldingCounts=<String,Map<String,int>>{};
     final playerNames=<String,String>{};
