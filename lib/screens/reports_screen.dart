@@ -376,6 +376,44 @@ class _ReportsScreenState extends State<ReportsScreen> {
     await _saveExcel(Uint8List.fromList(bytes),'Tournament_Results_${_safeName(widget.tournamentName)}');
   }
 
+  Future<void> _exportTournamentResultsPdf() async {
+    final rows=<List<String>>[['Match','Team A','Score A','Team B','Score B','Format','Stage','Status']];
+    for(final match in _matchList){
+      final data=await _matchData(match);final totals=data['teamTotals'] as Map<String,Map<String,int>>;
+      final a=totals[match['team_a_id'].toString()]??{'runs':0,'wickets':0};
+      final b=totals[match['team_b_id'].toString()]??{'runs':0,'wickets':0};
+      rows.add([(match['match_name']??'Match').toString(),_teamNames[match['team_a_id'].toString()]??'Team A','${a['runs']}/${a['wickets']}',_teamNames[match['team_b_id'].toString()]??'Team B','${b['runs']}/${b['wickets']}',(match['match_format']??'Other').toString(),(match['match_stage']??'Group').toString(),(match['status']??'scheduled').toString()]);
+    }
+    final doc=pw.Document();doc.addPage(pw.MultiPage(pageFormat:PdfPageFormat.a4,build:(ctx)=>[
+      pw.Header(level:0,child:pw.Text('Tournament Results')),pw.Text(widget.tournamentName),
+      pw.TableHelper.fromTextArray(headers:rows.first,data:rows.skip(1).toList()),
+    ]));
+    await _savePdf(doc,'Tournament_Results_${_safeName(widget.tournamentName)}');
+  }
+
+  Future<void> _exportTeamWisePdf() async {
+    final table=await _buildPointsTable();
+    final rows=<List<String>>[['Team','Played','Won','Lost','Tied','No Result','Points','NRR']];
+    for(final r in table){rows.add([r['team'].toString(),r['played'].toString(),r['won'].toString(),r['lost'].toString(),r['tied'].toString(),r['nr'].toString(),r['points'].toString(),(r['nrr'] as double).toStringAsFixed(2)]);}
+    final doc=pw.Document();doc.addPage(pw.MultiPage(pageFormat:PdfPageFormat.a4,build:(ctx)=>[
+      pw.Header(level:0,child:pw.Text('Team-wise Tournament Report')),pw.Text(widget.tournamentName),
+      pw.TableHelper.fromTextArray(headers:rows.first,data:rows.skip(1).toList()),
+    ]));
+    await _savePdf(doc,'Team_Wise_${_safeName(widget.tournamentName)}');
+  }
+
+  Future<void> _exportMvpBreakdownPdf() async {
+    final mvp=await _buildMvpRows();
+    final rows=<List<String>>[['Player','Runs','Balls','Wickets','Fielding','Batting Pts','Bowling Pts','Provisional Total']];
+    for(final p in mvp){rows.add([p['name'].toString(),p['runs'].toString(),p['balls'].toString(),p['wickets'].toString(),p['fielding'].toString(),p['battingPoints'].toString(),p['bowlingPoints'].toString(),p['total'].toString()]);}
+    final doc=pw.Document();doc.addPage(pw.MultiPage(pageFormat:PdfPageFormat.a4,build:(ctx)=>[
+      pw.Header(level:0,child:pw.Text('Tournament MVP Breakdown')),pw.Text(widget.tournamentName),
+      pw.Text('Provisional totals exclude wicket-haul bonus stacking, which is not specified in the finalized rules.'),
+      pw.TableHelper.fromTextArray(headers:rows.first,data:rows.skip(1).toList()),
+    ]));
+    await _savePdf(doc,'MVP_Breakdown_${_safeName(widget.tournamentName)}');
+  }
+
   Future<void> _exportTournamentPdf() async {
     final rows=<List<String>>[['Match','Team A','Score A','Team B','Score B','Status']];
     for(final match in _matchList){
@@ -476,13 +514,16 @@ class _ReportsScreenState extends State<ReportsScreen> {
         Wrap(spacing:8,runSpacing:8,children:[
           _exportButton('Complete Tournament Report PDF',Icons.description,_exportTournamentPdf),
           _exportButton('Tournament Results Excel',Icons.table_chart,_exportTournamentResultsExcel),
+          _exportButton('Tournament Results PDF',Icons.picture_as_pdf,_exportTournamentResultsPdf),
           _exportButton('Points Table PDF',Icons.picture_as_pdf,_exportPointsTablePdf),
           _exportButton('Points Table Excel',Icons.table_chart,_exportPointsTableExcel),
           _exportButton('Player Stats Excel',Icons.person_search,_exportPlayerStatsExcel),
           _exportButton('Player Report PDF',Icons.picture_as_pdf,_exportPlayerStatsPdf),
           _exportButton('Fixtures Schedule PDF',Icons.calendar_month,_exportFixturesPdf),
           _exportButton('Team-wise Excel',Icons.groups,_exportTeamWiseExcel),
+          _exportButton('Team-wise PDF',Icons.picture_as_pdf,_exportTeamWisePdf),
           _exportButton('Tournament MVP Breakdown Excel',Icons.emoji_events,_exportMvpBreakdownExcel),
+          _exportButton('Tournament MVP Breakdown PDF',Icons.picture_as_pdf,_exportMvpBreakdownPdf),
         ]),
       ]))),
       const SizedBox(height:12),
