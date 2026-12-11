@@ -5,6 +5,7 @@ import '../services/supabase_tournament_service.dart';
 import 'manage_teams_screen.dart';
 import 'manage_groups_screen.dart';
 import 'create_match_screen.dart';
+import 'reports_screen.dart';
 
 class TournamentListScreen extends StatefulWidget {
   const TournamentListScreen({super.key});
@@ -287,6 +288,24 @@ class TournamentDetailsScreen extends StatelessWidget {
                 onPressed: () => _openManageGroups(context),
                 icon: const Icon(Icons.account_tree),
                 label: const Text('Manage Groups'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF3859A6),
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ReportsScreen(
+                  tournamentId: tournament['tournamentId'].toString(),
+                  tournamentName: tournament['tournamentName'].toString(),
+                ))),
+                icon: const Icon(Icons.analytics),
+                label: const Text('Reports & Downloads'),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFF3859A6),
                   foregroundColor: Colors.white,
