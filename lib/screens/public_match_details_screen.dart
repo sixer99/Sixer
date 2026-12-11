@@ -35,6 +35,7 @@ class _PublicMatchDetailsScreenState extends State<PublicMatchDetailsScreen> {
   String? _error;
   List<_InningsScorecard> _innings = [];
   List<_MvpScore> _mvpScores = [];
+  String _manualMotmName = '';
 
   @override
   void initState() {
@@ -48,6 +49,7 @@ class _PublicMatchDetailsScreenState extends State<PublicMatchDetailsScreen> {
       _error = null;
     });
     try {
+      final matchInfo = await _service.getMatch(widget.matchId);
       final result = <_InningsScorecard>[];
       final allEvents = <Map<String, dynamic>>[];
       for (var number = 1; number <= widget.inningsPerTeam * 2; number++) {
@@ -69,6 +71,7 @@ class _PublicMatchDetailsScreenState extends State<PublicMatchDetailsScreen> {
       if (mounted) setState(() {
         _innings = result;
         _mvpScores = _calculateMvp(allEvents);
+        _manualMotmName = (matchInfo['motm_player_name'] ?? '').toString().trim();
         _loading = false;
       });
     } catch (e) {
@@ -163,9 +166,11 @@ class _PublicMatchDetailsScreenState extends State<PublicMatchDetailsScreen> {
                         children: [
                           const Text('Player of the Match • MVP Points', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                           const SizedBox(height: 6),
-                          Text(_mvpScores.length > 1 && _mvpScores[0].points == _mvpScores[1].points
-                              ? 'MVP points are tied at ${_mvpScores[0].points}; scorer selection is needed.'
-                              : 'Leading MVP: ${_mvpScores.first.name} (${_mvpScores.first.points} points)',
+                          Text(_manualMotmName.isNotEmpty
+                              ? 'Player of the Match: $_manualMotmName'
+                              : _mvpScores.length > 1 && _mvpScores[0].points == _mvpScores[1].points
+                                  ? 'MVP points are tied at ${_mvpScores[0].points}; scorer selection is needed.'
+                                  : 'MOTM MVP leader: ${_mvpScores.first.name} (${_mvpScores.first.points} points)',
                             style: const TextStyle(color: Color(0xFF087F5B), fontWeight: FontWeight.w600)),
                           const SizedBox(height: 8),
                           for (final player in _mvpScores.take(3))
