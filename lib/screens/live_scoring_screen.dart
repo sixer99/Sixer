@@ -1032,6 +1032,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
           return;
         }
       }
+      await _service.updateCurrentInnings(widget.matchId,_innings,_isSuperOver,inningsCompleted:true,superOverFirstBattingTeamId:_superOverFirstBattingTeamId);
       await _service.updateMatchStatus(widget.matchId, 'completed');
       _show('Match marked as completed.');
       if (mounted) Navigator.pop(context);
