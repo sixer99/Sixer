@@ -344,7 +344,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Start Super Over?'),
-        content: const Text('Regular match is tied. Team A will bat first for one over. Super Over stats and NRR are kept separate.'),
+        content: const Text('Regular match is tied. The team that batted second in the regular match bats first in this Super Over. Super Over stats and NRR are kept separate.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
           TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Start')),
@@ -355,7 +355,8 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     setState(() {
       _isSuperOver = true;
       _innings = 5;
-      _teamABatting = true;
+      // ICC procedure: the side that batted second in the regular match bats first.
+      _teamABatting = false;
       _events = [];
       _superBall = false;
     });
@@ -405,17 +406,24 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
         return;
       }
       if (_isSuperOver) {
-        final first = await _service.getBallEvents(widget.matchId, 5, isSuperOver: true);
-        final second = await _service.getBallEvents(widget.matchId, 6, isSuperOver: true);
+        // Only the currently active round can decide the match. A round is
+        // complete once both its innings (odd/even pair) have recorded balls.
+        final roundStart = 5 + ((_innings - 5) ~/ 2) * 2;
+        if (_innings.isOdd) {
+          _show('Both innings of this Super Over round must be completed first.');
+          return;
+        }
+        final first = await _service.getBallEvents(widget.matchId, roundStart, isSuperOver: true);
+        final second = await _service.getBallEvents(widget.matchId, roundStart + 1, isSuperOver: true);
         if (first.isEmpty || second.isEmpty) {
-          _show('Both teams must bat in the Super Over before finishing.');
+          _show('Both teams must bat in this Super Over round before finishing.');
           return;
         }
         int score(List<Map<String, dynamic>> events) => events.fold<int>(
             0, (sum, e) => sum + (e['batter_runs'] as int? ?? 0) +
                 (e['extra_runs'] as int? ?? 0) - (e['penalty_runs'] as int? ?? 0));
         if (score(first) == score(second)) {
-          _show('Super Over is tied. Another tie-break Super Over is required; match cannot be finalized yet.');
+          _show('Super Over is tied. Start the next Super Over round; the match cannot be finalized yet.');
           return;
         }
       }
@@ -431,9 +439,9 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
 
   Future<void> _changeInnings() async {
     if (_busy) return;
-    final maxInnings = _isSuperOver ? 6 : widget.inningsPerTeam * 2;
-    if (_innings >= maxInnings) {
-      _show(_isSuperOver ? 'Both Super Over innings are complete.' : 'Maximum $maxInnings innings reached for this match.');
+    final maxInnings = widget.inningsPerTeam * 2;
+    if (!_isSuperOver && _innings >= maxInnings) {
+      _show('Maximum $maxInnings innings reached for this match.');
       return;
     }
     final inningsClosedByOvers = _legalBalls >= _effectiveOversLimit * 6;
@@ -454,7 +462,18 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     }
     setState(() {
       _innings++;
-      _teamABatting = !_teamABatting;
+      if (_isSuperOver) {
+        // Batting order alternates by round: previous round's second side
+        // bats first, then the other side. In round one, Team B bats first.
+        final round = ((_innings - 5) ~/ 2) + 1;
+        final firstInRoundIsTeamA = round.isEven;
+        final firstInningOfRound = _innings.isOdd;
+        _teamABatting = firstInningOfRound
+            ? firstInRoundIsTeamA
+            : !firstInRoundIsTeamA;
+      } else {
+        _teamABatting = !_teamABatting;
+      }
       _events = [];
       _superBall = false;
     });
