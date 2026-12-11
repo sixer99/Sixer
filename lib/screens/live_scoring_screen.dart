@@ -359,9 +359,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     setState(() => _busy = true);
     try {
       final data = await _service.getBallEvents(widget.matchId, _innings, isSuperOver: _isSuperOver);
-      _lastRecordedEventId=recordedEventId;
       if (mounted) setState(() => _events = data);
-      try{await _persistCurrentPlayers(eventId:recordedEventId);}catch(e){_show('Ball recorded, but current player state could not be saved: $e');}
     } catch (e) {
       _show('Unable to load score: $e');
     } finally {
@@ -455,6 +453,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
         countsAsLegalBall: countsAsLegalBall,
       );
       final data = await _service.getBallEvents(widget.matchId, _innings, isSuperOver: _isSuperOver);
+      _lastRecordedEventId=recordedEventId;
       if (mounted && wicket && _wickets < _maxWickets) setState(() => _replacementPending = true);
       final isLegalDelivery = countsAsLegalBall ?? !['wide', 'no_ball'].contains(extra);
       // Score multipliers affect the team total, not physical strike rotation. Wide/No-ball base extras are not completed runs.
@@ -473,6 +472,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
         _nonStrikerPlayerId = oldStrikerId;
       }
       if (mounted) setState(() => _events = data);
+      try{await _persistCurrentPlayers(eventId:recordedEventId);}catch(e){_show('Ball recorded, but current player state could not be saved: $e');}
     } catch (e) {
       _show('Could not record ball: $e');
     } finally {
