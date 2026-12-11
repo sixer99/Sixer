@@ -55,6 +55,21 @@ class _LiveMatchesScreenState extends State<LiveMatchesScreen> {
     }
   }
 
+  Future<void> _cancelScheduledMatch(Map<String,dynamic> match) async {
+    final confirmed=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+      title:const Text('Cancel scheduled match?'),
+      content:Text('Cancel ${_teamNames[match['team_a_id'].toString()]??'Team A'} vs ${_teamNames[match['team_b_id'].toString()]??'Team B'}? The match will be marked No Result and each team will receive 1 point.'),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Keep Match')),TextButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Cancel Match',style:TextStyle(color:Colors.red)))],
+    ));
+    if(confirmed!=true || !mounted)return;
+    try{
+      await _matchService.cancelScheduledMatch(match['id'].toString());
+      if(!mounted)return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Match cancelled; points will be divided 1/1.'),backgroundColor:Colors.green));
+      await _load();
+    }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Could not cancel match: $e'),backgroundColor:Colors.red));}
+  }
+
   Future<void> _openMatch(Map<String, dynamic> match) async {
     final teamAId = match['team_a_id'].toString();
     final teamBId = match['team_b_id'].toString();
@@ -188,7 +203,12 @@ class _LiveMatchesScreenState extends State<LiveMatchesScreen> {
                                   title: Text("${_teamNames[a] ?? 'Team A'} vs ${_teamNames[b] ?? 'Team B'}",
                                     style: const TextStyle(fontWeight: FontWeight.bold)),
                                   subtitle: Text('${match['status'] == 'live' ? 'LIVE' : 'SCHEDULED'} • ${match['match_format']} • ${match['overs_per_innings']} overs'),
-                                  trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+                                  trailing: widget.readOnly
+                                    ? const Icon(Icons.arrow_forward_ios,size:16)
+                                    : Row(mainAxisSize:MainAxisSize.min,children:[
+                                        if(match['status']=='scheduled')IconButton(tooltip:'Cancel Match',icon:const Icon(Icons.event_busy,color:Colors.red),onPressed:()=>_cancelScheduledMatch(match)),
+                                        const Icon(Icons.arrow_forward_ios,size:16),
+                                      ]),
                                   onTap: () => _openMatch(match),
                                 ));
                               },
