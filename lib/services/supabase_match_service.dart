@@ -36,6 +36,20 @@ class SupabaseMatchService {
     }).eq('id', matchId);
   }
 
+  Future<int?> getTargetCorrection(String matchId,int inningsNumber) async {
+    final row=await _client.from('match_target_corrections').select('target_runs')
+      .eq('match_id',matchId).eq('innings_number',inningsNumber).maybeSingle();
+    return row==null?null:row['target_runs'] as int?;
+  }
+
+  Future<void> saveTargetCorrection(String matchId,int inningsNumber,int targetRuns) async {
+    await _client.from('match_target_corrections').upsert({
+      'match_id':matchId,'innings_number':inningsNumber,'target_runs':targetRuns,
+      'reason':'Old Scoring Mistake','updated_by':_client.auth.currentUser?.id,
+      'updated_at':DateTime.now().toUtc().toIso8601String(),
+    },onConflict:'match_id,innings_number');
+  }
+
   Future<void> updateMatchSettings(String matchId,{required String format,required int oversPerInnings,required int wicketsLimit}) async {
     await _client.from('matches').update({
       'match_format':format,'overs_per_innings':oversPerInnings,'wickets_limit':wicketsLimit,
