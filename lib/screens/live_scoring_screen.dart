@@ -434,7 +434,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     if (outId==null || !mounted) return;
     final outPlayer = (_teamABatting ? _teamASquad : _teamBSquad).firstWhere((p)=>p['id'].toString()==outId);
     await _record(wicket: true, penalty: deduction, wicketType: dismissal, superBallDelivery: false, dismissedBatterId: outId, dismissedBatterName: outPlayer['player_name'].toString());
-    if (_events.isNotEmpty && _events.last['is_wicket']==true) await _selectReplacementForDismissal(_events.last);
+    if (_events.isNotEmpty && _events.last['is_wicket']==true && _wickets < _maxWickets) await _selectReplacementForDismissal(_events.last);
   }
 
   Future<void> _manualRuns(int amount) async {
