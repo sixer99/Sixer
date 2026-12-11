@@ -24,6 +24,8 @@ class SupabaseMatchService {
     bool superBallEnabled = false,
     bool outPenaltyEnabled = false,
     String matchStage = 'Group',
+    String? tossWinnerTeamId,
+    String? tossDecision,
   }) async {
     final userId = _client.auth.currentUser?.id;
     if (userId == null) {
@@ -41,6 +43,8 @@ class SupabaseMatchService {
       'innings_per_team': inningsPerTeam,
       'super_ball_enabled': superBallEnabled,
       'out_penalty_enabled': outPenaltyEnabled,
+      'toss_winner_team_id': tossWinnerTeamId,
+      'toss_decision': tossDecision,
     }).select('id').single();
     return row['id'].toString();
   }
