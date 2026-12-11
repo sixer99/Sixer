@@ -609,8 +609,9 @@ class _ReportsScreenState extends State<ReportsScreen> {
       int score(List<Map<String,dynamic>> events)=>events.fold<int>(0,(sum,e)=>sum+(e['batter_runs'] as int? ?? 0)+(e['extra_runs'] as int? ?? 0)-(e['penalty_runs'] as int? ?? 0));
       final firstRuns=score(first),secondRuns=score(second);
       if(firstRuns!=secondRuns){
-        final winnerId=firstRuns>secondRuns?first.first['batting_team_id'].toString():second.first['batting_team_id'].toString();
-        return '${winnerId==teamAId?teamAName:teamBName} won in Super Over';
+        if(firstRuns>secondRuns){final winnerId=first.first['batting_team_id'].toString();return '${winnerId==teamAId?teamAName:teamBName} won in Super Over by ${firstRuns-secondRuns} runs';}
+        final winnerId=second.first['batting_team_id'].toString();final secondWickets=second.where((e)=>e['is_wicket']==true).length;
+        return '${winnerId==teamAId?teamAName:teamBName} won in Super Over by ${2-secondWickets} wickets';
       }
     }
     return 'Match tied';
