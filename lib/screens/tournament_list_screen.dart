@@ -276,7 +276,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
           if(snapshot.hasError)return const Text('Unable to verify permissions. Try refreshing.');
           final role=snapshot.data;
           final canManage=role=='super_admin'||role=='tournament_organizer';
-          final canScore=canManage||role=='scorer';
+          final canScore=role=='super_admin'||role=='scorer';
           return Column(children:[
             if(canScore)...[
               _actionButton(label:'Create Match',icon:Icons.sports_cricket,onPressed:()=>_openCreateMatch(context)),
