@@ -302,9 +302,9 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     }
   }
 
-  void _show(String message) {
+  void _show(String message,{bool good=false}) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message),backgroundColor:good?Colors.green:Colors.red));
   }
 
   Future<void> _record({int runs = 0, String extra = 'none', int extras = 0,
