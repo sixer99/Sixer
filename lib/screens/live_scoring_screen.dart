@@ -53,6 +53,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
   String? _bowlerPlayerId;
   bool _lineupReady = false;
   bool _replacementPending = false;
+  int? _targetRuns;
   List<Map<String, dynamic>> _events = [];
   int _innings = 1;
   bool _teamABatting = true;
@@ -125,6 +126,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
       setState(() { _teamASquad = squads[0]; _teamBSquad = squads[1]; });
       await _load();
       if (!mounted) return;
+      if (_innings==2 && !_isSuperOver) await _refreshTarget();
       if (_events.isEmpty) {
         await _chooseOpeningLineup();
       } else {
@@ -144,6 +146,42 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     } catch (e) {
       _show('Unable to load team squads: $e');
     }
+  }
+
+  Future<void> _refreshTarget() async {
+    if(_isSuperOver || _innings!=2)return;
+    final first=await _service.getBallEvents(widget.matchId,1,isSuperOver:false);
+    final firstRuns=first.fold<int>(0,(sum,e)=>sum+(e['batter_runs'] as int? ?? 0)+(e['extra_runs'] as int? ?? 0)-(e['penalty_runs'] as int? ?? 0));
+    final correction=await _service.getTargetCorrection(widget.matchId,2);
+    if(mounted)setState(()=>_targetRuns=correction??firstRuns+1);
+  }
+
+  Future<void> _changeTarget() async {
+    if(_innings!=2 || _isSuperOver){_show('Change Target is available only in the second innings.');return;}
+    if(_targetRuns==null)await _refreshTarget();
+    final controller=TextEditingController(text:(_targetRuns??1).toString());
+    final target=await showDialog<int>(context:context,builder:(ctx)=>AlertDialog(
+      title:const Text('Change Target'),
+      content:Column(mainAxisSize:MainAxisSize.min,children:[
+        Text('Current target: ${_targetRuns??'Not set'}'),
+        const SizedBox(height:8),
+        TextField(controller:controller,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'New Target (numeric)')),
+        const SizedBox(height:8),
+        const Text('Reason will be saved automatically as “Old Scoring Mistake”.',style:TextStyle(color:Colors.grey,fontSize:12)),
+      ]),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx,null),child:const Text('Cancel')),FilledButton(onPressed:(){
+        final value=int.tryParse(controller.text.trim());
+        if(value==null||value<1){ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(content:Text('Target must be a positive number.')));}
+        else Navigator.pop(ctx,value);
+      },child:const Text('Save Target'))],
+    ));
+    controller.dispose();
+    if(target==null||!mounted)return;
+    try{
+      await _service.saveTargetCorrection(widget.matchId,2,target);
+      setState(()=>_targetRuns=target);
+      _show('Target corrected. Reason: Old Scoring Mistake.',good:true);
+    }catch(e){_show('Could not change target: $e');}
   }
 
   Future<void> _chooseOpeningLineup() async {
@@ -978,6 +1016,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
       _superBall = false;
     });
     await _load();
+    if (mounted && _innings==2 && !_isSuperOver) await _refreshTarget();
     if (mounted && _events.isEmpty) await _chooseOpeningLineup();
   }
 
@@ -1016,6 +1055,8 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
             const SizedBox(height: 8),
             Text('$_total / $_wickets', style: const TextStyle(color: Colors.white, fontSize: 36, fontWeight: FontWeight.bold)),
             Text('Overs $_oversText / $_effectiveOversLimit', style: const TextStyle(color: Colors.white, fontSize: 17)),
+            Text('Format $_matchFormat • All Out $_maxWickets',style:const TextStyle(color:Colors.white,fontSize:14)),
+            if(_innings==2 && !_isSuperOver && _targetRuns!=null) Text('Target $_targetRuns • Required ${_targetRuns! > _total ? _targetRuns! - _total : 0}',style:const TextStyle(color:Colors.white,fontSize:17,fontWeight:FontWeight.bold)),
           ]),
         )),
         Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(children: [
