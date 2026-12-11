@@ -281,8 +281,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
         rows[b]!['runsFor']+=bScore['runs']!;rows[b]!['ballsFor']+=bBalls;
         rows[b]!['runsAgainst']+=aScore['runs']!;rows[b]!['ballsAgainst']+=aBalls;
       }
-      var winnerId = aScore['runs']! > bScore['runs']! ? a : aScore['runs']! < bScore['runs']! ? b : null;
-      if((match['innings_per_team'] as int? ?? 1)==1){
+      var winnerId = match['result_type']=='walkover' ? match['walkover_winner_team_id']?.toString() : aScore['runs']! > bScore['runs']! ? a : aScore['runs']! < bScore['runs']! ? b : null;
+      if(match['result_type']!='walkover' && (match['innings_per_team'] as int? ?? 1)==1){
         final correctedTarget=await _matches.getTargetCorrection(match['id'].toString(),2);
         if(correctedTarget!=null){
           final secondEvents=await _matches.getBallEvents(match['id'].toString(),2,isSuperOver:false);
