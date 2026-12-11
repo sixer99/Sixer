@@ -4,6 +4,7 @@ import '../services/supabase_match_service.dart';
 import '../services/supabase_team_group_service.dart';
 import 'public_match_details_screen.dart';
 import 'live_scoring_screen.dart';
+import 'reports_screen.dart';
 
 class MatchResultsScreen extends StatefulWidget {
   final bool readOnly;
@@ -178,7 +179,15 @@ class _MatchResultsScreenState extends State<MatchResultsScreen> {
         title: const Text('Match Results'),
         backgroundColor: const Color(0xFF087F5B),
         foregroundColor: Colors.white,
-        actions: [IconButton(icon: const Icon(Icons.refresh), onPressed: _initialize)],
+        actions: [
+          IconButton(tooltip:'Reports & Downloads',icon:const Icon(Icons.analytics),onPressed:_selectedTournament==null?null:(){
+            final tournament=_tournaments.firstWhere((t)=>t['tournamentId'].toString()==_selectedTournament);
+            Navigator.push(context,MaterialPageRoute(builder:(_)=>ReportsScreen(
+              tournamentId:_selectedTournament!,tournamentName:tournament['tournamentName'].toString(),
+            )));
+          }),
+          IconButton(icon: const Icon(Icons.refresh), onPressed: _initialize),
+        ],
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
