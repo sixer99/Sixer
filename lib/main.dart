@@ -144,7 +144,7 @@ class _SixerHomePageState extends State<SixerHomePage> {
     for (final match in chosen) {
       final inningsPerTeam = match['innings_per_team'] as int? ?? 1;
       final scores = <String, Map<String, int>>{};
-      final inningsByNumber = <int, Map<String, int>>{};
+      final inningsByNumber = <int, Map<String, dynamic>>{};
       var lastInnings = 0;
       for (var n=1; n<=inningsPerTeam*2; n++) {
         final events = await _homeMatchService.getBallEvents(match['id'].toString(), n, isSuperOver:false);
@@ -152,30 +152,31 @@ class _SixerHomePageState extends State<SixerHomePage> {
         lastInnings = n;
         final teamId = events.first['batting_team_id'].toString();
         final score = scores.putIfAbsent(teamId, ()=>{'runs':0,'wickets':0,'balls':0});
-        final inning = {'runs':0,'wickets':0,'balls':0};
+        final inning = <String, dynamic>{'runs':0,'wickets':0,'balls':0,'batting_team_id':teamId};
         for (final event in events) {
           final runs=(event['batter_runs'] as int? ?? 0)+(event['extra_runs'] as int? ?? 0)-(event['penalty_runs'] as int? ?? 0);
           score['runs']=score['runs']!+runs; inning['runs']=inning['runs']!+runs;
           if(event['is_wicket']==true){score['wickets']=score['wickets']!+1;inning['wickets']=inning['wickets']!+1;}
           if(!['wide','no_ball'].contains(event['extra_type'])){score['balls']=score['balls']!+1;inning['balls']=inning['balls']!+1;}
         }
-        inningsByNumber[n]= {'team_id':0, ...inning};
-        inningsByNumber[n]!['team_id'] = teamId == match['team_a_id'].toString() ? 1 : 2;
+        inningsByNumber[n]=inning;
       }
       final a=scores[match['team_a_id'].toString()] ?? {'runs':0,'wickets':0,'balls':0};
       final b=scores[match['team_b_id'].toString()] ?? {'runs':0,'wickets':0,'balls':0};
-      final firstInning = inningsByNumber[1];
-      final secondInning = inningsByNumber[2];
-      final target = (firstInning?['runs'] ?? 0)+1;
-      final required = target-(secondInning?['runs'] ?? 0);
       var label = match['status']=='scheduled' ? 'UPCOMING' : match['status']=='completed' ? 'COMPLETED' : match['status']=='abandoned' ? 'ABANDONED' : 'LIVE';
-      var detail = match['status']=='scheduled' ? 'Scheduled match' : 'In progress';
-      if(match['status']=='live' && secondInning==null && firstInning!=null) {
-        final oversLimit=match['overs_per_innings'] as int? ?? 10;
-        final inningsClosed=firstInning['balls']! >= oversLimit*6 || firstInning['wickets']! >= 10;
-        if(inningsClosed){label='STUMPS';detail='Innings break';}
-        else {detail='Innings 1 • ${firstInning['balls']! ~/ 6}.${firstInning['balls']! % 6} overs';}
-      } else if(match['status']=='live' && secondInning!=null) {
+      var detail = match['status']=='scheduled' ? 'Scheduled match' : 'Waiting for first ball';
+      final lastScore = inningsByNumber[lastInnings];
+      final oversLimit=match['overs_per_innings'] as int? ?? 10;
+      final inningsClosed=lastScore!=null && (lastScore['balls']! >= oversLimit*6 || lastScore['wickets']! >= 10);
+      if(match['status']=='live' && lastScore!=null && inningsClosed) {
+        label='STUMPS'; detail='Innings break';
+      } else if(match['status']=='live' && lastInnings==1 && lastScore!=null) {
+        detail='Innings 1 • ${lastScore['balls']! ~/ 6}.${lastScore['balls']! % 6} overs';
+      } else if(match['status']=='live' && lastInnings>1 && lastScore!=null) {
+        final battingId=lastScore['batting_team_id'].toString();
+        final opponentId=battingId==match['team_a_id'].toString()?match['team_b_id'].toString():match['team_a_id'].toString();
+        final target=(scores[opponentId]?['runs'] ?? 0)+1;
+        final required=target-(scores[battingId]?['runs'] ?? 0);
         detail=required>0 ? 'Target $target • Required $required runs' : 'Chase complete • scorer to finish';
       } else if(match['status']=='completed') {
         detail='Final result';
