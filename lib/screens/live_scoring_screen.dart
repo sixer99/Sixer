@@ -69,8 +69,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
 
   int get _wickets => _events.where((e) => e['is_wicket'] == true).length;
 
-  int get _legalBalls => _events.where((e) =>
-      !['wide', 'no_ball'].contains(e['extra_type'])).length;
+  int get _legalBalls => _events.where((e) => e['counts_as_legal_ball'] == true).length;
 
   String get _oversText => '${_legalBalls ~/ 6}.${_legalBalls % 6}';
   Map<String, Map<String, int>> get _batterStats {
@@ -82,7 +81,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
       if (note == 'boundary_4') row['fours'] = row['fours']! + 1;
       if (note == 'boundary_6') row['sixes'] = row['sixes']! + 1;
       row['runs'] = row['runs']! + (event['batter_runs'] as int? ?? 0);
-      if (event['extra_type'] != 'wide') row['balls'] = row['balls']! + 1;
+      if (event['extra_type'] != 'wide' && event['wicket_type'] != 'retired') row['balls'] = row['balls']! + 1;
     }
     return stats;
   }
@@ -98,7 +97,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
         conceded += event['extra_runs'] as int? ?? 0;
       }
       row['runs'] = row['runs']! + conceded;
-      if (!['wide', 'no_ball'].contains(type)) row['balls'] = row['balls']! + 1;
+      if (event['counts_as_legal_ball'] == true) row['balls'] = row['balls']! + 1;
       // Bowler is credited only for bowled, caught, LBW, stumped, and hit-wicket dismissals.
       const creditedWicketTypes = {'bowled', 'caught', 'lbw', 'stumped', 'hit_wicket'};
       if (event['is_wicket'] == true && creditedWicketTypes.contains(event['wicket_type'])) {
@@ -320,11 +319,10 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
       );
       final data = await _service.getBallEvents(widget.matchId, _innings, isSuperOver: _isSuperOver);
       if (mounted && wicket && _wickets < _maxWickets) setState(() => _replacementPending = true);
-      final isLegalDelivery = !['wide', 'no_ball'].contains(extra);
+      final isLegalDelivery = countsAsLegalBall ?? !['wide', 'no_ball'].contains(extra);
       // Penalty deductions affect the team total, not the physical runs completed for strike rotation.
       final deliveryRuns = actualRuns + extras;
-      final legalBallCount = data.where((event) =>
-          !['wide', 'no_ball'].contains(event['extra_type'])).length;
+      final legalBallCount = data.where((event) => event['counts_as_legal_ball'] == true).length;
       final rotateForRuns = deliveryRuns.isOdd;
       final rotateAtOverEnd = isLegalDelivery && legalBallCount > 0 && legalBallCount % 6 == 0;
       if (rotateForRuns != rotateAtOverEnd) {
