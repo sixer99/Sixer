@@ -1075,67 +1075,80 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
   }
 
   Future<void> _finishMatch() async {
-    if (_busy) return;
-    if (!mounted) return;
-    setState(() => _busy = true);
-    try {
-      final regularInnings = widget.inningsPerTeam * 2;
-      var teamARuns = 0;
-      var teamBRuns = 0;
-      final battingTeams = <String>{};
-      for (var n = 1; n <= regularInnings; n++) {
-        final events = await _service.getBallEvents(widget.matchId, n, isSuperOver: false);
-        for (final event in events) {
-          final teamId = event['batting_team_id']?.toString();
-          if (teamId != null && teamId.isNotEmpty) battingTeams.add(teamId);
-          final runs = (event['batter_runs'] as int? ?? 0) +
-              (event['extra_runs'] as int? ?? 0) -
-              (event['penalty_runs'] as int? ?? 0);
-          if (teamId == widget.teamAId) teamARuns += runs;
-          if (teamId == widget.teamBId) teamBRuns += runs;
+    if(_busy||!mounted)return;
+    setState(()=>_busy=true);
+    try{
+      final regularInnings=widget.inningsPerTeam*2;
+      final matchInfo=await _service.getMatch(widget.matchId);
+      var teamARuns=0,teamBRuns=0;
+      final battingTeams=<String>{};
+      for(var n=1;n<=regularInnings;n++){
+        final events=await _service.getBallEvents(widget.matchId,n,isSuperOver:false);
+        for(final event in events){
+          final teamId=event['batting_team_id']?.toString();
+          if(teamId!=null&&teamId.isNotEmpty)battingTeams.add(teamId);
+          final runs=(event['batter_runs'] as int? ??0)+(event['extra_runs'] as int? ??0)-(event['penalty_runs'] as int? ??0);
+          if(teamId==widget.teamAId)teamARuns+=runs;if(teamId==widget.teamBId)teamBRuns+=runs;
         }
       }
-      if (!battingTeams.contains(widget.teamAId) || !battingTeams.contains(widget.teamBId)) {
-        _show('Cannot finish match yet: both teams must have at least one recorded batting innings.');
-        return;
+      if(!battingTeams.contains(widget.teamAId)||!battingTeams.contains(widget.teamBId)){
+        _show('Cannot finish match yet: both teams must have at least one recorded batting innings.');return;
       }
-      final correctedTarget=widget.inningsPerTeam==1?await _service.getTargetCorrection(widget.matchId,2):null;
-      if (!_isSuperOver && teamARuns == teamBRuns && correctedTarget==null) {
-        _show('Regular match is tied. Start the Super Over before finishing the match.');
-        return;
+
+      if(_isSuperOver){
+        final roundStart=5+((_innings-5)~/2)*2;
+        if(_innings.isOdd){_show('Both innings of this Super Over round must be completed first.');return;}
+        final first=await _service.getBallEvents(widget.matchId,roundStart,isSuperOver:true);
+        final second=await _service.getBallEvents(widget.matchId,roundStart+1,isSuperOver:true);
+        if(first.isEmpty||second.isEmpty){_show('Both teams must bat in this Super Over round before finishing.');return;}
+        int score(List<Map<String,dynamic>> events)=>events.fold<int>(0,(sum,e)=>sum+(e['batter_runs'] as int? ??0)+(e['extra_runs'] as int? ??0)-(e['penalty_runs'] as int? ??0));
+        final firstRuns=score(first),secondRuns=score(second);
+        final secondLegal=second.where((e)=>e['counts_as_legal_ball']==true).length;
+        final secondWickets=second.where((e)=>e['is_wicket']==true).length;
+        final secondClosed=_currentInningsCompleted||secondLegal>=_effectiveOversLimit*6||secondWickets>=_maxWickets;
+        if(secondRuns<=firstRuns&&!secondClosed){_show('End the second Super Over innings before finishing the match.');return;}
+        if(firstRuns==secondRuns){_show('Super Over is tied. End the round and start the next Super Over round; the match cannot be finalized yet.');return;}
+      }else{
+        if(_innings<regularInnings){
+          if(widget.inningsPerTeam==1&&_innings==2){
+            final firstId=matchInfo['batting_first_team_id']?.toString()??widget.teamAId;
+            final chasingId=firstId==widget.teamAId?widget.teamBId:widget.teamAId;
+            final firstRuns=firstId==widget.teamAId?teamARuns:teamBRuns;
+            final chasingRuns=chasingId==widget.teamAId?teamARuns:teamBRuns;
+            final target=await _service.getTargetCorrection(widget.matchId,2)??(firstRuns+1);
+            if(chasingRuns<target){
+              final closed=_currentInningsCompleted||_legalBalls>=_effectiveOversLimit*6||_wickets>=_maxWickets;
+              if(!closed){_show('Complete or end the second innings before finishing the match.');return;}
+              if(chasingRuns==target-1){_show('Regular match is tied. Start the Super Over before finishing the match.');return;}
+            }
+          }else{
+            _show('Complete all regular innings before finishing the match.');return;
+          }
+        }else{
+          final closed=_currentInningsCompleted||_legalBalls>=_effectiveOversLimit*6||_wickets>=_maxWickets;
+          if(widget.inningsPerTeam==1){
+            final firstId=matchInfo['batting_first_team_id']?.toString()??widget.teamAId;
+            final chasingId=firstId==widget.teamAId?widget.teamBId:widget.teamAId;
+            final firstRuns=firstId==widget.teamAId?teamARuns:teamBRuns;
+            final chasingRuns=chasingId==widget.teamAId?teamARuns:teamBRuns;
+            final target=await _service.getTargetCorrection(widget.matchId,2)??(firstRuns+1);
+            if(chasingRuns<target&&!closed){_show('Complete or end the final innings before finishing the match.');return;}
+            if(chasingRuns==target-1){_show('Regular match is tied. Start the Super Over before finishing the match.');return;}
+          }else{
+            if(!closed){_show('Complete or end the final innings before finishing the match.');return;}
+            if(teamARuns==teamBRuns){_show('Regular match is tied. Start the Super Over before finishing the match.');return;}
+          }
+        }
       }
-      if (_isSuperOver) {
-        // Only the currently active round can decide the match. A round is
-        // complete once both its innings (odd/even pair) have recorded balls.
-        final roundStart = 5 + ((_innings - 5) ~/ 2) * 2;
-        if (_innings.isOdd) {
-          _show('Both innings of this Super Over round must be completed first.');
-          return;
-        }
-        final first = await _service.getBallEvents(widget.matchId, roundStart, isSuperOver: true);
-        final second = await _service.getBallEvents(widget.matchId, roundStart + 1, isSuperOver: true);
-        if (first.isEmpty || second.isEmpty) {
-          _show('Both teams must bat in this Super Over round before finishing.');
-          return;
-        }
-        int score(List<Map<String, dynamic>> events) => events.fold<int>(
-            0, (sum, e) => sum + (e['batter_runs'] as int? ?? 0) +
-                (e['extra_runs'] as int? ?? 0) - (e['penalty_runs'] as int? ?? 0));
-        if (score(first) == score(second)) {
-          _show('Super Over is tied. Start the next Super Over round; the match cannot be finalized yet.');
-          return;
-        }
-      }
+
       await _service.updateCurrentInnings(widget.matchId,_innings,_isSuperOver,inningsCompleted:true,superOverFirstBattingTeamId:_superOverFirstBattingTeamId);
-      await _service.updateMatchStatus(widget.matchId, 'completed');
+      await _service.updateMatchStatus(widget.matchId,'completed');
       _show('Match marked as completed.');
-      if (mounted) Navigator.pop(context);
-    } catch (e) {
-      _show('Could not finish match: $e');
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
+      if(mounted)Navigator.pop(context);
+    }catch(e){_show('Could not finish match: $e');}
+    finally{if(mounted)setState(()=>_busy=false);}
   }
+
 
   Future<void> _changeInnings() async {
     if(_busy)return;
