@@ -753,13 +753,8 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
       final bowlingSquad=_teamABatting?_teamBSquad:_teamASquad;
       final available=bowlingSquad.where((p)=>p['id'].toString()!=_bowlerPlayerId).toList();
       if(available.isEmpty){_show('No replacement bowler is available in the bowling squad.');return;}
-      String? replacementId=available.first['id'].toString();
-      final id=await showDialog<String>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialogState)=>AlertDialog(
-        title:const Text('Select Replacement Bowler'),
-        content:DropdownButtonFormField<String>(value:replacementId,decoration:const InputDecoration(labelText:'Replacement Bowler *'),
-          items:available.map((p)=>DropdownMenuItem(value:p['id'].toString(),child:Text(p['player_name'].toString()))).toList(),onChanged:(v)=>setDialogState(()=>replacementId=v)),
-        actions:[TextButton(onPressed:()=>Navigator.pop(ctx,null),child:const Text('Cancel')),FilledButton(onPressed:replacementId==null?null:()=>Navigator.pop(ctx,replacementId),child:const Text('Select'))],
-      )));
+      final recentIds=_teamABatting?_teamBRecentIds:_teamARecentIds;
+      final id=await _pickSquadPlayer(available,title:'Select Replacement Bowler',recentIds:recentIds);
       if(id==null || !mounted)return;
       await _record(wicket:false,superBallDelivery:false,countsAsLegalBall:false,note:'retired_hurt_bowler',allowAfterInningsLimit:true);
       if(_events.isNotEmpty && _events.last['note']=='retired_hurt_bowler'){
