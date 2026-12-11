@@ -456,30 +456,85 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
   Future<void> _exportPlayerStatsPdf() async {
     final data=await _exportPlayerStatsData();
-    final rows=<List<String>>[['Player','Runs','Balls','4s','6s','Wickets']];
-    for(final p in data){rows.add([p['name'].toString(),p['runs'].toString(),p['balls'].toString(),p['4s'].toString(),p['6s'].toString(),p['wickets'].toString()]);}
+    final batting=<List<String>>[['Player','Mat','Inn','Runs','HS','NO','Avg','SR','4s','6s','30s','50s','100s','Dots','Balls']];
+    final bowling=<List<String>>[['Player','Mat','Inn','Overs','M','Runs','W','Best','Avg','Econ','Dots','3W','5W','Wides','NB']];
+    final fielding=<List<String>>[['Player','Catches','Run Outs','Stumpings']];
+    for(final p in data){
+      batting.add([p['name'].toString(),p['matches'].toString(),p['batInnings'].toString(),p['runs'].toString(),p['highest'].toString(),p['notOut'].toString(),(p['battingAverage'] as double).toStringAsFixed(2),(p['strikeRate'] as double).toStringAsFixed(2),p['4s'].toString(),p['6s'].toString(),p['30s'].toString(),p['50s'].toString(),p['100s'].toString(),p['dots'].toString(),p['balls'].toString()]);
+      if((p['bowlInnings'] as int)>0)bowling.add([p['name'].toString(),p['matches'].toString(),p['bowlInnings'].toString(),p['overs'].toString(),p['maidens'].toString(),p['runsConceded'].toString(),p['wickets'].toString(),p['bestBowling'].toString(),(p['bowlingAverage'] as double).toStringAsFixed(2),(p['economy'] as double).toStringAsFixed(2),p['dotBalls'].toString(),p['3w'].toString(),p['5w'].toString(),p['wides'].toString(),p['noBalls'].toString()]);
+      if((p['catches'] as int)>0 || (p['runouts'] as int)>0 || (p['stumpings'] as int)>0)fielding.add([p['name'].toString(),p['catches'].toString(),p['runouts'].toString(),p['stumpings'].toString()]);
+    }
     final doc=pw.Document();
-    doc.addPage(pw.MultiPage(pageFormat:PdfPageFormat.a4,build:(ctx)=>[
-      pw.Header(level:0,child:pw.Text('Player Report')),
+    doc.addPage(pw.MultiPage(pageFormat:PdfPageFormat.a4.landscape,build:(ctx)=>[
+      pw.Header(level:0,child:pw.Text('Player Report • Batting Statistics')),
       pw.Text(widget.tournamentName),
-      pw.TableHelper.fromTextArray(headers:rows.first,data:rows.skip(1).toList()),
+      pw.TableHelper.fromTextArray(headers:batting.first,data:batting.skip(1).toList()),
+      pw.SizedBox(height:16),
+      pw.Header(level:1,child:pw.Text('Bowling Statistics')),
+      pw.TableHelper.fromTextArray(headers:bowling.first,data:bowling.skip(1).toList()),
+      pw.SizedBox(height:16),
+      pw.Header(level:1,child:pw.Text('Fielding Statistics')),
+      pw.TableHelper.fromTextArray(headers:fielding.first,data:fielding.skip(1).toList()),
     ]));
     await _savePdf(doc,'Player_Report_${_safeName(widget.tournamentName)}');
   }
 
   Future<List<Map<String,dynamic>>> _exportPlayerStatsData() async {
     final stats=<String,Map<String,dynamic>>{};
+    Map<String,dynamic> ensure(String name)=>stats.putIfAbsent(name,()=>{
+      'name':name,'matches':<String>{},'batMatches':<String>{},'bowlMatches':<String>{},
+      'batInnings':0,'runs':0,'highest':0,'notOut':0,'balls':0,'4s':0,'6s':0,'dots':0,'30s':0,'50s':0,'100s':0,
+      'bowlInnings':0,'bowlBalls':0,'maidens':0,'runsConceded':0,'wickets':0,'bestWickets':0,'bestRuns':999999,'dotBalls':0,'3w':0,'5w':0,'wides':0,'noBalls':0,
+      'catches':0,'runouts':0,'stumpings':0,
+    });
     for(final match in _matchList){
+      final matchId=match['id'].toString();
       final data=await _matchData(match);
       for(final inning in data['innings'] as List<Map<String,dynamic>>){
         final batters=inning['batters'] as Map<String,Map<String,int>>;
-        for(final entry in batters.entries){final row=stats.putIfAbsent(entry.key,()=>{'name':entry.key,'runs':0,'balls':0,'4s':0,'6s':0,'wickets':0});row['runs']+=entry.value['runs']!;row['balls']+=entry.value['balls']!;row['4s']+=entry.value['4s']!;row['6s']+=entry.value['6s']!;}
+        for(final entry in batters.entries){
+          final row=ensure(entry.key);
+          (row['matches'] as Set<String>).add(matchId);(row['batMatches'] as Set<String>).add(matchId);
+          row['batInnings']+=entry.value['innings']!;
+          row['runs']+=entry.value['runs']!;
+          row['highest']=((row['highest'] as int)>entry.value['highest']!?(row['highest'] as int):entry.value['highest']!);
+          row['notOut']+=entry.value['notOut']!;
+          row['balls']+=entry.value['balls']!;
+          row['4s']+=entry.value['4s']!;row['6s']+=entry.value['6s']!;row['dots']+=entry.value['dots']!;
+          row['30s']+=entry.value['30s']!;row['50s']+=entry.value['50s']!;row['100s']+=entry.value['100s']!;
+        }
         final bowlers=inning['bowlers'] as Map<String,Map<String,int>>;
-        for(final entry in bowlers.entries){final row=stats.putIfAbsent(entry.key,()=>{'name':entry.key,'runs':0,'balls':0,'4s':0,'6s':0,'wickets':0});row['wickets']+=entry.value['wickets']!;}
+        for(final entry in bowlers.entries){
+          final row=ensure(entry.key);
+          (row['matches'] as Set<String>).add(matchId);(row['bowlMatches'] as Set<String>).add(matchId);
+          row['bowlInnings']+=1;row['bowlBalls']+=entry.value['balls']!;row['maidens']+=entry.value['maidens']!;
+          row['runsConceded']+=entry.value['runs']!;row['wickets']+=entry.value['wickets']!;row['dotBalls']+=entry.value['dotBalls']!;
+          row['3w']+=entry.value['3w']!;row['5w']+=entry.value['5w']!;row['wides']+=entry.value['wides']!;row['noBalls']+=entry.value['noBalls']!;
+          final bw=entry.value['bestWickets']!,br=entry.value['bestRuns']!;
+          if(bw>(row['bestWickets'] as int) || (bw==(row['bestWickets'] as int) && br<(row['bestRuns'] as int))){row['bestWickets']=bw;row['bestRuns']=br;}
+        }
+      }
+      final fielding=data['fieldingCounts'] as Map<String,Map<String,int>>;
+      for(final entry in fielding.entries){
+        final row=ensure(entry.key);(row['matches'] as Set<String>).add(matchId);
+        row['catches']+=entry.value['catches']!;row['runouts']+=entry.value['runouts']!;row['stumpings']+=entry.value['stumpings']!;
       }
     }
-    return stats.values.toList()..sort((a,b)=>(b['runs'] as int).compareTo(a['runs'] as int));
+    final result=stats.values.toList();
+    for(final row in result){
+      row['matches']=(row['matches'] as Set<String>).length;
+      final dismissals=(row['batInnings'] as int)-(row['notOut'] as int);
+      row['battingAverage']=dismissals>0?(row['runs'] as int)/dismissals:0.0;
+      row['strikeRate']=(row['balls'] as int)>0?(row['runs'] as int)*100.0/(row['balls'] as int):0.0;
+      row['overs']='${(row['bowlBalls'] as int)~/6}.${(row['bowlBalls'] as int)%6}';
+      row['bestBowling']=(row['bowlInnings'] as int)>0?'${row['bestWickets']}/${row['bestRuns']}':'-';
+      row['bowlingAverage']=(row['wickets'] as int)>0?(row['runsConceded'] as int)/(row['wickets'] as int):0.0;
+      row['economy']=(row['bowlBalls'] as int)>0?(row['runsConceded'] as int)*6.0/(row['bowlBalls'] as int):0.0;
+    }
+    result.sort((a,b)=>(b['runs'] as int).compareTo(a['runs'] as int));
+    return result;
   }
+
 
   Future<String> _resultLabelForMatch(Map<String,dynamic> match,Map<String,dynamic> data) async {
     final status=(match['status']??'scheduled').toString();
