@@ -117,7 +117,12 @@ class _PointsTableScreenState extends State<PointsTableScreen> {
         final aScore = scores[a]?['runs'] ?? 0;
         final bScore = scores[b]?['runs'] ?? 0;
         var targetResultOverride=0;
-        if(inningsPerTeam==1){
+        if(match['result_type']=='walkover'){
+          final walkoverWinner=match['walkover_winner_team_id']?.toString();
+          if(walkoverWinner==a)targetResultOverride=1;
+          else if(walkoverWinner==b)targetResultOverride=-1;
+        }
+        if(targetResultOverride==0 && inningsPerTeam==1){
           final correctedTarget=await _matchService.getTargetCorrection(match['id'].toString(),2);
           if(correctedTarget!=null){
             final secondInningsEvents=await _matchService.getBallEvents(match['id'].toString(),2,isSuperOver:false);
