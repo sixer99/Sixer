@@ -7,7 +7,7 @@ class SupabaseMatchService {
   Future<List<Map<String, dynamic>>> getMatches(String tournamentId) async {
     final rows = await _client
         .from('matches')
-        .select('id, tournament_id, team_a_id, team_b_id, match_name, match_format, overs_per_innings, innings_per_team, status, match_stage, toss_winner_team_id, toss_decision, batting_first_team_id, wickets_limit, super_ball_enabled, out_penalty_enabled, motm_player_id, motm_player_name, result_type, walkover_winner_team_id, current_innings, current_is_super_over, current_innings_completed, super_over_first_batting_team_id, created_at')
+        .select('id, tournament_id, team_a_id, team_b_id, match_name, match_format, overs_per_innings, innings_per_team, status, match_stage, toss_winner_team_id, toss_decision, batting_first_team_id, wickets_limit, super_ball_enabled, out_penalty_enabled, motm_player_id, motm_player_name, result_type, walkover_winner_team_id, current_innings, current_is_super_over, current_innings_completed, super_over_first_batting_team_id, current_striker_player_id,current_striker_name,current_non_striker_player_id,current_non_striker_name,current_bowler_player_id,current_bowler_name,innings_start_striker_player_id,innings_start_striker_name,innings_start_non_striker_player_id,innings_start_non_striker_name,innings_start_bowler_player_id,innings_start_bowler_name, created_at')
         .eq('tournament_id', tournamentId)
         .order('created_at', ascending: false);
     return (rows as List).map((row) => Map<String, dynamic>.from(row)).toList();
@@ -31,7 +31,7 @@ class SupabaseMatchService {
 
   Future<Map<String, dynamic>> getMatch(String matchId) async {
     final row = await _client.from('matches')
-        .select('id,status,match_format,overs_per_innings,innings_per_team,wickets_limit,batting_first_team_id,motm_player_id,motm_player_name,result_type,walkover_winner_team_id,current_innings,current_is_super_over,current_innings_completed,super_over_first_batting_team_id,toss_winner_team_id,toss_decision,super_ball_enabled,out_penalty_enabled')
+        .select('id,status,match_format,overs_per_innings,innings_per_team,wickets_limit,batting_first_team_id,motm_player_id,motm_player_name,result_type,walkover_winner_team_id,current_innings,current_is_super_over,current_innings_completed,super_over_first_batting_team_id,current_striker_player_id,current_striker_name,current_non_striker_player_id,current_non_striker_name,current_bowler_player_id,current_bowler_name,innings_start_striker_player_id,innings_start_striker_name,innings_start_non_striker_player_id,innings_start_non_striker_name,innings_start_bowler_player_id,innings_start_bowler_name,toss_winner_team_id,toss_decision,super_ball_enabled,out_penalty_enabled')
         .eq('id', matchId).single();
     return Map<String, dynamic>.from(row);
   }
@@ -55,6 +55,39 @@ class SupabaseMatchService {
       'match_id':matchId,'innings_number':inningsNumber,'target_runs':targetRuns,
       'reason':'Old Scoring Mistake','updated_at':DateTime.now().toUtc().toIso8601String(),
     },onConflict:'match_id,innings_number');
+  }
+
+  Future<void> updateCurrentPlayers(String matchId,{
+    String? strikerPlayerId,String? strikerName,String? nonStrikerPlayerId,String? nonStrikerName,String? bowlerPlayerId,String? bowlerName,
+    bool saveAsOpening=false,bool clearOpening=false,
+  }) async {
+    final values=<String,dynamic>{
+      'current_striker_player_id':strikerPlayerId,'current_striker_name':strikerName,
+      'current_non_striker_player_id':nonStrikerPlayerId,'current_non_striker_name':nonStrikerName,
+      'current_bowler_player_id':bowlerPlayerId,'current_bowler_name':bowlerName,
+      'updated_at':DateTime.now().toUtc().toIso8601String(),
+    };
+    if(saveAsOpening){
+      values['innings_start_striker_player_id']=strikerPlayerId;values['innings_start_striker_name']=strikerName;
+      values['innings_start_non_striker_player_id']=nonStrikerPlayerId;values['innings_start_non_striker_name']=nonStrikerName;
+      values['innings_start_bowler_player_id']=bowlerPlayerId;values['innings_start_bowler_name']=bowlerName;
+    }
+    if(clearOpening){
+      values['innings_start_striker_player_id']=null;values['innings_start_striker_name']=null;
+      values['innings_start_non_striker_player_id']=null;values['innings_start_non_striker_name']=null;
+      values['innings_start_bowler_player_id']=null;values['innings_start_bowler_name']=null;
+    }
+    await _client.from('matches').update(values).eq('id',matchId);
+  }
+
+  Future<void> updateBallEventAfterState(String eventId,{
+    String? strikerPlayerId,String? strikerName,String? nonStrikerPlayerId,String? nonStrikerName,String? bowlerPlayerId,String? bowlerName,
+  }) async {
+    await _client.from('match_ball_events').update({
+      'striker_player_id_after':strikerPlayerId,'striker_name_after':strikerName,
+      'non_striker_player_id_after':nonStrikerPlayerId,'non_striker_name_after':nonStrikerName,
+      'bowler_player_id_after':bowlerPlayerId,'bowler_name_after':bowlerName,
+    }).eq('id',eventId);
   }
 
   Future<void> updateCurrentInnings(String matchId,int inningsNumber,bool isSuperOver,{bool inningsCompleted=false,String? superOverFirstBattingTeamId,bool clearSuperOverFirstBattingTeamId=false}) async {
