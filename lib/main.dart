@@ -183,6 +183,12 @@ class _SixerHomePageState extends State<SixerHomePage> {
       }
       match['home_team_a_score']='${a['runs']}/${a['wickets']}';
       match['home_team_b_score']='${b['runs']}/${b['wickets']}';
+      if(match['result_type']=='walkover'){
+        final winnerId=match['walkover_winner_team_id']?.toString();
+        match['home_team_a_score']=winnerId==match['team_a_id'].toString()?'W/O Winner':'W/O';
+        match['home_team_b_score']=winnerId==match['team_b_id'].toString()?'W/O Winner':'W/O';
+        detail='${winnerId==match['team_a_id'].toString()?match['team_a_name']:match['team_b_name']} won by Walkover';
+      }
       match['home_status_label']=label;
       match['home_status_detail']=detail;
       match['home_last_innings']=lastInnings;
