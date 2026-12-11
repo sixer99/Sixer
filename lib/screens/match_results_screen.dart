@@ -79,17 +79,26 @@ class _MatchResultsScreenState extends State<MatchResultsScreen> {
         if (!['wide', 'no_ball'].contains(event['extra_type'])) score['balls'] = score['balls']! + 1;
       }
     }
-    // Super Over totals are retained only for identifying the match winner.
-    for (var innings = 5; innings <= 6; innings++) {
-      final events = await _matchesService.getBallEvents(matchId, innings, isSuperOver: true);
-      for (final event in events) {
-        final teamId = event['batting_team_id'].toString();
-        final score = scores.putIfAbsent(teamId, () => {'runs': 0, 'wickets': 0, 'balls': 0, 'superOverRuns': 0});
-        score['superOverRuns'] = score['superOverRuns']! +
-            (event['batter_runs'] as int? ?? 0) +
-            (event['extra_runs'] as int? ?? 0) -
-            (event['penalty_runs'] as int? ?? 0);
+    // Super Over totals are kept separately from regular stats. Scan round pairs
+    // until one breaks the tie; a later round never overrides an earlier winner.
+    for (var roundStart = 5; ; roundStart += 2) {
+      final first = await _matchesService.getBallEvents(matchId, roundStart, isSuperOver: true);
+      final second = await _matchesService.getBallEvents(matchId, roundStart + 1, isSuperOver: true);
+      if (first.isEmpty || second.isEmpty) break;
+      int roundScore(List<Map<String, dynamic>> events) => events.fold<int>(
+          0, (sum, event) => sum + (event['batter_runs'] as int? ?? 0) +
+              (event['extra_runs'] as int? ?? 0) - (event['penalty_runs'] as int? ?? 0));
+      final firstTeam = first.first['batting_team_id'].toString();
+      final secondTeam = second.first['batting_team_id'].toString();
+      final firstRuns = roundScore(first);
+      final secondRuns = roundScore(second);
+      for (final id in [firstTeam, secondTeam]) {
+        final score = scores.putIfAbsent(id, () => {'runs': 0, 'wickets': 0, 'balls': 0, 'superOverRuns': 0});
+        score['superOverRuns'] = 0;
       }
+      scores[firstTeam]!['superOverRuns'] = firstRuns;
+      scores[secondTeam]!['superOverRuns'] = secondRuns;
+      if (firstRuns != secondRuns) break;
     }
     return scores;
   }
