@@ -143,7 +143,10 @@ class _ReportsScreenState extends State<ReportsScreen> {
     final battingFirstId=match['batting_first_team_id']?.toString();
     final aBattingFirst=battingFirstId!=null?battingFirstId==teamAId:(tossWinner==teamAId&&tossDecision=='bat')||(tossWinner==teamBId&&tossDecision=='bowl');
     String resultLabel='Match tied';
-    if (a['runs']! != b['runs']!) {
+    if(match['result_type']=='walkover'){
+      final winnerId=match['walkover_winner_team_id']?.toString();
+      resultLabel='${winnerId==teamAId?aName:bName} won by Walkover (W/O)';
+    }else if (a['runs']! != b['runs']!) {
       final winnerId = a['runs']! > b['runs']! ? teamAId : teamBId;
       final winnerName=winnerId==teamAId?aName:bName;
       final margin=(a['runs']!-b['runs']!).abs();
@@ -178,11 +181,11 @@ class _ReportsScreenState extends State<ReportsScreen> {
       pw.Text('$aName vs $bName'),
       pw.Text('Format: ${match['match_format']??'Other'} • Status: ${match['status']??'scheduled'}'),
       if(targetValue!=null && (secondInningsExists || match['status']=='live'))pw.Text('Second Innings Target: '+targetValue.toString()+(targetCorrection!=null?' (Corrected • Old Scoring Mistake)':'')),
-      if(title=='Match Result')pw.Text(resultLabel,style:pw.TextStyle(fontSize:15,fontWeight:pw.FontWeight.bold)),
+      if(title=='Match Result' || match['result_type']=='walkover')pw.Text(resultLabel,style:pw.TextStyle(fontSize:15,fontWeight:pw.FontWeight.bold)),
       pw.SizedBox(height:12),
       pw.TableHelper.fromTextArray(headers:rows.first,data:rows.skip(1).toList()),
     ];
-    if(title=='Match Scorecard' || title=='Full Match Statistics'){
+    if(match['result_type']!='walkover' && (title=='Match Scorecard' || title=='Full Match Statistics')){
       for(final inning in data['innings'] as List<Map<String,dynamic>>){
         widgets.add(pw.SizedBox(height:14));
         widgets.add(pw.Header(level:1,child:pw.Text('Innings ${inning['innings']} • ${inning['teamName']} ${inning['runs']}/${inning['wickets']}')));
@@ -197,7 +200,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
         widgets.add(pw.TableHelper.fromTextArray(headers:bowlingRows.first,data:bowlingRows.skip(1).toList()));
       }
     }
-    if(title=='Full Match Statistics'){
+    if(title=='Full Match Statistics' && match['result_type']!='walkover'){
       widgets.add(pw.SizedBox(height:16));
       widgets.add(pw.Header(level:1,child:pw.Text('Ball-by-Ball Ledger')));
       final ballRows=<List<String>>[['Inn','Over','Ball','Batter','Bowler','Runs','Extras','Extra Type','Wicket','Dismissal','Dismissed Batter'],...(data['ballRows'] as List<List<String>>)];
