@@ -145,7 +145,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
       title: const Text('Select Opening Players'),
       content: SizedBox(width: 420, child: Column(mainAxisSize: MainAxisSize.min, children: [
         Text('Batting: ${_battingName}', style: const TextStyle(fontWeight: FontWeight.bold)),
-        DropdownButtonFormField<String>(value: strikerId, decoration: const InputDecoration(labelText: 'Opening Batsman 1 *'), items: battingSquad.map((p)=>DropdownMenuItem(value:p['id'].toString(),child:Text(p['player_name'].toString()))).toList(), onChanged:(v)=>setDialogState(()=>strikerId=v)),
+        DropdownButtonFormField<String>(value: strikerId, decoration: const InputDecoration(labelText: 'Opening Batsman 1 *'), items: battingSquad.map((p)=>DropdownMenuItem(value:p['id'].toString(),child:Text(p['player_name'].toString()))).toList(), onChanged:(v)=>setDialogState(() { strikerId=v; if (nonStrikerId==v) nonStrikerId=battingSquad.firstWhere((p)=>p['id'].toString()!=v)['id'].toString(); })),
         DropdownButtonFormField<String>(value: nonStrikerId, decoration: const InputDecoration(labelText: 'Opening Batsman 2 *'), items: battingSquad.where((p)=>p['id'].toString()!=strikerId).map((p)=>DropdownMenuItem(value:p['id'].toString(),child:Text(p['player_name'].toString()))).toList(), onChanged:(v)=>setDialogState(()=>nonStrikerId=v)),
         Text('Bowling: ${_teamABatting ? widget.teamBName : widget.teamAName}', style: const TextStyle(fontWeight: FontWeight.bold)),
         DropdownButtonFormField<String>(value: bowlerId, decoration: const InputDecoration(labelText: 'Opening Bowler *'), items: bowlingSquad.map((p)=>DropdownMenuItem(value:p['id'].toString(),child:Text(p['player_name'].toString()))).toList(), onChanged:(v)=>setDialogState(()=>bowlerId=v)),
@@ -172,27 +172,41 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
       return;
     }
     final battingSquad = _teamABatting ? _teamASquad : _teamBSquad;
-    final alreadyDismissed = _events.where((e)=>e['is_wicket']==true).map((e)=>e['dismissed_batter_player_id']?.toString()).whereType<String>().toSet();
+    final alreadyDismissed = _events.where((e)=>e['is_wicket']==true)
+        .map((e)=>e['dismissed_batter_player_id']?.toString()).whereType<String>().toSet();
     final currentIds = {_strikerPlayerId, _nonStrikerPlayerId};
     final available = battingSquad.where((p) {
       final id=p['id'].toString();
       return !alreadyDismissed.contains(id) && (!currentIds.contains(id) || id==dismissedId);
     }).toList();
-    if (available.isEmpty) { _show('No eligible replacement remains in this squad. Add the remaining players to the team squad.'); return; }
+    if (available.isEmpty) {
+      _show('No eligible replacement remains in this squad. Add the remaining players to the team squad.');
+      return;
+    }
     String? replacementId = available.first['id'].toString();
-    final chosen = await showDialog<bool>(context: context, barrierDismissible: false, builder: (ctx)=>StatefulBuilder(builder:(ctx,setDialogState)=>AlertDialog(
-      title: const Text('Select New Batsman'),
-      content: TextFormField(readOnly:true, controller:TextEditingController(text: dismissedName), decoration:const InputDecoration(labelText:'Dismissed Batsman')),
-      actions: [
-        DropdownButton<String>(value:replacementId, items:available.map((p)=>DropdownMenuItem(value:p['id'].toString(),child:Text(p['player_name'].toString()))).toList(), onChanged:(v)=>setDialogState(()=>replacementId=v)),
-        FilledButton(onPressed:replacementId==null?null:()=>Navigator.pop(ctx,true),child:const Text('Confirm Replacement')),
-      ],
-    )));
-    if (chosen != true || !mounted || replacementId==null) return;
-    final replacement=available.firstWhere((p)=>p['id'].toString()==replacementId);
+    final chosenId = await showDialog<String>(context: context, barrierDismissible: false,
+      builder: (ctx)=>StatefulBuilder(builder:(ctx,setDialogState)=>AlertDialog(
+        title: const Text('Select New Batsman'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text('Dismissed: $dismissedName'),
+          const SizedBox(height: 12),
+          DropdownButtonFormField<String>(
+            value: replacementId,
+            decoration: const InputDecoration(labelText: 'Replacement batsman *'),
+            items: available.map((p)=>DropdownMenuItem(value:p['id'].toString(),child:Text(p['player_name'].toString()))).toList(),
+            onChanged:(v)=>setDialogState(()=>replacementId=v),
+          ),
+        ]),
+        actions: [
+          TextButton(onPressed:()=>Navigator.pop(ctx,null),child:const Text('Cancel')),
+          FilledButton(onPressed:replacementId==null?null:()=>Navigator.pop(ctx,replacementId),child:const Text('Confirm')),
+        ],
+      )));
+    if (chosenId == null || !mounted) return;
+    final replacement=available.firstWhere((p)=>p['id'].toString()==chosenId);
     setState(() {
-      if (_strikerPlayerId==dismissedId) { _strikerPlayerId=replacementId; _striker.text=replacement['player_name'].toString(); }
-      else if (_nonStrikerPlayerId==dismissedId) { _nonStrikerPlayerId=replacementId; _nonStriker.text=replacement['player_name'].toString(); }
+      if (_strikerPlayerId==dismissedId) { _strikerPlayerId=chosenId; _striker.text=replacement['player_name'].toString(); }
+      else if (_nonStrikerPlayerId==dismissedId) { _nonStrikerPlayerId=chosenId; _nonStriker.text=replacement['player_name'].toString(); }
       else { _show('Dismissed batter could not be matched to the active pair.'); }
     });
   }
@@ -277,6 +291,9 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
         final oldStriker = _striker.text;
         _striker.text = _nonStriker.text;
         _nonStriker.text = oldStriker;
+        final oldStrikerId = _strikerPlayerId;
+        _strikerPlayerId = _nonStrikerPlayerId;
+        _nonStrikerPlayerId = oldStrikerId;
       }
       if (mounted) setState(() => _events = data);
     } catch (e) {
@@ -383,7 +400,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
         dismissedBatterId: outId,
         dismissedBatterName: outPlayer['player_name'].toString(),
       );
-      if (_events.isNotEmpty && _events.last['is_wicket']==true) await _selectReplacementForDismissal(_events.last);
+      if (_events.isNotEmpty && _events.last['is_wicket']==true && _wickets < _maxWickets) await _selectReplacementForDismissal(_events.last);
       return;
     }
 
@@ -402,7 +419,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     if (deduction == null || !mounted) return;
     final outId = await showDialog<String>(context: context, builder: (ctx)=>AlertDialog(
       title: const Text('Select dismissed batsman'), content: const Text('Choose which batter is out.'),
-      actions: [TextButton(onPressed:()=>Navigator.pop(ctx,_strikerPlayerId),child:Text('Striker: ${_striker.text}')),TextButton(onPressed:()=>Navigator.pop(ctx,_nonStrikerPlayerId),child:Text('Non-striker: ${_nonStriker.text'))],
+      actions: [TextButton(onPressed:()=>Navigator.pop(ctx,_strikerPlayerId),child:Text('Striker: ${_striker.text}')),TextButton(onPressed:()=>Navigator.pop(ctx,_nonStrikerPlayerId),child:Text('Non-striker: ${_nonStriker.text}'))],
     ));
     if (outId==null || !mounted) return;
     final outPlayer = (_teamABatting ? _teamASquad : _teamBSquad).firstWhere((p)=>p['id'].toString()==outId);
@@ -436,7 +453,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
       ListTile(leading: const Icon(Icons.flag), title: const Text('Finish match'), onTap: () => Navigator.pop(context, 'finish')),
     ])));
     if (!mounted || choice == null) return;
-    if (choice == 'swap') { final old = _striker.text; _striker.text = _nonStriker.text; _nonStriker.text = old; setState(() {}); }
+    if (choice == 'swap') { final old = _striker.text; _striker.text = _nonStriker.text; _nonStriker.text = old; final oldId = _strikerPlayerId; _strikerPlayerId = _nonStrikerPlayerId; _nonStrikerPlayerId = oldId; setState(() {}); }
     else if (choice == 'superball') setState(() => _superBall = !_superBall);
     else if (choice == 'innings') await _changeInnings();
     else if (choice == 'finish') await _finishMatch();
@@ -679,6 +696,9 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
                 final oldStriker = _striker.text;
                 _striker.text = _nonStriker.text;
                 _nonStriker.text = oldStriker;
+                final oldStrikerId = _strikerPlayerId;
+                _strikerPlayerId = _nonStrikerPlayerId;
+                _nonStrikerPlayerId = oldStrikerId;
                 setState(() {});
               },
             ),
