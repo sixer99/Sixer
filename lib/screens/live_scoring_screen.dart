@@ -163,7 +163,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     final target=await showDialog<int>(context:context,builder:(ctx)=>AlertDialog(
       title:const Text('Change Target'),
       content:Column(mainAxisSize:MainAxisSize.min,children:[
-        Text('Current target: ${_targetRuns??'Not set'}'),
+        Text('Current target: '+(_targetRuns?.toString()??'Not set')),
         const SizedBox(height:8),
         TextField(controller:controller,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'New Target (numeric)')),
         const SizedBox(height:8),
