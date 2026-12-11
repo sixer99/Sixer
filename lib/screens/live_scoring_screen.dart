@@ -71,6 +71,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
   String? _superOverFirstBattingTeamId;
   bool _currentInningsCompleted=false;
   String? _lastRecordedEventId;
+  int _matchEventCount=0;
   bool _busy = false;
 
   int get _effectiveOversLimit => _isSuperOver ? 1 : _oversLimit;
@@ -164,6 +165,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
       setState(() {_teamASquad=squads[0];_teamBSquad=squads[1];_teamARecentIds=recentA;_teamBRecentIds=recentB;});
       await _load();
       if(!mounted)return;
+      _matchEventCount=(await _service.getAllBallEvents(widget.matchId)).length;
       if(_innings==2&&!_isSuperOver)await _refreshTarget();
       final matchInfo=await _service.getMatch(widget.matchId);
       _currentInningsCompleted=matchInfo['current_innings_completed']==true;
@@ -471,7 +473,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
         _strikerPlayerId = _nonStrikerPlayerId;
         _nonStrikerPlayerId = oldStrikerId;
       }
-      if (mounted) setState(() => _events = data);
+      if (mounted) setState(() {_events = data;_matchEventCount++;});
       try{await _persistCurrentPlayers(eventId:recordedEventId);}catch(e){_show('Ball recorded, but current player state could not be saved: $e');}
     } catch (e) {
       _show('Could not record ball: $e');
@@ -1327,7 +1329,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
                   if (amount != null && mounted) await _manualRuns(amount);
                 }, child: const Text('4 5 6 7')),
               ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: Colors.orange.shade200, foregroundColor: Colors.black),
-                onPressed: _busy || _events.isEmpty ? null : _undoLastBall, child: const Text('Undo')),
+                onPressed: _busy || _matchEventCount==0 ? null : _undoLastBall, child: const Text('Undo')),
               ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: Colors.red.shade700, foregroundColor: Colors.white),
                 onPressed: _busy ? null : _wicket, child: const Text('Out')),
             ]),
