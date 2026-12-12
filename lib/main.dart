@@ -9,6 +9,7 @@ import 'screens/sixer_auth_gate.dart';
 import 'firebase_options.dart';
 import 'screens/create_tournament_screen.dart';
 import 'screens/tournament_list_screen.dart';
+import 'screens/friendly_matches_menu_screen.dart';
 import 'screens/match_results_screen.dart';
 import 'screens/live_matches_screen.dart';
 import 'screens/points_table_screen.dart';
@@ -402,11 +403,19 @@ class _SixerHomePageState extends State<SixerHomePage> {
                     ],
                     if (canAccessTournaments) ...[
                       DashboardCard(
-                        title: 'My Tournaments',
-                        subtitle: canScoreMatches ? 'Select a tournament to create or manage matches' : 'Manage tournament teams and players',
-                        icon: Icons.list_alt,
+                        title: 'Tournament Menu',
+                        subtitle: 'Create and manage tournament teams, squads, groups and fixtures',
+                        icon: Icons.emoji_events,
                         color: Colors.teal,
                         onTap: openTournamentList,
+                      ),
+                      const SizedBox(height: 12),
+                      DashboardCard(
+                        title: 'Friendly Matches Menu',
+                        subtitle: 'Schedule friendly matches using tournament teams',
+                        icon: Icons.sports_cricket,
+                        color: Colors.indigo,
+                        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const FriendlyMatchesMenuScreen())),
                       ),
                       const SizedBox(height: 12),
                     ],
