@@ -58,8 +58,11 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     final stats = <String, Map<String, int>>{};
     for (final event in _events) {
       final name = (event['striker_name'] ?? 'Unknown batter').toString();
-      final row = stats.putIfAbsent(name, () => {'runs': 0, 'balls': 0});
-      row['runs'] = row['runs']! + (event['batter_runs'] as int? ?? 0);
+      final row = stats.putIfAbsent(name, () => {'runs': 0, 'balls': 0, 'fours': 0, 'sixes': 0});
+      final batterRuns = event['batter_runs'] as int? ?? 0;
+      row['runs'] = row['runs']! + batterRuns;
+      if (batterRuns == 4) row['fours'] = row['fours']! + 1;
+      if (batterRuns == 6) row['sixes'] = row['sixes']! + 1;
       if (event['extra_type'] != 'wide') row['balls'] = row['balls']! + 1;
     }
     return stats;
@@ -72,8 +75,12 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
       final row = stats.putIfAbsent(name, () => {'runs': 0, 'balls': 0, 'wickets': 0});
       final type = event['extra_type']?.toString() ?? 'none';
       var conceded = event['batter_runs'] as int? ?? 0;
-      if (!['bye', 'leg_bye'].contains(type)) {
-        conceded += event['extra_runs'] as int? ?? 0;
+      final recordedExtras = event['extra_runs'] as int? ?? 0;
+      final note = (event['note'] ?? '').toString();
+      if (note.startsWith('nb_bye:') || note.startsWith('nb_leg_bye:')) {
+        conceded += 1;
+      } else if (type != 'bye' && type != 'leg_bye') {
+        conceded += recordedExtras;
       }
       row['runs'] = row['runs']! + conceded;
       if (!['wide', 'no_ball'].contains(type)) row['balls'] = row['balls']! + 1;
@@ -101,7 +108,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
   }
 
   Future<void> _record({int runs = 0, String extra = 'none', int extras = 0,
-    bool wicket = false, int penalty = 0, String? wicketType}) async {
+    bool wicket = false, int penalty = 0, String? wicketType, String? note}) async {
     if (_busy) return;
     if (_striker.text.trim().isEmpty || _nonStriker.text.trim().isEmpty ||
         _bowler.text.trim().isEmpty) {
@@ -133,6 +140,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
         wicketType: wicketType,
         isSuperBall: _superBall,
         penaltyRuns: penalty,
+        note: note,
       );
       final data = await _service.getBallEvents(widget.matchId, _innings);
       if (mounted) setState(() => _events = data);
@@ -194,18 +202,53 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     await _record(wicket: true, penalty: deduction, wicketType: 'out');
   }
 
-  Future<void> _extra(String type) async {
-    final amount = await showDialog<int>(
+  Future<int?> _pickRuns(String title, String prompt, int min, int max) {
+    return showDialog<int>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(type == 'wide' ? 'Wide runs' : 'No-ball runs'),
-        content: const Text('Choose total extra runs to record.'),
-        actions: [for (int n = 1; n <= 5; n++)
+        title: Text(title),
+        content: Text(prompt),
+        actions: [for (int n = min; n <= max; n++)
           TextButton(onPressed: () => Navigator.pop(context, n), child: Text('$n'))],
       ),
     );
-    if (amount == null) return;
-    await _record(extra: type, extras: amount);
+  }
+
+  Future<void> _extra(String type) async {
+    if (type == 'wide') {
+      final additional = await _pickRuns('Wide', 'Select: Only Wide (0) or Wide + additional runs (1–6).', 0, 6);
+      if (additional == null) return;
+      await _record(extra: 'wide', extras: 1 + additional, note: 'wide_additional:$additional');
+      return;
+    }
+
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('No Ball'),
+        content: const Text('Choose the run type with No Ball.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, 'only'), child: const Text('Only No Ball')),
+          TextButton(onPressed: () => Navigator.pop(context, 'bat'), child: const Text('NB + Bat runs')),
+          TextButton(onPressed: () => Navigator.pop(context, 'bye'), child: const Text('NB + Bye')),
+          TextButton(onPressed: () => Navigator.pop(context, 'leg_bye'), child: const Text('NB + Leg Bye')),
+        ],
+      ),
+    );
+    if (choice == null) return;
+    if (choice == 'only') {
+      await _record(extra: 'no_ball', extras: 1, note: 'nb_only');
+      return;
+    }
+    final runs = await _pickRuns('No Ball + ' + (choice == 'bat' ? 'Bat' : choice == 'bye' ? 'Bye' : 'Leg Bye'),
+      'Select additional runs (1–9).', 1, 9);
+    if (runs == null) return;
+    if (choice == 'bat') {
+      await _record(runs: runs, extra: 'no_ball', extras: 1, note: 'nb_bat:$runs');
+    } else {
+      await _record(extra: choice, extras: 1 + runs,
+        note: choice == 'bye' ? 'nb_bye:$runs' : 'nb_leg_bye:$runs');
+    }
   }
 
   Future<void> _finishMatch() async {
@@ -337,7 +380,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
               const SizedBox(height: 8),
               for (final entry in _batterStats.entries)
                 ListTile(dense: true, title: Text(entry.key),
-                  trailing: Text('R ${entry.value['runs']}  •  B ${entry.value['balls']}')),
+                  trailing: Text('R ${entry.value['runs']}  •  B ${entry.value['balls']}  •  4s ${entry.value['fours']}  •  6s ${entry.value['sixes']}')),
             ],
           ))),
         if (_bowlerStats.isNotEmpty)
