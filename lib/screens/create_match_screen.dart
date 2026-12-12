@@ -112,7 +112,6 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
 
   @override
   void dispose() {
-    _matchName.dispose();
     _venueController.dispose();
     _wicketsLimitController.dispose();
     super.dispose();
