@@ -50,8 +50,11 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
 
   int get _wickets => _events.where((e) => e['is_wicket'] == true).length;
 
-  int get _legalBalls => _events.where((e) =>
-      !['wide', 'no_ball'].contains(e['extra_type'])).length;
+  int get _legalBalls => _events.where((e) {
+    final type = e['extra_type']?.toString();
+    final note = (e['note'] ?? '').toString();
+    return !['wide', 'no_ball'].contains(type) && !note.startsWith('nb_');
+  }).length;
 
   String get _oversText => '${_legalBalls ~/ 6}.${_legalBalls % 6}';
   Map<String, Map<String, int>> get _batterStats {
@@ -63,7 +66,8 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
       row['runs'] = row['runs']! + batterRuns;
       if (batterRuns == 4) row['fours'] = row['fours']! + 1;
       if (batterRuns == 6) row['sixes'] = row['sixes']! + 1;
-      if (event['extra_type'] != 'wide') row['balls'] = row['balls']! + 1;
+      final note = (event['note'] ?? '').toString();
+      if (event['extra_type'] != 'wide' && !note.startsWith('nb_')) row['balls'] = row['balls']! + 1;
     }
     return stats;
   }
@@ -83,7 +87,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
         conceded += recordedExtras;
       }
       row['runs'] = row['runs']! + conceded;
-      if (!['wide', 'no_ball'].contains(type)) row['balls'] = row['balls']! + 1;
+      if (!['wide', 'no_ball'].contains(type) && !note.startsWith('nb_')) row['balls'] = row['balls']! + 1;
       if (event['is_wicket'] == true) row['wickets'] = row['wickets']! + 1;
     }
     return stats;
