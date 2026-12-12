@@ -25,6 +25,7 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
   final _venueController = TextEditingController();
   DateTime? _matchDate;
   final _wicketsLimitController = TextEditingController(text: '10');
+  final _oversController = TextEditingController(text: '10');
   late Future<List<Map<String, dynamic>>> _teams;
   String? _teamA;
   String? _teamB;
@@ -114,6 +115,7 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
   void dispose() {
     _venueController.dispose();
     _wicketsLimitController.dispose();
+    _oversController.dispose();
     super.dispose();
   }
 
@@ -216,19 +218,30 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
                     onChanged: (v) => setState(() {
                       _format = v!;
                       _overs = switch (v) {'T6' => 6, 'T8' => 8, 'T10' => 10, 'T20' => 20, 'ODI' => 50, 'Test' => 90, _ => _overs};
+                      if (v != 'Other') {
+                        _oversController.text = _overs.toString();
+                      }
                     }),
                   ),
                   const SizedBox(height: 12),
-                  if (_format == 'Other') ...[
-                    DropdownButtonFormField<int>(
-                      value: _overs,
-                      decoration: const InputDecoration(labelText: 'Overs per innings (Custom)', border: OutlineInputBorder()),
-                      items: [1,2,3,4,5,6,8,10,12,15,20,25,30,40,50,90,100,200]
-                        .map((o) => DropdownMenuItem(value: o, child: Text('$o overs'))).toList(),
-                      onChanged: (v) => setState(() => _overs = v!),
+                  TextField(
+                    controller: _oversController,
+                    enabled: _format == 'Other',
+                    keyboardType: TextInputType.number,
+                    decoration: InputDecoration(
+                      labelText: 'Overs per innings',
+                      hintText: 'Enter number of overs',
+                      border: const OutlineInputBorder(),
+                      helperText: _format == 'Other' ? 'Enter custom overs for Other format' : 'Locked for selected format',
                     ),
-                    const SizedBox(height: 12),
-                  ],
+                    onChanged: (value) {
+                      final parsed = int.tryParse(value);
+                      if (parsed != null && parsed > 0) {
+                        setState(() => _overs = parsed);
+                      }
+                    },
+                  ),
+                  const SizedBox(height: 12),
                   if (!widget.isFriendlyMode) DropdownButtonFormField<int>(
                     value: _inningsPerTeam,
                     decoration: const InputDecoration(labelText: 'Innings per team', border: OutlineInputBorder()),
