@@ -31,7 +31,7 @@ class SupabaseTeamGroupService {
     return row['id'].toString();
   }
 
-  Future<void> updateTeamLogo(String teamId, String logoUrl) async {
+  Future<void> updateTeam({\n    required String teamId,\n    required String teamName,\n    required String shortName,\n  }) async {\n    await _client.from('teams').update({\n      'team_name': teamName,\n      'short_name': shortName.toUpperCase(),\n    }).eq('id', teamId);\n  }\n\n  Future<void> updateTeamLogo(String teamId, String logoUrl) async {
     await _client.from('teams').update({'logo_url': logoUrl}).eq('id', teamId);
   }
 
