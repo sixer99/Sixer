@@ -22,7 +22,6 @@ class CreateMatchScreen extends StatefulWidget {
 class _CreateMatchScreenState extends State<CreateMatchScreen> {
   final _teamService = SupabaseTeamGroupService();
   final _matchService = SupabaseMatchService();
-  final _matchName = TextEditingController();
   final _venueController = TextEditingController();
   DateTime? _matchDate;
   final _wicketsLimitController = TextEditingController(text: '10');
@@ -74,7 +73,7 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
         format: _format,
         oversPerInnings: _overs,
         inningsPerTeam: _inningsPerTeam,
-        matchName: _matchName.text,
+        matchName: '',
         matchStage: widget.isFriendlyMode ? 'Friendly' : _matchStage,
         isFriendly: widget.isFriendlyMode,
         matchDate: _matchDate,
@@ -181,8 +180,6 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
                   const SizedBox(height: 4),
                   const Text('Match Details'),
                   const SizedBox(height: 16),
-                  TextField(controller: _matchName, decoration: InputDecoration(
-                    labelText: 'Match Name (optional)', hintText: widget.isFriendlyMode ? 'e.g. Sunday Friendly' : 'e.g. Semi Final 1', border: const OutlineInputBorder())),
                   if (widget.isFriendlyMode) ...[
                     const SizedBox(height: 12),
                     OutlinedButton.icon(
