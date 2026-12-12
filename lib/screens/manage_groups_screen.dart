@@ -55,6 +55,58 @@ class _ManageGroupsScreenState extends State<ManageGroupsScreen> {
     } catch (e) { _message('Error deleting group: $e'); }
   }
 
+
+  Future<void> _editGroup(Map<String, dynamic> group, List<Map<String, dynamic>> teams, List<Map<String, dynamic>> groups) async {
+    final groupId = group['groupId'].toString();
+    final nameController = TextEditingController(text: group['groupName'].toString());
+    final selected = (group['teamIds'] as List? ?? []).map((v) => v.toString()).toSet();
+    final assignedElsewhere = <String>{};
+    for (final other in groups) {
+      if (other['groupId'].toString() != groupId) {
+        assignedElsewhere.addAll((other['teamIds'] as List? ?? []).map((v) => v.toString()));
+      }
+    }
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, dialogSetState) => AlertDialog(
+          title: const Text('Edit Group'),
+          content: SizedBox(width: double.maxFinite, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+            TextField(controller: nameController, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Group Name', border: OutlineInputBorder())),
+            const SizedBox(height: 12),
+            const Align(alignment: Alignment.centerLeft, child: Text('Select Teams', style: TextStyle(fontWeight: FontWeight.bold))),
+            ...teams.map((team) {
+              final teamId = team['teamId'].toString();
+              final locked = assignedElsewhere.contains(teamId);
+              final short = team['shortName'].toString();
+              return CheckboxListTile(
+                value: selected.contains(teamId), dense: true, controlAffinity: ListTileControlAffinity.leading,
+                title: Text(team['teamName'].toString()),
+                subtitle: Text(locked ? 'Assigned to another group' : 'Short Name: $short'),
+                onChanged: locked ? null : (checked) => dialogSetState(() { if (checked == true) { selected.add(teamId); } else { selected.remove(teamId); } }),
+              );
+            }),
+          ]))),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+            ElevatedButton(onPressed: () {
+              if (nameController.text.trim().isEmpty || selected.isEmpty) return;
+              Navigator.pop(ctx, true);
+            }, child: const Text('Save Changes')),
+          ],
+        ),
+      ),
+    );
+    if (saved == true) {
+      try {
+        await _service.updateGroup(groupId: groupId, groupName: nameController.text.trim(), teamIds: selected.toList());
+        if (mounted) setState(_reload);
+        _message('Group updated successfully.', success: true);
+      } catch (e) { _message('Error updating group: $e'); }
+    }
+    nameController.dispose();
+  }
+
   @override
   void dispose() { _groupName.dispose(); super.dispose(); }
 
@@ -104,7 +156,10 @@ class _ManageGroupsScreenState extends State<ManageGroupsScreen> {
             return Card(margin: const EdgeInsets.only(bottom: 10), child: ListTile(
               leading: CircleAvatar(backgroundColor: const Color(0xFFE0F2E9), child: Text(name.isEmpty ? 'G' : name.substring(0,1).toUpperCase(), style: const TextStyle(color: Color(0xFF087F5B)))),
               title: Text(name, style: const TextStyle(fontWeight: FontWeight.bold)), subtitle: Text(memberNames.isEmpty ? 'No teams assigned' : memberNames.join(', ')),
-              trailing: IconButton(icon: const Icon(Icons.delete_outline, color: Colors.red), onPressed: () => _deleteGroup(id, name)),
+              trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                IconButton(tooltip: 'Edit Group', icon: const Icon(Icons.edit_outlined, color: Color(0xFF087F5B)), onPressed: _busy ? null : () => _editGroup(group, teams, groups)),
+                IconButton(tooltip: 'Delete Group', icon: const Icon(Icons.delete_outline, color: Colors.red), onPressed: () => _deleteGroup(id, name)),
+              ]),
             ));
           }),
         ]);
