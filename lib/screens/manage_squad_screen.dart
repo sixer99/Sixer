@@ -148,7 +148,7 @@ class _ManageSquadScreenState extends State<ManageSquadScreen> {
           ),
           const Divider(),
         ],
-        TextField(controller: _search, decoration: const InputDecoration(labelText: 'Search player directory (up to 50 results)', prefixIcon: Icon(Icons.search), border: OutlineInputBorder()), onChanged: _onSearchChanged),
+        TextField(controller: _search, decoration: const InputDecoration(labelText: 'All Players — Search directory (up to 50 results)', prefixIcon: Icon(Icons.search), border: OutlineInputBorder()), onChanged: _onSearchChanged),
         if(_searching)const Padding(padding:EdgeInsets.symmetric(vertical:8),child:LinearProgressIndicator()),
 
         const SizedBox(height: 8),
@@ -162,7 +162,7 @@ class _ManageSquadScreenState extends State<ManageSquadScreen> {
         ]),
       ]))),
       const SizedBox(height: 12),
-      Text('Squad (${_squad.length} players)', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+      Text('Selected Players (${_squad.length})', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
       const SizedBox(height: 8),
       if (_squad.isEmpty) const Card(child: Padding(padding: EdgeInsets.all(18), child: Text('No players in this squad yet. Add players to enable mandatory batsman selection during live scoring.'))),
       for (final player in _squad) Card(child: ListTile(

@@ -57,7 +57,7 @@ class _MatchResultsScreenState extends State<MatchResultsScreen> {
       if (!mounted) return;
       setState(() {
         // Match Results should list only finished matches; live and scheduled matches belong in their own views.
-        _matches = matches.where((match) => ['completed', 'abandoned'].contains(match['status'])).toList();
+        _matches = matches.where((match) => match['is_friendly'] != true && ['completed', 'abandoned'].contains(match['status'])).toList();
         _scoreFutures.clear();
         _teamNames = {for (final team in teams) team['teamId'].toString(): team['teamName'].toString()};
         _loading = false;

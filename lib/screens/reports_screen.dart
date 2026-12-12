@@ -41,7 +41,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
       ]);
       if(!mounted)return;
       setState((){
-        _matchList=results[0];_teamList=results[1];
+        _matchList=results[0].where((m)=>m['is_friendly']!=true).toList();_teamList=results[1];
         _teamNames={for(final t in _teamList)t['teamId'].toString():t['teamName'].toString()};
         _selectedMatchId=_matchList.isEmpty?null:_matchList.first['id'].toString();
         _loading=false;

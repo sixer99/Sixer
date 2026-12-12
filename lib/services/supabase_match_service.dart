@@ -7,7 +7,7 @@ class SupabaseMatchService {
   Future<List<Map<String, dynamic>>> getMatches(String tournamentId) async {
     final rows = await _client
         .from('matches')
-        .select('id, tournament_id, team_a_id, team_b_id, match_name, match_format, overs_per_innings, innings_per_team, status, match_stage, toss_winner_team_id, toss_decision, batting_first_team_id, wickets_limit, super_ball_enabled, out_penalty_enabled, motm_player_id, motm_player_name, result_type, walkover_winner_team_id, current_innings, current_is_super_over, current_innings_completed, super_over_first_batting_team_id, current_striker_player_id,current_striker_name,current_non_striker_player_id,current_non_striker_name,current_bowler_player_id,current_bowler_name,innings_start_striker_player_id,innings_start_striker_name,innings_start_non_striker_player_id,innings_start_non_striker_name,innings_start_bowler_player_id,innings_start_bowler_name, created_at')
+        .select('id, tournament_id, team_a_id, team_b_id, match_name, match_format, overs_per_innings, innings_per_team, status, match_stage, is_friendly, match_date, venue, toss_winner_team_id, toss_decision, batting_first_team_id, wickets_limit, super_ball_enabled, out_penalty_enabled, motm_player_id, motm_player_name, result_type, walkover_winner_team_id, current_innings, current_is_super_over, current_innings_completed, super_over_first_batting_team_id, current_striker_player_id,current_striker_name,current_non_striker_player_id,current_non_striker_name,current_bowler_player_id,current_bowler_name,innings_start_striker_player_id,innings_start_striker_name,innings_start_non_striker_player_id,innings_start_non_striker_name,innings_start_bowler_player_id,innings_start_bowler_name, created_at')
         .eq('tournament_id', tournamentId)
         .order('created_at', ascending: false);
     return (rows as List).map((row) => Map<String, dynamic>.from(row)).toList();
@@ -144,6 +144,9 @@ class SupabaseMatchService {
     String? tossDecision,
     String? battingFirstTeamId,
     int wicketsLimit = 10,
+    bool isFriendly = false,
+    DateTime? matchDate,
+    String venue = '',
   }) async {
     final userId = _client.auth.currentUser?.id;
     if (userId == null) {
@@ -157,6 +160,9 @@ class SupabaseMatchService {
       'match_name': matchName.trim().isEmpty ? null : matchName.trim(),
       'match_format': format,
       'match_stage': matchStage,
+      'is_friendly': isFriendly,
+      'match_date': matchDate?.toIso8601String().split('T').first,
+      'venue': venue.trim().isEmpty ? null : venue.trim(),
       'overs_per_innings': oversPerInnings,
       'innings_per_team': inningsPerTeam,
       'super_ball_enabled': superBallEnabled,

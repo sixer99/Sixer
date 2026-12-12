@@ -6,11 +6,13 @@ import 'live_scoring_screen.dart';
 class CreateMatchScreen extends StatefulWidget {
   final String tournamentId;
   final String tournamentName;
+  final bool isFriendlyMode;
 
   const CreateMatchScreen({
     super.key,
     required this.tournamentId,
     required this.tournamentName,
+    this.isFriendlyMode = false,
   });
 
   @override
@@ -21,6 +23,8 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
   final _teamService = SupabaseTeamGroupService();
   final _matchService = SupabaseMatchService();
   final _matchName = TextEditingController();
+  final _venueController = TextEditingController();
+  DateTime? _matchDate;
   final _wicketsLimitController = TextEditingController(text: '10');
   late Future<List<Map<String, dynamic>>> _teams;
   String? _teamA;
@@ -71,7 +75,10 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
         oversPerInnings: _overs,
         inningsPerTeam: _inningsPerTeam,
         matchName: _matchName.text,
-        matchStage: _matchStage,
+        matchStage: widget.isFriendlyMode ? 'Friendly' : _matchStage,
+        isFriendly: widget.isFriendlyMode,
+        matchDate: _matchDate,
+        venue: _venueController.text,
         superBallEnabled: _superBall,
         outPenaltyEnabled: _outPenalty,
         tossWinnerTeamId: _tossWinner == 'A' ? _teamA! : _teamB!,
@@ -107,6 +114,7 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
   @override
   void dispose() {
     _matchName.dispose();
+    _venueController.dispose();
     _wicketsLimitController.dispose();
     super.dispose();
   }
@@ -116,7 +124,7 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
     return Scaffold(
       backgroundColor: const Color(0xFFF4F6FA),
       appBar: AppBar(
-        title: const Text('Create Match'),
+        title: Text(widget.isFriendlyMode ? 'Create Friendly Match' : 'Create Match'),
         backgroundColor: const Color(0xFF087F5B),
         foregroundColor: Colors.white,
       ),
@@ -149,10 +157,30 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
                   const SizedBox(height: 4),
                   const Text('Match Details'),
                   const SizedBox(height: 16),
-                  TextField(controller: _matchName, decoration: const InputDecoration(
-                    labelText: 'Match Name (optional)', hintText: 'e.g. Semi Final 1', border: OutlineInputBorder())),
+                  TextField(controller: _matchName, decoration: InputDecoration(
+                    labelText: 'Match Name (optional)', hintText: widget.isFriendlyMode ? 'e.g. Sunday Friendly' : 'e.g. Semi Final 1', border: const OutlineInputBorder())),
+                  if (widget.isFriendlyMode) ...[
+                    const SizedBox(height: 12),
+                    OutlinedButton.icon(
+                      icon: const Icon(Icons.calendar_month),
+                      label: Text(_matchDate == null ? 'Match Date (optional)' : 'Date: ${_matchDate!.day.toString().padLeft(2, '0')}/${_matchDate!.month.toString().padLeft(2, '0')}/${_matchDate!.year}'),
+                      onPressed: () async {
+                        final selected = await showDatePicker(
+                          context: context,
+                          initialDate: _matchDate ?? DateTime.now(),
+                          firstDate: DateTime(2020),
+                          lastDate: DateTime(2100),
+                        );
+                        if (selected != null) setState(() => _matchDate = selected);
+                      },
+                    ),
+                    if (_matchDate != null)
+                      Align(alignment: Alignment.centerRight, child: TextButton(onPressed: () => setState(() => _matchDate = null), child: const Text('Clear date'))),
+                    const SizedBox(height: 12),
+                    TextField(controller: _venueController, decoration: const InputDecoration(labelText: 'Venue (optional)', border: OutlineInputBorder())),
+                  ],
                   const SizedBox(height: 12),
-                  DropdownButtonFormField<String>(
+                  if (!widget.isFriendlyMode) DropdownButtonFormField<String>(
                     value: _matchStage,
                     decoration: const InputDecoration(labelText: 'Match Stage', border: OutlineInputBorder()),
                     items: const ['Group', 'Eliminator', 'Quarter Final', 'Semi Final', 'Final', 'Other Knockout']
@@ -179,7 +207,7 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
                     onChanged: (v) => setState(() => _overs = v!),
                   ),
                   const SizedBox(height: 12),
-                  DropdownButtonFormField<int>(
+                  if (!widget.isFriendlyMode) DropdownButtonFormField<int>(
                     value: _inningsPerTeam,
                     decoration: const InputDecoration(labelText: 'Innings per team', border: OutlineInputBorder()),
                     items: const [1,2].map((n) => DropdownMenuItem(value: n, child: Text('$n innings'))).toList(),
@@ -254,7 +282,7 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
               SizedBox(height: 52, child: ElevatedButton.icon(
                 onPressed: _saving ? null : _saveMatch,
                 icon: _saving ? const SizedBox(width: 18,height: 18,child: CircularProgressIndicator(strokeWidth: 2,color: Colors.white)) : const Icon(Icons.save),
-                label: Text(_saving ? 'Saving...' : 'Create Match'),
+                label: Text(_saving ? 'Saving...' : widget.isFriendlyMode ? 'Create Friendly Match' : 'Create Match'),
                 style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF087F5B), foregroundColor: Colors.white),
               )),
             ],

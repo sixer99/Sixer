@@ -42,8 +42,15 @@ class SupabasePlayerService {
   }
 
   Future<String> createPlayer({required String playerName, String? mobileNumber, String? battingStyle, String? bowlingStyle, String? playerRole, String? photoUrl}) async {
+    final cleanName = playerName.trim();
+    if (cleanName.isEmpty) throw ArgumentError('Player name is required.');
+    final existing = await _client.from('players').select('id,player_name')
+        .ilike('player_name', cleanName).limit(1).maybeSingle();
+    if (existing != null) {
+      throw StateError('A player with this name already exists. Search and select the saved player instead.');
+    }
     final row = await _client.from('players').insert({
-      'player_name': playerName.trim(),
+      'player_name': cleanName,
         'batting_style': battingStyle,
       'bowling_style': bowlingStyle,
       'player_role': playerRole,
