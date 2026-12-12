@@ -184,7 +184,7 @@ class _ManageTeamsScreenState extends State<ManageTeamsScreen> {
       } else {
         setState(() => _busy = true);
         try {
-          await _service.updateTeam(id, teamName: newName, shortName: newShort);
+          await _service.updateTeam(teamId: id, teamName: newName, shortName: newShort);
           if (pickedLogo != null) {
             final url = await _uploadLogo(pickedLogo!, id);
             await _service.updateTeamLogo(id, url);
