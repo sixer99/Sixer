@@ -157,8 +157,8 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
                   const SizedBox(height: 4),
                   const Text('Match Details'),
                   const SizedBox(height: 16),
-                  TextField(controller: _matchName, decoration: const InputDecoration(
-                    labelText: 'Match Name (optional)', hintText: widget.isFriendlyMode ? 'e.g. Sunday Friendly' : 'e.g. Semi Final 1', border: OutlineInputBorder())),
+                  TextField(controller: _matchName, decoration: InputDecoration(
+                    labelText: 'Match Name (optional)', hintText: widget.isFriendlyMode ? 'e.g. Sunday Friendly' : 'e.g. Semi Final 1', border: const OutlineInputBorder())),
                   if (widget.isFriendlyMode) ...[
                     const SizedBox(height: 12),
                     OutlinedButton.icon(
