@@ -44,7 +44,7 @@ class _PointsTableScreenState extends State<PointsTableScreen> {
             'tied': 0, 'nr': 0, 'points': 0, 'runsFor': 0, 'ballsFor': 0, 'runsAgainst': 0, 'ballsAgainst': 0, 'history': <Map<String, dynamic>>[],
           }
       };
-      for (final match in matches.where((m) => ['completed', 'abandoned'].contains(m['status']))) {
+      for (final match in matches.where((m) => m['is_friendly'] != true && ['completed', 'abandoned'].contains(m['status']))) {
         if (match['status'] == 'abandoned') {
           final a = match['team_a_id'].toString();
           final b = match['team_b_id'].toString();
