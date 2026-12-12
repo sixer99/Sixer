@@ -153,6 +153,30 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
               Card(child: Padding(
                 padding: const EdgeInsets.all(16),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Text('Teams', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    value: _teamA,
+                    decoration: const InputDecoration(labelText: 'Team A', border: OutlineInputBorder()),
+                    items: teams.map((t) => DropdownMenuItem<String>(
+                      value: t['teamId'].toString(), child: Text(t['teamName'].toString()))).toList(),
+                    onChanged: (v) => setState(() => _teamA = v),
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    value: _teamB,
+                    decoration: const InputDecoration(labelText: 'Team B', border: OutlineInputBorder()),
+                    items: teams.map((t) => DropdownMenuItem<String>(
+                      value: t['teamId'].toString(), child: Text(t['teamName'].toString()))).toList(),
+                    onChanged: (v) => setState(() => _teamB = v),
+                  ),
+                ]),
+              )),
+              const SizedBox(height: 12),
+              const SizedBox(height: 12),
+              Card(child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(widget.tournamentName, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
                   const SizedBox(height: 4),
                   const Text('Match Details'),
@@ -199,14 +223,16 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
                     }),
                   ),
                   const SizedBox(height: 12),
-                  DropdownButtonFormField<int>(
-                    value: _overs,
-                    decoration: const InputDecoration(labelText: 'Overs per innings', border: OutlineInputBorder()),
-                    items: [1,2,4,5,6,8,10,12,15,20,25,30,40,50,90,100,200]
-                      .map((o) => DropdownMenuItem(value: o, child: Text('$o overs'))).toList(),
-                    onChanged: (v) => setState(() => _overs = v!),
-                  ),
-                  const SizedBox(height: 12),
+                  if (_format == 'Other') ...[
+                    DropdownButtonFormField<int>(
+                      value: _overs,
+                      decoration: const InputDecoration(labelText: 'Overs per innings (Custom)', border: OutlineInputBorder()),
+                      items: [1,2,3,4,5,6,8,10,12,15,20,25,30,40,50,90,100,200]
+                        .map((o) => DropdownMenuItem(value: o, child: Text('$o overs'))).toList(),
+                      onChanged: (v) => setState(() => _overs = v!),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
                   if (!widget.isFriendlyMode) DropdownButtonFormField<int>(
                     value: _inningsPerTeam,
                     decoration: const InputDecoration(labelText: 'Innings per team', border: OutlineInputBorder()),
@@ -218,29 +244,6 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
                     controller: _wicketsLimitController,
                     keyboardType: TextInputType.number,
                     decoration: const InputDecoration(labelText: 'All Out Wickets (default 10)', hintText: 'e.g. 8, 10, 11, 12', border: OutlineInputBorder()),
-                  ),
-                ]),
-              )),
-              const SizedBox(height: 12),
-              Card(child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  const Text('Teams', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 12),
-                  DropdownButtonFormField<String>(
-                    value: _teamA,
-                    decoration: const InputDecoration(labelText: 'Team A', border: OutlineInputBorder()),
-                    items: teams.map((t) => DropdownMenuItem<String>(
-                      value: t['teamId'].toString(), child: Text(t['teamName'].toString()))).toList(),
-                    onChanged: (v) => setState(() => _teamA = v),
-                  ),
-                  const SizedBox(height: 12),
-                  DropdownButtonFormField<String>(
-                    value: _teamB,
-                    decoration: const InputDecoration(labelText: 'Team B', border: OutlineInputBorder()),
-                    items: teams.map((t) => DropdownMenuItem<String>(
-                      value: t['teamId'].toString(), child: Text(t['teamName'].toString()))).toList(),
-                    onChanged: (v) => setState(() => _teamB = v),
                   ),
                 ]),
               )),
