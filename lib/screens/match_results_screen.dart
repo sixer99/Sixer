@@ -75,7 +75,10 @@ class _MatchResultsScreenState extends State<MatchResultsScreen> {
             (event['extra_runs'] as int? ?? 0) -
             (event['penalty_runs'] as int? ?? 0);
         if (event['is_wicket'] == true) score['wickets'] = score['wickets']! + 1;
-        if (!['wide', 'no_ball'].contains(event['extra_type'])) score['balls'] = score['balls']! + 1;
+        final note = (event['note'] ?? '').toString();
+        if (!['wide', 'no_ball'].contains(event['extra_type']) && !note.startsWith('nb_')) {
+          score['balls'] = score['balls']! + 1;
+        }
       }
     }
     return scores;
