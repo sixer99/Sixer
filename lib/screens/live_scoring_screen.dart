@@ -99,7 +99,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
       if (note == 'boundary_4') row['fours'] = row['fours']! + 1;
       if (note == 'boundary_6') row['sixes'] = row['sixes']! + 1;
       row['runs'] = row['runs']! + (event['batter_runs'] as int? ?? 0);
-      if (event['extra_type'] != 'wide' && event['wicket_type'] != 'retired') row['balls'] = row['balls']! + 1;
+      if (event['extra_type'] != 'wide' && event['wicket_type'] != 'retired' && !note.startsWith('nb_bye:') && !note.startsWith('nb_leg_bye:')) row['balls'] = row['balls']! + 1;
     }
     return stats;
   }
@@ -111,7 +111,10 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
       final row = stats.putIfAbsent(name, () => {'runs': 0, 'balls': 0, 'wickets': 0});
       final type = event['extra_type']?.toString() ?? 'none';
       var conceded = event['batter_runs'] as int? ?? 0;
-      if (!['bye', 'leg_bye'].contains(type)) {
+      final note = (event['note'] ?? '').toString();
+      if (note.startsWith('nb_bye:') || note.startsWith('nb_leg_bye:')) {
+        conceded += 1;
+      } else if (!['bye', 'leg_bye'].contains(type)) {
         conceded += event['extra_runs'] as int? ?? 0;
       }
       row['runs'] = row['runs']! + conceded;
@@ -1061,18 +1064,52 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     else if (choice == 'normal') setState(() => _superBall = false);
   }
 
-  Future<void> _extra(String type) async {
-    final amount = await showDialog<int>(
+  Future<int?> _pickRuns(String title, String prompt, int min, int max) {
+    return showDialog<int>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(type == 'wide' ? 'Wide runs' : 'No-ball runs'),
-        content: const Text('Choose total extra runs to record.'),
-        actions: [for (int n = 1; n <= 5; n++)
+        title: Text(title),
+        content: Text(prompt),
+        actions: [for (int n = min; n <= max; n++)
           TextButton(onPressed: () => Navigator.pop(context, n), child: Text('$n'))],
       ),
     );
-    if (amount == null) return;
-    await _record(extra: type, extras: amount);
+  }
+
+  Future<void> _extra(String type) async {
+    if (type == 'wide') {
+      final additional = await _pickRuns('Wide', 'Select: Only Wide (0) or Wide + additional runs (1–6).', 0, 6);
+      if (additional == null) return;
+      await _record(extra: 'wide', extras: 1 + additional, note: 'wide_additional:$additional', countsAsLegalBall: false);
+      return;
+    }
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('No Ball'),
+        content: const Text('Choose the run type with No Ball.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, 'only'), child: const Text('Only No Ball')),
+          TextButton(onPressed: () => Navigator.pop(context, 'bat'), child: const Text('NB + Bat runs')),
+          TextButton(onPressed: () => Navigator.pop(context, 'bye'), child: const Text('NB + Bye')),
+          TextButton(onPressed: () => Navigator.pop(context, 'leg_bye'), child: const Text('NB + Leg Bye')),
+        ],
+      ),
+    );
+    if (choice == null) return;
+    if (choice == 'only') {
+      await _record(extra: 'no_ball', extras: 1, note: 'nb_only', countsAsLegalBall: false);
+      return;
+    }
+    final runs = await _pickRuns('No Ball + ' + (choice == 'bat' ? 'Bat' : choice == 'bye' ? 'Bye' : 'Leg Bye'),
+      'Select additional runs (1–9).', 1, 9);
+    if (runs == null) return;
+    if (choice == 'bat') {
+      await _record(runs: runs, extra: 'no_ball', extras: 1, note: 'nb_bat:$runs', countsAsLegalBall: false);
+    } else {
+      await _record(extra: choice, extras: 1 + runs,
+        note: choice == 'bye' ? 'nb_bye:$runs' : 'nb_leg_bye:$runs', countsAsLegalBall: false);
+    }
   }
 
   Future<void> _startSuperOver() async {
