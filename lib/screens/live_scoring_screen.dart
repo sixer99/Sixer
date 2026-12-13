@@ -67,7 +67,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
       if (batterRuns == 4) row['fours'] = row['fours']! + 1;
       if (batterRuns == 6) row['sixes'] = row['sixes']! + 1;
       final note = (event['note'] ?? '').toString();
-      if (event['extra_type'] != 'wide' && !note.startsWith('nb_')) row['balls'] = row['balls']! + 1;
+      if (event['extra_type'] != 'wide') row['balls'] = row['balls']! + 1;
     }
     return stats;
   }
