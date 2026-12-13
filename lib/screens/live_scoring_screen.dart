@@ -99,7 +99,6 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
       if (note == 'boundary_4') row['fours'] = row['fours']! + 1;
       if (note == 'boundary_6') row['sixes'] = row['sixes']! + 1;
       row['runs'] = row['runs']! + (event['batter_runs'] as int? ?? 0);
-      final note = (event['note'] ?? '').toString();
       if (event['extra_type'] != 'wide' && event['wicket_type'] != 'retired' && !note.startsWith('nb_bye:') && !note.startsWith('nb_leg_bye:')) row['balls'] = row['balls']! + 1;
     }
     return stats;
