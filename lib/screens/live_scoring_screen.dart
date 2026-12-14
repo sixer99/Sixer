@@ -74,7 +74,9 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
   int _matchEventCount=0;
   bool _busy = false;
   String _selectedScoringSection = 'Scoring';
-  final List<String> _scoringSections = ['Scoring', 'Scoreboard', 'Balls', 'Info'];
+  final List<String> _scoringSections = ['Scoring', 'Scorecard'];
+  bool _scorecardTeamASelected = true;
+  List<Map<String,dynamic>> _scorecardEvents = [];
   void _changeScoringSection(int direction) { final i = _scoringSections.indexOf(_selectedScoringSection); final next = (i + direction).clamp(0, _scoringSections.length - 1); setState(() => _selectedScoringSection = _scoringSections[next]); }
 
   int get _effectiveOversLimit => _isSuperOver ? 1 : _oversLimit;
@@ -380,7 +382,8 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     setState(() => _busy = true);
     try {
       final data = await _service.getBallEvents(widget.matchId, _innings, isSuperOver: _isSuperOver);
-      if (mounted) setState(() => _events = data);
+      final allEvents = await _service.getAllBallEvents(widget.matchId);
+      if (mounted) setState(() { _events = data; _scorecardEvents = allEvents; });
     } catch (e) {
       _show('Unable to load score: $e');
     } finally {
@@ -391,6 +394,13 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
   void _show(String message,{bool good=false}) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message),backgroundColor:good?Colors.green:Colors.red));
+  }
+
+  Future<void> _swapStrike() async {
+    if (_busy || _striker.text.trim().isEmpty || _nonStriker.text.trim().isEmpty) return;
+    final oldName = _striker.text; final oldId = _strikerPlayerId;
+    setState(() { _striker.text = _nonStriker.text; _strikerPlayerId = _nonStrikerPlayerId; _nonStriker.text = oldName; _nonStrikerPlayerId = oldId; });
+    try { await _persistCurrentPlayers(); } catch (e) { _show('Could not save strike change: $e'); }
   }
 
   Future<void> _persistCurrentPlayers({bool saveAsOpening=false,bool clearOpening=false,String? eventId}) async {
@@ -1375,6 +1385,46 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
   }
 
   @override
+  Widget _buildFullScorecard() {
+    final teamId = _scorecardTeamASelected ? widget.teamAId : widget.teamBId;
+    final teamName = _scorecardTeamASelected ? widget.teamAName : widget.teamBName;
+    final events = _scorecardEvents.where((e) => e['is_super_over'] != true && e['batting_team_id']?.toString() == teamId).toList();
+    final batters=<String,Map<String,int>>{}, bowlers=<String,Map<String,int>>{};
+    final dismissals=<String,String>{}, falls=<String>[];
+    int total=0,extras=0,balls=0,wickets=0;
+    for(final e in events){
+      final name=(e['striker_name']??'Batter').toString(),bowler=(e['bowler_name']??'Bowler').toString();
+      final runs=e['batter_runs'] as int? ?? 0,ex=e['extra_runs'] as int? ?? 0,type=(e['extra_type']??'none').toString(),note=(e['note']??'').toString();
+      final b=batters.putIfAbsent(name,()=>{'r':0,'b':0,'4':0,'6':0});b['r']=b['r']!+runs;
+      if(e['counts_as_legal_ball']==true){b['b']=b['b']!+1;balls++;}
+      if(note=='boundary_4')b['4']=b['4']!+1;if(note=='boundary_6')b['6']=b['6']!+1;
+      total+=runs+ex-(e['penalty_runs'] as int? ?? 0);extras+=ex;
+      final bw=bowlers.putIfAbsent(bowler,()=>{'r':0,'b':0,'w':0});
+      var conceded=runs;if(note.startsWith('nb_bye:')||note.startsWith('nb_leg_bye:'))conceded++;else if(type!='bye'&&type!='leg_bye')conceded+=ex;
+      bw['r']=bw['r']!+conceded;if(e['counts_as_legal_ball']==true)bw['b']=bw['b']!+1;
+      if(e['is_wicket']==true){wickets++;final out=(e['dismissed_batter_name']??name).toString();dismissals[out]=(e['wicket_type']??'out').toString().replaceAll('_',' ');falls.add(wickets.toString()+' '+out+' '+total.toString()+' ('+((e['over_number'] as int? ?? 0)+1).toString()+'.'+(e['ball_number']??0).toString()+')');if({'bowled','caught','lbw','stumped','hit_wicket'}.contains(e['wicket_type']))bw['w']=bw['w']!+1;}
+    }
+    Widget cell(String v,{bool bold=false,double width=35})=>SizedBox(width:width,child:Text(v,textAlign:TextAlign.center,style:TextStyle(fontWeight:bold?FontWeight.bold:FontWeight.normal)));
+    return Column(children:[
+      Row(children:[
+        Expanded(child:InkWell(onTap:()=>setState(()=>_scorecardTeamASelected=true),child:Container(padding:const EdgeInsets.all(13),color:_scorecardTeamASelected?const Color(0xFF009688):Colors.transparent,child:Text(widget.teamAName,textAlign:TextAlign.center,style:TextStyle(color:_scorecardTeamASelected?Colors.white:Colors.black,fontWeight:FontWeight.bold))))),
+        Expanded(child:InkWell(onTap:()=>setState(()=>_scorecardTeamASelected=false),child:Container(padding:const EdgeInsets.all(13),color:!_scorecardTeamASelected?const Color(0xFF009688):Colors.transparent,child:Text(widget.teamBName,textAlign:TextAlign.center,style:TextStyle(color:!_scorecardTeamASelected?Colors.white:Colors.black,fontWeight:FontWeight.bold))))),
+      ]),
+      if(events.isEmpty) const Padding(padding:EdgeInsets.all(20),child:Text('No scorecard available yet.')),
+      if(events.isNotEmpty) Card(color:const Color(0xFFF0F5F0),child:Padding(padding:const EdgeInsets.all(12),child:Column(children:[
+        Row(children:[const Expanded(child:Text('Batsman',style:TextStyle(color:Color(0xFF009688),fontWeight:FontWeight.bold))),cell('R',bold:true),cell('B',bold:true),cell('4s',bold:true),cell('6s',bold:true),cell('SR',bold:true,width:48)]),
+        for(final en in batters.entries) Column(children:[Padding(padding:const EdgeInsets.symmetric(vertical:7),child:Row(children:[Expanded(child:Text(en.key,style:const TextStyle(fontWeight:FontWeight.w600))),cell(en.value['r'].toString()),cell(en.value['b'].toString()),cell(en.value['4'].toString()),cell(en.value['6'].toString()),cell(en.value['b']==0?'0.0':(en.value['r']!*100/en.value['b']!).toStringAsFixed(1),width:48)])),if(dismissals.containsKey(en.key))Align(alignment:Alignment.centerLeft,child:Text(dismissals[en.key]!,style:const TextStyle(fontStyle:FontStyle.italic,color:Colors.black54)))]),
+        const Divider(),
+        Row(children:[const Expanded(child:Text('Extras',style:TextStyle(fontWeight:FontWeight.bold))),Text(extras.toString()),const Spacer(),const Text('Overs ',style:TextStyle(fontWeight:FontWeight.bold)),Text((balls~/6).toString()+'.'+(balls%6).toString())]),
+        Row(children:[const Expanded(child:Text('Total',style:TextStyle(color:Color(0xFF009688),fontWeight:FontWeight.bold))),Text(total.toString()+'/'+wickets.toString(),style:const TextStyle(color:Color(0xFF009688),fontWeight:FontWeight.bold)),const Spacer(),const Text('Run Rate ',style:TextStyle(fontWeight:FontWeight.bold)),Text(balls==0?'0.0':(total*6/balls).toStringAsFixed(1))]),
+        const SizedBox(height:15),
+        Row(children:[const Expanded(child:Text('Bowler',style:TextStyle(color:Color(0xFF009688),fontWeight:FontWeight.bold))),cell('O',bold:true),cell('M',bold:true),cell('R',bold:true),cell('W',bold:true),cell('Eco',bold:true,width:48)]),
+        for(final en in bowlers.entries) Padding(padding:const EdgeInsets.symmetric(vertical:7),child:Row(children:[Expanded(child:Text(en.key)),cell((en.value['b']!~/6).toString()+'.'+(en.value['b']!%6).toString()),cell('0'),cell(en.value['r'].toString()),cell(en.value['w'].toString()),cell(en.value['b']==0?'0.0':(en.value['r']!*6/en.value['b']!).toStringAsFixed(1),width:48)])),
+        if(falls.isNotEmpty)...[const SizedBox(height:15),const Align(alignment:Alignment.centerLeft,child:Text('Fall of Wickets',style:TextStyle(color:Color(0xFF009688),fontWeight:FontWeight.bold))),for(final fall in falls)Align(alignment:Alignment.centerLeft,child:Padding(padding:const EdgeInsets.symmetric(vertical:4),child:Text(fall)))],
+      ]))),
+    ]);
+  }
+
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFF4F6FA),
@@ -1408,126 +1458,19 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
             Text('Target - $_targetRuns    Req. RR - ${_legalBalls >= _effectiveOversLimit*6 ? '0.0' : ((_targetRuns! - _total).clamp(0, _targetRuns!) * 6 / (_effectiveOversLimit*6 - _legalBalls)).toStringAsFixed(1)}', style: const TextStyle(fontWeight: FontWeight.bold)),
             Text('Need ${(_targetRuns! - _total).clamp(0, _targetRuns!)} Runs off ${(_effectiveOversLimit*6 - _legalBalls).clamp(0, _effectiveOversLimit*6)}', style: const TextStyle(fontWeight: FontWeight.bold)),
           ])),
+          Card(color:const Color(0xFFF0F5F0),child:Padding(padding:const EdgeInsets.all(12),child:Column(children:[
+            Row(children:[const Expanded(child:Text('Striker',style:TextStyle(color:Colors.black54))),const Text('Non-striker',style:TextStyle(color:Colors.black54)),IconButton(tooltip:'Swap strike',onPressed:_swapStrike,icon:const Icon(Icons.swap_horiz,color:Color(0xFF087F5B)))]),
+            Row(children:[Expanded(child:Text(_striker.text.isEmpty?'Select striker':_striker.text,style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold))),Expanded(child:Text(_nonStriker.text.isEmpty?'Select non-striker':_nonStriker.text,textAlign:TextAlign.end,style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)))]),
+            const Divider(),
+            Row(children:[const Expanded(child:Text('Batsman',style:TextStyle(fontWeight:FontWeight.bold))),const Text('R B 4s 6s SR',style:TextStyle(fontWeight:FontWeight.bold))]),
+            for(final name in [_striker.text,_nonStriker.text]) if(_batterStats.containsKey(name)) Row(children:[Expanded(child:Text(name,overflow:TextOverflow.ellipsis)),Text(_batterStats[name]!['runs'].toString()+' '+_batterStats[name]!['balls'].toString()+' '+_batterStats[name]!['fours'].toString()+' '+_batterStats[name]!['sixes'].toString()+' '+(_batterStats[name]!['balls']==0?'0.0':(_batterStats[name]!['runs']!*100/_batterStats[name]!['balls']!).toStringAsFixed(1)))]),
+            const Divider(),
+            Row(children:[const Expanded(child:Text('Bowler',style:TextStyle(fontWeight:FontWeight.bold))),const Text('O M R W Eco',style:TextStyle(fontWeight:FontWeight.bold))]),
+            if(_bowlerStats.containsKey(_bowler.text)) Row(children:[Expanded(child:Text(_bowler.text,overflow:TextOverflow.ellipsis)),Text((_bowlerStats[_bowler.text]!['balls']!~/6).toString()+'.'+(_bowlerStats[_bowler.text]!['balls']!%6).toString()+' 0 '+_bowlerStats[_bowler.text]!['runs'].toString()+' '+_bowlerStats[_bowler.text]!['wickets'].toString()+' '+(_bowlerStats[_bowler.text]!['balls']==0?'0.0':(_bowlerStats[_bowler.text]!['runs']!*6/_bowlerStats[_bowler.text]!['balls']!).toStringAsFixed(1)))]),
+          ]))),
           const Divider(),
         ]),
-        if (_selectedScoringSection == 'Scoreboard') Card(child: Padding(padding: const EdgeInsets.all(8), child: Column(children: [
-          const Row(children: [Expanded(child: Text('Batsman',style:TextStyle(fontWeight:FontWeight.bold))),Text('R     B     4s    6s    SR',style:TextStyle(fontWeight:FontWeight.bold))]),
-          for (final entry in _batterStats.entries) Padding(padding: const EdgeInsets.symmetric(vertical: 5), child: Row(children: [
-            Expanded(child: Text('${entry.key}${entry.key == _striker.text ? ' *' : ''}', overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: entry.key == _striker.text ? FontWeight.bold : FontWeight.normal))),
-            Text('${entry.value['runs']}  ${entry.value['balls']}  ${entry.value['fours']}  ${entry.value['sixes']}  ${entry.value['balls']==0?'0.0':(entry.value['runs']!*100/entry.value['balls']!).toStringAsFixed(1)}'),
-          ])),
-          const Divider(),
-          const Row(children: [Expanded(child: Text('Bowler',style:TextStyle(fontWeight:FontWeight.bold))),Text('O      M      R      W    Eco',style:TextStyle(fontWeight:FontWeight.bold))]),
-          for (final entry in _bowlerStats.entries) Padding(padding: const EdgeInsets.symmetric(vertical: 5), child: Row(children: [
-            Expanded(child: Text(entry.key, overflow: TextOverflow.ellipsis)),
-            Text('${entry.value['balls']! ~/ 6}.${entry.value['balls']! % 6}   0   ${entry.value['runs']}   ${entry.value['wickets']}   ${entry.value['balls']==0?'0.0':(entry.value['runs']!*6/entry.value['balls']!).toStringAsFixed(1)}'),
-          ])),
-        ]))),
-        if (_selectedScoringSection == 'Scoring' && widget.superBallEnabled)
-          SwitchListTile(title: const Text('Super Ball'), subtitle: const Text('Runs scored on this ball will be doubled'),
-            value: _superBall, onChanged: (v) => setState(() => _superBall = v)),
-        if (_selectedScoringSection == 'Scoring' && _events.isNotEmpty) SizedBox(height: 48, child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: [
-          for (final event in _events.take(6).toList().reversed) Padding(padding: const EdgeInsets.all(4), child: CircleAvatar(radius: 20, backgroundColor: (event['is_wicket']==true)?Colors.red:((event['batter_runs'] as int? ?? 0)>=4?Colors.blue:Colors.grey), child: Text('${event['batter_runs'] ?? 0}${event['is_wicket']==true?'W':''}',style:const TextStyle(color:Colors.white,fontWeight:FontWeight.bold)))),
-        ]))),
-        if (_selectedScoringSection == 'Scoring') Card(color: const Color(0xFFFF9800), child: Padding(padding: const EdgeInsets.all(12), child: Column(children: [
-          const Text('SCORING KEYPAD', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
-          const SizedBox(height: 10),
-          GridView.count(crossAxisCount: 5, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
-            childAspectRatio: 1.35, mainAxisSpacing: 6, crossAxisSpacing: 6, children: [
-              for (final n in [1, 2, 3, 4, 6])
-                ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: Colors.orange.shade100, foregroundColor: Colors.black),
-                  onPressed: _busy ? null : () => _record(runs: n, boundary: n == 4 || n == 6),
-                  child: Text('$n', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold))),
-              for (final item in [('LB', 'leg_bye'), ('Bye', 'bye'), ('Wide', 'wide'), ('NB', 'no_ball'), ('•', 'dot')])
-                ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: Colors.orange.shade100, foregroundColor: Colors.black),
-                  onPressed: _busy ? null : () {
-                    if (item.$2 == 'wide' || item.$2 == 'no_ball') _extra(item.$2);
-                    else if (item.$2 == 'bye' || item.$2 == 'leg_bye') _selectByeRuns(item.$2);
-                    else _record(runs: 0, superBallDelivery: false);
-                  }, child: Text(item.$1, style: const TextStyle(fontWeight: FontWeight.bold))),
-              ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: Colors.orange.shade200, foregroundColor: Colors.black),
-                onPressed: _busy ? null : _openMoreOptions, child: const Text('More')),
-              ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: Colors.orange.shade200, foregroundColor: Colors.black),
-                onPressed: _busy ? null : _openBallOptions, child: const Icon(Icons.sports_cricket)),
-              ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: Colors.orange.shade200, foregroundColor: Colors.black),
-                onPressed: _busy ? null : () async {
-                  final amount = await showDialog<int>(context: context, builder: (context) => AlertDialog(
-                    title: const Text('Manual total runs'),
-                    content: const Text('Select 4, 5, 6 or 7 runs. This does not count as a boundary.'),
-                    actions: [for (final n in [4, 5, 6, 7]) TextButton(onPressed: () => Navigator.pop(context, n), child: Text('$n'))],
-                  ));
-                  if (amount != null && mounted) await _manualRuns(amount);
-                }, child: const Text('4 5 6 7')),
-              ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: Colors.orange.shade200, foregroundColor: Colors.black),
-                onPressed: _busy || _matchEventCount==0 ? null : _undoLastBall, child: const Text('Undo')),
-              ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: Colors.red.shade700, foregroundColor: Colors.white),
-                onPressed: _busy ? null : _wicket, child: const Text('Out')),
-            ]),
-          if (widget.outPenaltyEnabled) Padding(padding: const EdgeInsets.only(top: 8), child: ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.deepOrange.shade800, foregroundColor: Colors.white),
-            onPressed: _busy ? null : _outWithPenalty, child: const Text('Out with Penalty'))),
-        ]))),
-        if (_selectedScoringSection == 'Scoring' && (_currentInningsCompleted || _legalBalls >= _effectiveOversLimit * 6 || _wickets >= _maxWickets || (_innings == 2 && !_isSuperOver && _targetRuns != null && _total >= _targetRuns!)))
-          Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-            ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFFF9800), foregroundColor: Colors.black),
-              onPressed: _busy ? null : _changeInnings, child: const Text('End Innings')),
-            ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: Colors.orange.shade200, foregroundColor: Colors.black),
-              onPressed: _busy || _matchEventCount == 0 ? null : _undoLastBall, child: const Text('Undo')),
-          ])),
-        if (_selectedScoringSection == 'Balls') Card(child: Column(children: [
-          ListTile(
-            title: Text('${_isSuperOver ? 'Super Over' : 'Innings $_innings'} ball events'),
-            subtitle: Text('${_events.length} events recorded'),
-            trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-              IconButton(tooltip: 'Undo last ball', icon: const Icon(Icons.undo, color: Colors.deepOrange),
-                onPressed: _busy || _matchEventCount==0 ? null : _undoLastBall),
-              IconButton(icon: const Icon(Icons.refresh), onPressed: _busy ? null : _load),
-            ]),
-          ),
-          Padding(padding: const EdgeInsets.all(8), child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('BALL-BY-BALL COMMENTARY', style: TextStyle(fontWeight: FontWeight.bold)),
-              const SizedBox(height: 8),
-              for (final event in _events.reversed)
-                ListTile(dense: true, leading: CircleAvatar(radius: 16, child: Text('${(event['over_number'] as int? ?? 0) + 1}.${event['ball_number'] ?? '-'}', style: const TextStyle(fontSize: 10))),
-                  title: Text('${event['striker_name'] ?? 'Batter'} • ${event['batter_runs'] ?? 0} runs${event['is_wicket'] == true ? ' • WICKET' : ''}'),
-                  subtitle: Text('${event['bowler_name'] ?? 'Bowler'} • ${event['extra_type'] ?? 'normal'} • ${event['note'] ?? ''}')),
-            ],
-          )),
-        ])),
-        if (_selectedScoringSection == 'Info') Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('MATCH INFO', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-            const SizedBox(height: 10),
-            Text('Teams: ${widget.teamAName} vs ${widget.teamBName}'),
-            Text('Batting now: $_battingName'),
-            Text('Format: $_matchFormat • Overs: $_effectiveOversLimit • Wickets: $_maxWickets'),
-            Text('Innings: $_innings • Match mode: ${_isSuperOver ? 'Super Over' : 'Regular'}'),
-            Text('Super Ball: ${widget.superBallEnabled ? 'Enabled' : 'Disabled'} • Out with Penalty: ${widget.outPenaltyEnabled ? 'Enabled' : 'Disabled'}'),
-            if (_targetRuns != null && _innings == 2 && !_isSuperOver) Text('Target: $_targetRuns'),
-          ],
-        ))),        if (_selectedScoringSection == 'Scorecard' && _batterStats.isNotEmpty)
-          Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text('BATTER STATS', style: TextStyle(fontWeight: FontWeight.bold)),
-              const SizedBox(height: 8),
-              for (final entry in _batterStats.entries)
-                ListTile(dense: true, title: Text(entry.key),
-                  trailing: Text('R ${entry.value['runs']}  •  B ${entry.value['balls']}')),
-            ],
-          ))),
-        if (_selectedScoringSection == 'Scorecard' && _bowlerStats.isNotEmpty)
-          Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text('BOWLER STATS', style: TextStyle(fontWeight: FontWeight.bold)),
-              const SizedBox(height: 8),
-              for (final entry in _bowlerStats.entries)
-                ListTile(dense: true, title: Text(entry.key),
-                  trailing: Text('O ${entry.value['balls']! ~/ 6}.${entry.value['balls']! % 6}  •  R ${entry.value['runs']}  •  W ${entry.value['wickets']}')),
-            ],
-          ))),
+        if (_selectedScoringSection == 'Scorecard') _buildFullScorecard(),
         if (!_isSuperOver && _innings == widget.inningsPerTeam * 2)
           SizedBox(height: 50, child: ElevatedButton.icon(
             onPressed: _busy ? null : _startSuperOver,
