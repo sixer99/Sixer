@@ -1384,7 +1384,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
         Expanded(child: ListView(padding: const EdgeInsets.all(16), children: [
         Card(color: const Color(0xFF087F5B), child: Padding(
           padding: const EdgeInsets.all(18), child: Column(children: [
-            Text('${_isSuperOver ? 'SUPER OVER' : 'Innings $_innings'} • $_battingName', style: const TextStyle(color: Colors.white, fontSize: 18)),
+            Text('${_isSuperOver ? 'SUPER OVER' : '$_battingName ($_innings${_innings == 1 ? 'st' : _innings == 2 ? 'nd' : _innings == 3 ? 'rd' : 'th'} Innings)'}', style: const TextStyle(color: Colors.white, fontSize: 18)),
             const SizedBox(height: 8),
             Text('$_total / $_wickets', style: const TextStyle(color: Colors.white, fontSize: 36, fontWeight: FontWeight.bold)),
             Text('Overs $_oversText / $_effectiveOversLimit', style: const TextStyle(color: Colors.white, fontSize: 17)),
@@ -1392,26 +1392,33 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
             if(_innings==2 && !_isSuperOver && _targetRuns!=null) Text('Target $_targetRuns • Required ${_targetRuns! > _total ? _targetRuns! - _total : 0}',style:const TextStyle(color:Colors.white,fontSize:17,fontWeight:FontWeight.bold)),
           ]),
         )),
-        Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(children: [
-          TextField(controller: _striker, readOnly: true, decoration: const InputDecoration(labelText: 'Striker')),
-          TextField(controller: _nonStriker, readOnly: true, decoration: InputDecoration(
-            labelText: 'Non-striker',
-            helperText: 'Use the swap button to make this batter striker',
-            suffixIcon: IconButton(
-              tooltip: 'Swap strike',
-              icon: const Icon(Icons.swap_horiz, color: Color(0xFF087F5B)),
-              onPressed: _busy ? null : () async {
-                final oldStriker = _striker.text;
-                _striker.text = _nonStriker.text;
-                _nonStriker.text = oldStriker;
-                final oldStrikerId = _strikerPlayerId;
-                _strikerPlayerId = _nonStrikerPlayerId;
-                _nonStrikerPlayerId = oldStrikerId;
-                setState(() {});
-                try{await _persistCurrentPlayers();}catch(e){_show('Could not save strike change: $e');}
-              },
-            ),
+        Card(color: const Color(0xFFEFF5F0), child: Padding(padding: const EdgeInsets.all(12), child: Column(children: [
+          Align(alignment: Alignment.centerRight, child: ElevatedButton(
+            onPressed: _busy ? null : () async {
+              final oldStriker = _striker.text;
+              _striker.text = _nonStriker.text;
+              _nonStriker.text = oldStriker;
+              final oldStrikerId = _strikerPlayerId;
+              _strikerPlayerId = _nonStrikerPlayerId;
+              _nonStrikerPlayerId = oldStrikerId;
+              setState(() {});
+              try{await _persistCurrentPlayers();}catch(e){_show('Could not save strike change: $e');}
+            },
+            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFFF9800), foregroundColor: Colors.black),
+            child: const Text('Strike Change', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
           )),
+          const SizedBox(height: 4),
+          Row(children: [
+            const Expanded(child: Text('Batsman', style: TextStyle(fontWeight: FontWeight.bold))),
+            Expanded(child: Text('Striker', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: Colors.blue.shade700))),
+            const Expanded(child: Text('Non-striker', textAlign: TextAlign.right, style: TextStyle(fontWeight: FontWeight.bold))),
+          ]),
+          const SizedBox(height: 6),
+          Row(children: [
+            Expanded(child: Text(_striker.text, textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.bold, decoration: TextDecoration.underline, decorationColor: Colors.blue, decorationThickness: 3, color: Colors.blue))),
+            Expanded(child: Text(_nonStriker.text, textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.bold))),
+          ]),
+          const Divider(),
           TextField(controller: _bowler, readOnly: true, onTap: _selectBowler, decoration: const InputDecoration(labelText: 'Bowler', suffixIcon: Icon(Icons.edit))),
         ]))),
         if (widget.superBallEnabled)
