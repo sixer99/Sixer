@@ -1392,7 +1392,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
             if(_innings==2 && !_isSuperOver && _targetRuns!=null) Text('Target $_targetRuns • Required ${_targetRuns! > _total ? _targetRuns! - _total : 0}',style:const TextStyle(color:Colors.white,fontSize:17,fontWeight:FontWeight.bold)),
           ]),
         )),
-        Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(children: [
+        if (_selectedScoringSection == 'Scorecard') Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(children: [
           TextField(controller: _striker, readOnly: true, decoration: const InputDecoration(labelText: 'Striker')),
           TextField(controller: _nonStriker, readOnly: true, decoration: InputDecoration(
             labelText: 'Non-striker',
@@ -1414,10 +1414,10 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
           )),
           TextField(controller: _bowler, readOnly: true, onTap: _selectBowler, decoration: const InputDecoration(labelText: 'Bowler', suffixIcon: Icon(Icons.edit))),
         ]))),
-        if (widget.superBallEnabled)
+        if (_selectedScoringSection == 'Scorecard' && widget.superBallEnabled)
           SwitchListTile(title: const Text('Super Ball'), subtitle: const Text('Runs scored on this ball will be doubled'),
             value: _superBall, onChanged: (v) => setState(() => _superBall = v)),
-        Card(color: const Color(0xFFFF9800), child: Padding(padding: const EdgeInsets.all(12), child: Column(children: [
+        if (_selectedScoringSection == 'Scorecard') Card(color: const Color(0xFFFF9800), child: Padding(padding: const EdgeInsets.all(12), child: Column(children: [
           const Text('SCORING KEYPAD', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
           const SizedBox(height: 10),
           GridView.count(crossAxisCount: 5, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
