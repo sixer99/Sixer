@@ -1368,15 +1368,15 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
       appBar: AppBar(title: const Text('Live Scoring'),
         backgroundColor: const Color(0xFF087F5B), foregroundColor: Colors.white),
       body: Row(children: [
-        SizedBox(width: 142, child: Container(color: const Color(0xFFE8F1ED), child: Column(
+        SizedBox(width: 112, child: Container(color: const Color(0xFFE8F1ED), child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             const Padding(padding: EdgeInsets.fromLTRB(10, 18, 8, 12), child: Text('MATCH MENU', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF087F5B)))),
             for (final section in ['Scorecard', 'Balls', 'Match Info'])
               Padding(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3), child: ListTile(
                 dense: true, minLeadingWidth: 20, contentPadding: const EdgeInsets.symmetric(horizontal: 8),
-                selected: _selectedScoringSection == section, selectedTileColor: const Color(0xFF087F5B), selectedColor: Colors.white,
+                selected: _selectedScoringSection == section, selectedTileColor: const Color(0xFF087F5B), selectedColor: Colors.white, tileColor: const Color(0xFFE8F1ED),
                 leading: Icon(section == 'Scorecard' ? Icons.scoreboard : section == 'Balls' ? Icons.speaker_notes : Icons.info_outline, size: 18),
-                title: Text(section, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                title: Text(section, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: _selectedScoringSection == section ? Colors.white : const Color(0xFF164E3B))),
                 onTap: () => setState(() => _selectedScoringSection = section),
               )),
           ],
@@ -1487,8 +1487,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
             Text('Super Ball: ${widget.superBallEnabled ? 'Enabled' : 'Disabled'} • Out with Penalty: ${widget.outPenaltyEnabled ? 'Enabled' : 'Disabled'}'),
             if (_targetRuns != null && _innings == 2 && !_isSuperOver) Text('Target: $_targetRuns'),
           ],
-        ))),
-        if (_selectedScoringSection == 'Scorecard' && _batterStats.isNotEmpty)
+        ))),        if (_selectedScoringSection == 'Scorecard' && _batterStats.isNotEmpty)
           Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
