@@ -1468,9 +1468,58 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
             Row(children:[const Expanded(child:Text('Bowler',style:TextStyle(fontWeight:FontWeight.bold))),const Text('O M R W Eco',style:TextStyle(fontWeight:FontWeight.bold))]),
             if(_bowlerStats.containsKey(_bowler.text)) Row(children:[Expanded(child:Text(_bowler.text,overflow:TextOverflow.ellipsis)),Text((_bowlerStats[_bowler.text]!['balls']!~/6).toString()+'.'+(_bowlerStats[_bowler.text]!['balls']!%6).toString()+' 0 '+_bowlerStats[_bowler.text]!['runs'].toString()+' '+_bowlerStats[_bowler.text]!['wickets'].toString()+' '+(_bowlerStats[_bowler.text]!['balls']==0?'0.0':(_bowlerStats[_bowler.text]!['runs']!*6/_bowlerStats[_bowler.text]!['balls']!).toStringAsFixed(1)))]),
           ]))),
-          const Divider(),
-        ]),
-        if (_selectedScoringSection == 'Scorecard') _buildFullScorecard(),
+        if (_selectedScoringSection == 'Scoring' && widget.superBallEnabled)
+          SwitchListTile(title: const Text('Super Ball'), subtitle: const Text('Runs scored on this ball will be doubled'),
+            value: _superBall, onChanged: (v) => setState(() => _superBall = v)),
+        if (_selectedScoringSection == 'Scoring' && _events.isNotEmpty) SizedBox(height: 48, child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: [
+          for (final event in _events.take(6).toList().reversed) Padding(padding: const EdgeInsets.all(4), child: CircleAvatar(radius: 20, backgroundColor: (event['is_wicket']==true)?Colors.red:((event['batter_runs'] as int? ?? 0)>=4?Colors.blue:Colors.grey), child: Text('${event['batter_runs'] ?? 0}${event['is_wicket']==true?'W':''}',style:const TextStyle(color:Colors.white,fontWeight:FontWeight.bold)))),
+        ]))),
+        if (_selectedScoringSection == 'Scoring') Card(color: const Color(0xFFFF9800), child: Padding(padding: const EdgeInsets.all(12), child: Column(children: [
+          const Text('SCORING KEYPAD', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
+          const SizedBox(height: 10),
+          GridView.count(crossAxisCount: 5, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
+            childAspectRatio: 1.35, mainAxisSpacing: 6, crossAxisSpacing: 6, children: [
+              for (final n in [1, 2, 3, 4, 6])
+                ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: Colors.orange.shade100, foregroundColor: Colors.black),
+                  onPressed: _busy ? null : () => _record(runs: n, boundary: n == 4 || n == 6),
+                  child: Text('$n', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold))),
+              for (final item in [('LB', 'leg_bye'), ('Bye', 'bye'), ('Wide', 'wide'), ('NB', 'no_ball'), ('•', 'dot')])
+                ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: Colors.orange.shade100, foregroundColor: Colors.black),
+                  onPressed: _busy ? null : () {
+                    if (item.$2 == 'wide' || item.$2 == 'no_ball') _extra(item.$2);
+                    else if (item.$2 == 'bye' || item.$2 == 'leg_bye') _selectByeRuns(item.$2);
+                    else _record(runs: 0, superBallDelivery: false);
+                  }, child: Text(item.$1, style: const TextStyle(fontWeight: FontWeight.bold))),
+              ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: Colors.orange.shade200, foregroundColor: Colors.black),
+                onPressed: _busy ? null : _openMoreOptions, child: const Text('More')),
+              ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: Colors.orange.shade200, foregroundColor: Colors.black),
+                onPressed: _busy ? null : _openBallOptions, child: const Icon(Icons.sports_cricket)),
+              ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: Colors.orange.shade200, foregroundColor: Colors.black),
+                onPressed: _busy ? null : () async {
+                  final amount = await showDialog<int>(context: context, builder: (context) => AlertDialog(
+                    title: const Text('Manual total runs'),
+                    content: const Text('Select 4, 5, 6 or 7 runs. This does not count as a boundary.'),
+                    actions: [for (final n in [4, 5, 6, 7]) TextButton(onPressed: () => Navigator.pop(context, n), child: Text('$n'))],
+                  ));
+                  if (amount != null && mounted) await _manualRuns(amount);
+                }, child: const Text('4 5 6 7')),
+              ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: Colors.orange.shade200, foregroundColor: Colors.black),
+                onPressed: _busy || _matchEventCount==0 ? null : _undoLastBall, child: const Text('Undo')),
+              ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: Colors.red.shade700, foregroundColor: Colors.white),
+                onPressed: _busy ? null : _wicket, child: const Text('Out')),
+            ]),
+          if (widget.outPenaltyEnabled) Padding(padding: const EdgeInsets.only(top: 8), child: ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.deepOrange.shade800, foregroundColor: Colors.white),
+            onPressed: _busy ? null : _outWithPenalty, child: const Text('Out with Penalty'))),
+        ]))),
+        if (_selectedScoringSection == 'Scoring' && (_currentInningsCompleted || _legalBalls >= _effectiveOversLimit * 6 || _wickets >= _maxWickets || (_innings == 2 && !_isSuperOver && _targetRuns != null && _total >= _targetRuns!)))
+          Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+            ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFFF9800), foregroundColor: Colors.black),
+              onPressed: _busy ? null : _changeInnings, child: const Text('End Innings')),
+            ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: Colors.orange.shade200, foregroundColor: Colors.black),
+              onPressed: _busy || _matchEventCount == 0 ? null : _undoLastBall, child: const Text('Undo')),
+          ])),
+
         if (!_isSuperOver && _innings == widget.inningsPerTeam * 2)
           SizedBox(height: 50, child: ElevatedButton.icon(
             onPressed: _busy ? null : _startSuperOver,
