@@ -1455,27 +1455,27 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
             style: ElevatedButton.styleFrom(backgroundColor: Colors.deepOrange.shade800, foregroundColor: Colors.white),
             onPressed: _busy ? null : _outWithPenalty, child: const Text('Out with Penalty'))),
         ]))),
-        if (_selectedScoringSection == 'Balls') Card(child: Column(children: [ListTile(
-          title: Text('${_isSuperOver ? 'Super Over' : 'Innings $_innings'} ball events'),
-          subtitle: Text('${_events.length} events recorded'),
-          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-            IconButton(
-              tooltip: 'Undo last ball',
-              icon: const Icon(Icons.undo, color: Colors.deepOrange),
-              onPressed: _busy || _matchEventCount==0 ? null : _undoLastBall,
-            ),
-            IconButton(icon: const Icon(Icons.refresh), onPressed: _busy ? null : _load),
-          ]),
-        if (_selectedScoringSection == 'Balls') Padding(padding: const EdgeInsets.all(8), child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('BALL-BY-BALL COMMENTARY', style: TextStyle(fontWeight: FontWeight.bold)),
-            const SizedBox(height: 8),
-            for (final event in _events.reversed)
-              ListTile(dense: true, leading: CircleAvatar(radius: 16, child: Text('${(event['over_number'] as int? ?? 0) + 1}.${event['ball_number'] ?? '-'}', style: const TextStyle(fontSize: 10))),
-                title: Text('${event['striker_name'] ?? 'Batter'} • ${event['batter_runs'] ?? 0} runs${event['is_wicket'] == true ? ' • WICKET' : ''}'),
-                subtitle: Text('${event['bowler_name'] ?? 'Bowler'} • ${event['extra_type'] ?? 'normal'} • ${event['note'] ?? ''}')),
-          ],
-        )),
+        if (_selectedScoringSection == 'Balls') Card(child: Column(children: [
+          ListTile(
+            title: Text('${_isSuperOver ? 'Super Over' : 'Innings $_innings'} ball events'),
+            subtitle: Text('${_events.length} events recorded'),
+            trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+              IconButton(tooltip: 'Undo last ball', icon: const Icon(Icons.undo, color: Colors.deepOrange),
+                onPressed: _busy || _matchEventCount==0 ? null : _undoLastBall),
+              IconButton(icon: const Icon(Icons.refresh), onPressed: _busy ? null : _load),
+            ]),
+          ),
+          Padding(padding: const EdgeInsets.all(8), child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('BALL-BY-BALL COMMENTARY', style: TextStyle(fontWeight: FontWeight.bold)),
+              const SizedBox(height: 8),
+              for (final event in _events.reversed)
+                ListTile(dense: true, leading: CircleAvatar(radius: 16, child: Text('${(event['over_number'] as int? ?? 0) + 1}.${event['ball_number'] ?? '-'}', style: const TextStyle(fontSize: 10))),
+                  title: Text('${event['striker_name'] ?? 'Batter'} • ${event['batter_runs'] ?? 0} runs${event['is_wicket'] == true ? ' • WICKET' : ''}'),
+                  subtitle: Text('${event['bowler_name'] ?? 'Bowler'} • ${event['extra_type'] ?? 'normal'} • ${event['note'] ?? ''}')),
+            ],
+          )),
+        ])),
         if (_selectedScoringSection == 'Match Info') Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(
           crossAxisAlignment: CrossAxisAlignment.start, children: [
             const Text('MATCH INFO', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
@@ -1488,7 +1488,6 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
             if (_targetRuns != null && _innings == 2 && !_isSuperOver) Text('Target: $_targetRuns'),
           ],
         ))),
-        )),
         if (_selectedScoringSection == 'Scorecard' && _batterStats.isNotEmpty)
           Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
