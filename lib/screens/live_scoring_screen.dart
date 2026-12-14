@@ -1474,33 +1474,33 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
             Text('Extras - ${_events.fold<int>(0, (sum, e) => sum + (e['extra_runs'] as int? ?? 0))}    Partnership - $_partnershipText    CRR - ${_legalBalls == 0 ? '0.0' : (_total * 6 / _legalBalls).toStringAsFixed(1)}', style: const TextStyle(fontWeight: FontWeight.bold), textAlign: TextAlign.center),
             if (_innings == 2 && !_isSuperOver && _targetRuns != null) Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: Text('Target - $_targetRuns    Req. RR - ${_legalBalls >= _effectiveOversLimit * 6 ? '0.0' : ((_targetRuns! - _total).clamp(0, _targetRuns!) * 6 / (_effectiveOversLimit * 6 - _legalBalls)).toStringAsFixed(1)}    Need ${(_targetRuns! - _total).clamp(0, _targetRuns!)} Runs off ${(_effectiveOversLimit * 6 - _legalBalls).clamp(0, _effectiveOversLimit * 6)}', textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.bold))),
             const Divider(),
-            SingleChildScrollView(scrollDirection: Axis.horizontal, child: SizedBox(width: 540, child: Column(children: [
+            Column(children: [
               Row(children: [
-                const SizedBox(width: 180, child: Text('Batsman', style: TextStyle(fontWeight: FontWeight.bold))),
-                for (final label in ['R', 'B', '4s', '6s']) Expanded(child: Text(label, textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.bold))),
-                Expanded(child: Column(children: [
-                  SizedBox(height: 25, child: TextButton(onPressed: _busy ? null : _swapStrike, style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: Size.zero), child: const Text('Strike Change', style: TextStyle(fontSize: 10)))),
+                const Expanded(flex: 3, child: Text('Batsman', style: TextStyle(fontWeight: FontWeight.bold))),
+                for (final label in ['R', 'B', '4s', '6s']) Expanded(flex: 1, child: Text(label, textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.bold))),
+                Expanded(flex: 2, child: Column(children: [
+                  SizedBox(height: 25, child: FittedBox(fit: BoxFit.scaleDown, child: TextButton(onPressed: _busy ? null : _swapStrike, style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: Size.zero, tapTargetSize: MaterialTapTargetSize.shrinkWrap), child: const Text('Strike Change', style: TextStyle(fontSize: 10))))),
                   const Text('SR', style: TextStyle(fontWeight: FontWeight.bold)),
                 ])),
               ]),
               for (final name in [_striker.text, _nonStriker.text]) if (_batterStats.containsKey(name)) Row(children: [
-                SizedBox(width: 180, child: Text('${name == _striker.text ? '$name *' : name}', overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: name == _striker.text ? FontWeight.bold : FontWeight.normal))),
-                for (final key in ['runs', 'balls', 'fours', 'sixes']) Expanded(child: Text(_batterStats[name]![key].toString(), textAlign: TextAlign.center)),
-                Expanded(child: Text(_batterStats[name]!['balls'] == 0 ? '0.0' : (_batterStats[name]!['runs']! * 100 / _batterStats[name]!['balls']!).toStringAsFixed(1), textAlign: TextAlign.center)),
+                Expanded(flex: 3, child: Text('${name == _striker.text ? '$name *' : name}', overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: name == _striker.text ? FontWeight.bold : FontWeight.normal))),
+                for (final key in ['runs', 'balls', 'fours', 'sixes']) Expanded(flex: 1, child: Text(_batterStats[name]![key].toString(), textAlign: TextAlign.center)),
+                Expanded(flex: 2, child: Text(_batterStats[name]!['balls'] == 0 ? '0.0' : (_batterStats[name]!['runs']! * 100 / _batterStats[name]!['balls']!).toStringAsFixed(1), textAlign: TextAlign.center)),
               ]),
               const Divider(),
               Row(children: [
-                const SizedBox(width: 180, child: Text('Bowler', style: TextStyle(fontWeight: FontWeight.bold))),
-                for (final label in ['O', 'M', 'R', 'W', 'Eco']) Expanded(child: Text(label, textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.bold))),
+                const Expanded(flex: 3, child: Text('Bowler', style: TextStyle(fontWeight: FontWeight.bold))),
+                for (final label in ['O', 'M', 'R', 'W', 'Eco']) Expanded(flex: 1, child: Text(label, textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.bold))),
               ]),
               if (_bowlerStats.containsKey(_bowler.text)) Row(children: [
-                SizedBox(width: 180, child: Text(_bowler.text, overflow: TextOverflow.ellipsis)),
-                Expanded(child: Text('${_bowlerStats[_bowler.text]!['balls']! ~/ 6}.${_bowlerStats[_bowler.text]!['balls']! % 6}', textAlign: TextAlign.center)),
-                const Expanded(child: Text('0', textAlign: TextAlign.center)),
-                for (final key in ['runs', 'wickets']) Expanded(child: Text(_bowlerStats[_bowler.text]![key].toString(), textAlign: TextAlign.center)),
-                Expanded(child: Text(_bowlerStats[_bowler.text]!['balls'] == 0 ? '0.0' : (_bowlerStats[_bowler.text]!['runs']! * 6 / _bowlerStats[_bowler.text]!['balls']!).toStringAsFixed(1), textAlign: TextAlign.center)),
+                Expanded(flex: 3, child: Text(_bowler.text, overflow: TextOverflow.ellipsis)),
+                Expanded(flex: 1, child: Text('${_bowlerStats[_bowler.text]!['balls']! ~/ 6}.${_bowlerStats[_bowler.text]!['balls']! % 6}', textAlign: TextAlign.center)),
+                const Expanded(flex: 1, child: Text('0', textAlign: TextAlign.center)),
+                for (final key in ['runs', 'wickets']) Expanded(flex: 1, child: Text(_bowlerStats[_bowler.text]![key].toString(), textAlign: TextAlign.center)),
+                Expanded(flex: 1, child: Text(_bowlerStats[_bowler.text]!['balls'] == 0 ? '0.0' : (_bowlerStats[_bowler.text]!['runs']! * 6 / _bowlerStats[_bowler.text]!['balls']!).toStringAsFixed(1), textAlign: TextAlign.center)),
               ]),
-            ]))),
+            ]),
           ]))),
         if (_selectedScoringSection == 'Scoring' && widget.superBallEnabled)
           SwitchListTile(title: const Text('Super Ball'), subtitle: const Text('Runs scored on this ball will be doubled'),
