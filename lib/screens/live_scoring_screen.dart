@@ -1524,8 +1524,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
           onPressed: _busy ? null : _finishMatch,
           icon: const Icon(Icons.flag), label: const Text('Finish Match'),
           style: ElevatedButton.styleFrom(backgroundColor: Colors.red, foregroundColor: Colors.white))),
-      ])),
-        )),
+      ]))),
       ]),
     );
   }
