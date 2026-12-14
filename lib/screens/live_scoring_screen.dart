@@ -1458,7 +1458,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
         if (_selectedScoringSection == 'Scoring') Column(children: [
           Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Column(children: [
             Text('$_battingName', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
-            Text('${_isSuperOver ? 'Super Over' : 'Innings $_innings'}'),
+            Text('${_isSuperOver ? 'Super Over' : '$_battingName ($_innings${_innings == 1 ? 'st' : _innings == 2 ? 'nd' : _innings == 3 ? 'rd' : 'th'} Innings)'}'),
             Text('$_total-$_wickets', style: const TextStyle(color: Color(0xFF009688), fontSize: 48, fontWeight: FontWeight.bold)),
           ])),
           Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
@@ -1475,16 +1475,15 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
             if (_innings == 2 && !_isSuperOver && _targetRuns != null) Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: Text('Target - $_targetRuns    Req. RR - ${_legalBalls >= _effectiveOversLimit * 6 ? '0.0' : ((_targetRuns! - _total).clamp(0, _targetRuns!) * 6 / (_effectiveOversLimit * 6 - _legalBalls)).toStringAsFixed(1)}    Need ${(_targetRuns! - _total).clamp(0, _targetRuns!)} Runs off ${(_effectiveOversLimit * 6 - _legalBalls).clamp(0, _effectiveOversLimit * 6)}', textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.bold))),
             const Divider(),
             Column(children: [
+              Align(alignment: Alignment.centerRight, child: ElevatedButton(onPressed: _busy ? null : _swapStrike, style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFFF9800), foregroundColor: Colors.black, padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2), minimumSize: Size.zero, tapTargetSize: MaterialTapTargetSize.shrinkWrap), child: const Text('Strike Change', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)))),
+              const SizedBox(height: 4),
               Row(children: [
                 const Expanded(flex: 3, child: Text('Batsman', style: TextStyle(fontWeight: FontWeight.bold))),
                 for (final label in ['R', 'B', '4s', '6s']) Expanded(flex: 1, child: Text(label, textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.bold))),
-                Expanded(flex: 2, child: Column(children: [
-                  SizedBox(height: 25, child: FittedBox(fit: BoxFit.scaleDown, child: TextButton(onPressed: _busy ? null : _swapStrike, style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: Size.zero, tapTargetSize: MaterialTapTargetSize.shrinkWrap), child: const Text('Strike Change', style: TextStyle(fontSize: 10))))),
-                  const Text('SR', style: TextStyle(fontWeight: FontWeight.bold)),
-                ])),
+                const Expanded(flex: 2, child: Text('SR', textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.bold))),
               ]),
               for (final name in [_striker.text, _nonStriker.text]) if (_batterStats.containsKey(name)) Row(children: [
-                Expanded(flex: 3, child: Text('${name == _striker.text ? '$name *' : name}', overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: name == _striker.text ? FontWeight.bold : FontWeight.normal))),
+                Expanded(flex: 3, child: Text('${name == _striker.text ? '$name *' : name}', overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: name == _striker.text ? FontWeight.bold : FontWeight.normal, color: name == _striker.text ? Colors.blue : null, decoration: name == _striker.text ? TextDecoration.underline : TextDecoration.none, decorationColor: Colors.blue, decorationThickness: 2))),
                 for (final key in ['runs', 'balls', 'fours', 'sixes']) Expanded(flex: 1, child: Text(_batterStats[name]![key].toString(), textAlign: TextAlign.center)),
                 Expanded(flex: 2, child: Text(_batterStats[name]!['balls'] == 0 ? '0.0' : (_batterStats[name]!['runs']! * 100 / _batterStats[name]!['balls']!).toStringAsFixed(1), textAlign: TextAlign.center)),
               ]),
