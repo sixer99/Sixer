@@ -1456,7 +1456,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
           onHorizontalDragEnd: (details) { final v = details.primaryVelocity ?? 0; if (v < -150) _changeScoringSection(1); else if (v > 150) _changeScoringSection(-1); },
           child: ListView(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10), children: [
         if (_selectedScoringSection == 'Scoring') Column(children: [
-          Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Column(children: [
+          Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Column(children: [
             Text('$_battingName', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
             Text('${_isSuperOver ? 'Super Over' : 'Innings $_innings'}'),
             Text('$_total-$_wickets', style: const TextStyle(color: Color(0xFF009688), fontSize: 48, fontWeight: FontWeight.bold)),
@@ -1502,9 +1502,6 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
               ]),
             ]),
           ]))),
-        if (_selectedScoringSection == 'Scoring' && widget.superBallEnabled)
-          SwitchListTile(title: const Text('Super Ball'), subtitle: const Text('Runs scored on this ball will be doubled'),
-            value: _superBall, onChanged: (v) => setState(() => _superBall = v)),
         if (_selectedScoringSection == 'Scoring' && _events.isNotEmpty) SizedBox(height: 48, child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: [
           for (final event in _events.take(6).toList().reversed) Padding(padding: const EdgeInsets.all(4), child: CircleAvatar(radius: 20, backgroundColor: (event['is_wicket']==true)?Colors.red:((event['batter_runs'] as int? ?? 0)>=4?Colors.blue:Colors.grey), child: Text('${event['batter_runs'] ?? 0}${event['is_wicket']==true?'W':''}',style:const TextStyle(color:Colors.white,fontWeight:FontWeight.bold)))),
         ]))),
@@ -1546,6 +1543,9 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
             style: ElevatedButton.styleFrom(backgroundColor: Colors.deepOrange.shade800, foregroundColor: Colors.white),
             onPressed: _busy ? null : _outWithPenalty, child: const Text('Out with Penalty'))),
         ]))),
+        if (_selectedScoringSection == 'Scoring' && widget.superBallEnabled)
+          SwitchListTile(title: const Text('Super Ball'), subtitle: const Text('Runs scored on this ball will be doubled'),
+            value: _superBall, onChanged: (v) => setState(() => _superBall = v)),
         if (_selectedScoringSection == 'Scoring' && (_currentInningsCompleted || _legalBalls >= _effectiveOversLimit * 6 || _wickets >= _maxWickets || (_innings == 2 && !_isSuperOver && _targetRuns != null && _total >= _targetRuns!)))
           Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
             ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFFF9800), foregroundColor: Colors.black),
