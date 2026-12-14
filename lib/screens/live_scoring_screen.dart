@@ -1519,7 +1519,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
             ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: Colors.orange.shade200, foregroundColor: Colors.black),
               onPressed: _busy || _matchEventCount == 0 ? null : _undoLastBall, child: const Text('Undo')),
           ])),
-
+        ]),
         if (!_isSuperOver && _innings == widget.inningsPerTeam * 2)
           SizedBox(height: 50, child: ElevatedButton.icon(
             onPressed: _busy ? null : _startSuperOver,
