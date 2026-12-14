@@ -73,6 +73,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
   String? _lastRecordedEventId;
   int _matchEventCount=0;
   bool _busy = false;
+  String _selectedScoringSection = 'Scorecard';
 
   int get _effectiveOversLimit => _isSuperOver ? 1 : _oversLimit;
   int get _maxWickets => _isSuperOver ? 2 : _wicketsLimit;
@@ -1366,7 +1367,21 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
       backgroundColor: const Color(0xFFF4F6FA),
       appBar: AppBar(title: const Text('Live Scoring'),
         backgroundColor: const Color(0xFF087F5B), foregroundColor: Colors.white),
-      body: ListView(padding: const EdgeInsets.all(16), children: [
+      body: Row(children: [
+        SizedBox(width: 142, child: Container(color: const Color(0xFFE8F1ED), child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const Padding(padding: EdgeInsets.fromLTRB(10, 18, 8, 12), child: Text('MATCH MENU', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF087F5B)))),
+            for (final section in ['Scorecard', 'Balls', 'Match Info'])
+              Padding(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3), child: ListTile(
+                dense: true, minLeadingWidth: 20, contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+                selected: _selectedScoringSection == section, selectedTileColor: const Color(0xFF087F5B), selectedColor: Colors.white,
+                leading: Icon(section == 'Scorecard' ? Icons.scoreboard : section == 'Balls' ? Icons.speaker_notes : Icons.info_outline, size: 18),
+                title: Text(section, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                onTap: () => setState(() => _selectedScoringSection = section),
+              )),
+          ],
+        ))),
+        Expanded(child: ListView(padding: const EdgeInsets.all(16), children: [
         Card(color: const Color(0xFF087F5B), child: Padding(
           padding: const EdgeInsets.all(18), child: Column(children: [
             Text('${_isSuperOver ? 'SUPER OVER' : 'Innings $_innings'} • $_battingName', style: const TextStyle(color: Colors.white, fontSize: 18)),
@@ -1440,7 +1455,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
             style: ElevatedButton.styleFrom(backgroundColor: Colors.deepOrange.shade800, foregroundColor: Colors.white),
             onPressed: _busy ? null : _outWithPenalty, child: const Text('Out with Penalty'))),
         ]))),
-        Card(child: ListTile(
+        if (_selectedScoringSection == 'Balls') Card(child: Column(children: [ListTile(
           title: Text('${_isSuperOver ? 'Super Over' : 'Innings $_innings'} ball events'),
           subtitle: Text('${_events.length} events recorded'),
           trailing: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -1451,8 +1466,30 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
             ),
             IconButton(icon: const Icon(Icons.refresh), onPressed: _busy ? null : _load),
           ]),
+        if (_selectedScoringSection == 'Balls') Padding(padding: const EdgeInsets.all(8), child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('BALL-BY-BALL COMMENTARY', style: TextStyle(fontWeight: FontWeight.bold)),
+            const SizedBox(height: 8),
+            for (final event in _events.reversed)
+              ListTile(dense: true, leading: CircleAvatar(radius: 16, child: Text('${(event['over_number'] as int? ?? 0) + 1}.${event['ball_number'] ?? '-'}', style: const TextStyle(fontSize: 10))),
+                title: Text('${event['striker_name'] ?? 'Batter'} • ${event['batter_runs'] ?? 0} runs${event['is_wicket'] == true ? ' • WICKET' : ''}'),
+                subtitle: Text('${event['bowler_name'] ?? 'Bowler'} • ${event['extra_type'] ?? 'normal'} • ${event['note'] ?? ''}')),
+          ],
         )),
-        if (_batterStats.isNotEmpty)
+        if (_selectedScoringSection == 'Match Info') Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('MATCH INFO', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+            const SizedBox(height: 10),
+            Text('Teams: ${widget.teamAName} vs ${widget.teamBName}'),
+            Text('Batting now: $_battingName'),
+            Text('Format: $_matchFormat • Overs: $_effectiveOversLimit • Wickets: $_maxWickets'),
+            Text('Innings: $_innings • Match mode: ${_isSuperOver ? 'Super Over' : 'Regular'}'),
+            Text('Super Ball: ${widget.superBallEnabled ? 'Enabled' : 'Disabled'} • Out with Penalty: ${widget.outPenaltyEnabled ? 'Enabled' : 'Disabled'}'),
+            if (_targetRuns != null && _innings == 2 && !_isSuperOver) Text('Target: $_targetRuns'),
+          ],
+        ))),
+        )),
+        if (_selectedScoringSection == 'Scorecard' && _batterStats.isNotEmpty)
           Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -1463,7 +1500,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
                   trailing: Text('R ${entry.value['runs']}  •  B ${entry.value['balls']}')),
             ],
           ))),
-        if (_bowlerStats.isNotEmpty)
+        if (_selectedScoringSection == 'Scorecard' && _bowlerStats.isNotEmpty)
           Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -1488,7 +1525,8 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
           onPressed: _busy ? null : _finishMatch,
           icon: const Icon(Icons.flag), label: const Text('Finish Match'),
           style: ElevatedButton.styleFrom(backgroundColor: Colors.red, foregroundColor: Colors.white))),
-      ]),
+      ])),
+    ]),
     );
   }
 }
