@@ -73,8 +73,8 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
   String? _lastRecordedEventId;
   int _matchEventCount=0;
   bool _busy = false;
-  String _selectedScoringSection = 'Scorecard';
-  final List<String> _scoringSections = ['Scorecard', 'Balls', 'Info'];
+  String _selectedScoringSection = 'Scoring';
+  final List<String> _scoringSections = ['Scoring', 'Scoreboard', 'Balls', 'Info'];
   void _changeScoringSection(int direction) { final i = _scoringSections.indexOf(_selectedScoringSection); final next = (i + direction).clamp(0, _scoringSections.length - 1); setState(() => _selectedScoringSection = _scoringSections[next]); }
 
   int get _effectiveOversLimit => _isSuperOver ? 1 : _oversLimit;
@@ -512,7 +512,18 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
         _strikerPlayerId = _nonStrikerPlayerId;
         _nonStrikerPlayerId = oldStrikerId;
       }
-      if (mounted) setState(() => _events = data);
+      final reachedOversLimit = legalBallCount >= _effectiveOversLimit * 6;
+      final reachedWicketsLimit = data.where((event) => event['is_wicket'] == true).length >= _maxWickets;
+      final chasedTarget = _innings == 2 && !_isSuperOver && _targetRuns != null &&
+        data.fold<int>(0, (sum, event) => sum + (event['batter_runs'] as int? ?? 0) +
+          (event['extra_runs'] as int? ?? 0) - (event['penalty_runs'] as int? ?? 0)) >= _targetRuns!;
+      final inningsHasEnded = reachedOversLimit || reachedWicketsLimit || chasedTarget;
+      if (mounted) setState(() { _events = data; if (inningsHasEnded) _currentInningsCompleted = true; });
+      if (inningsHasEnded) {
+        try { await _service.updateCurrentInnings(widget.matchId, _innings, _isSuperOver, inningsCompleted: true,
+          superOverFirstBattingTeamId: _superOverFirstBattingTeamId); }
+        catch (e) { _show('Innings reached its end condition, but completion status could not be saved: $e'); }
+      }
       try{await _persistCurrentPlayers(eventId:recordedEventId);}catch(e){_show('Ball recorded, but current player state could not be saved: $e');}
     } catch (e) {
       _show('Could not record ball: $e');
@@ -1382,7 +1393,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
         Expanded(child: GestureDetector(
           onHorizontalDragEnd: (details) { final v = details.primaryVelocity ?? 0; if (v < -150) _changeScoringSection(1); else if (v > 150) _changeScoringSection(-1); },
           child: ListView(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10), children: [
-        if (_selectedScoringSection == 'Scorecard') Column(children: [
+        if (_selectedScoringSection == 'Scoring') Column(children: [
           Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Column(children: [
             Text('$_battingName', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
             Text('${_isSuperOver ? 'Super Over' : 'Innings $_innings'}'),
@@ -1399,7 +1410,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
           ])),
           const Divider(),
         ]),
-        if (_selectedScoringSection == 'Scorecard') Card(child: Padding(padding: const EdgeInsets.all(8), child: Column(children: [
+        if (_selectedScoringSection == 'Scoreboard') Card(child: Padding(padding: const EdgeInsets.all(8), child: Column(children: [
           const Row(children: [Expanded(child: Text('Batsman',style:TextStyle(fontWeight:FontWeight.bold))),Text('R     B     4s    6s    SR',style:TextStyle(fontWeight:FontWeight.bold))]),
           for (final entry in _batterStats.entries) Padding(padding: const EdgeInsets.symmetric(vertical: 5), child: Row(children: [
             Expanded(child: Text('${entry.key}${entry.key == _striker.text ? ' *' : ''}', overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: entry.key == _striker.text ? FontWeight.bold : FontWeight.normal))),
@@ -1412,13 +1423,13 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
             Text('${entry.value['balls']! ~/ 6}.${entry.value['balls']! % 6}   0   ${entry.value['runs']}   ${entry.value['wickets']}   ${entry.value['balls']==0?'0.0':(entry.value['runs']!*6/entry.value['balls']!).toStringAsFixed(1)}'),
           ])),
         ]))),
-        if (_selectedScoringSection == 'Scorecard' && widget.superBallEnabled)
+        if (_selectedScoringSection == 'Scoring' && widget.superBallEnabled)
           SwitchListTile(title: const Text('Super Ball'), subtitle: const Text('Runs scored on this ball will be doubled'),
             value: _superBall, onChanged: (v) => setState(() => _superBall = v)),
-        if (_selectedScoringSection == 'Scorecard' && _events.isNotEmpty) SizedBox(height: 48, child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: [
+        if (_selectedScoringSection == 'Scoring' && _events.isNotEmpty) SizedBox(height: 48, child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: [
           for (final event in _events.take(6).toList().reversed) Padding(padding: const EdgeInsets.all(4), child: CircleAvatar(radius: 20, backgroundColor: (event['is_wicket']==true)?Colors.red:((event['batter_runs'] as int? ?? 0)>=4?Colors.blue:Colors.grey), child: Text('${event['batter_runs'] ?? 0}${event['is_wicket']==true?'W':''}',style:const TextStyle(color:Colors.white,fontWeight:FontWeight.bold)))),
         ]))),
-        if (_selectedScoringSection == 'Scorecard') Card(color: const Color(0xFFFF9800), child: Padding(padding: const EdgeInsets.all(12), child: Column(children: [
+        if (_selectedScoringSection == 'Scoring') Card(color: const Color(0xFFFF9800), child: Padding(padding: const EdgeInsets.all(12), child: Column(children: [
           const Text('SCORING KEYPAD', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
           const SizedBox(height: 10),
           GridView.count(crossAxisCount: 5, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
