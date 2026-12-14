@@ -1467,6 +1467,13 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
             style: ElevatedButton.styleFrom(backgroundColor: Colors.deepOrange.shade800, foregroundColor: Colors.white),
             onPressed: _busy ? null : _outWithPenalty, child: const Text('Out with Penalty'))),
         ]))),
+        if (_selectedScoringSection == 'Scoring' && (_currentInningsCompleted || _legalBalls >= _effectiveOversLimit * 6 || _wickets >= _maxWickets || (_innings == 2 && !_isSuperOver && _targetRuns != null && _total >= _targetRuns!)))
+          Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+            ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFFF9800), foregroundColor: Colors.black),
+              onPressed: _busy ? null : _changeInnings, child: const Text('End Innings')),
+            ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: Colors.orange.shade200, foregroundColor: Colors.black),
+              onPressed: _busy || _matchEventCount == 0 ? null : _undoLastBall, child: const Text('Undo')),
+          ])),
         if (_selectedScoringSection == 'Balls') Card(child: Column(children: [
           ListTile(
             title: Text('${_isSuperOver ? 'Super Over' : 'Innings $_innings'} ball events'),
