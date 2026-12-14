@@ -74,6 +74,8 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
   int _matchEventCount=0;
   bool _busy = false;
   String _selectedScoringSection = 'Scorecard';
+  final List<String> _scoringSections = ['Scorecard', 'Balls', 'Info'];
+  void _changeScoringSection(int direction) { final i = _scoringSections.indexOf(_selectedScoringSection); final next = (i + direction).clamp(0, _scoringSections.length - 1); setState(() => _selectedScoringSection = _scoringSections[next]); }
 
   int get _effectiveOversLimit => _isSuperOver ? 1 : _oversLimit;
   int get _maxWickets => _isSuperOver ? 2 : _wicketsLimit;
@@ -1367,56 +1369,55 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
       backgroundColor: const Color(0xFFF4F6FA),
       appBar: AppBar(title: const Text('Live Scoring'),
         backgroundColor: const Color(0xFF087F5B), foregroundColor: Colors.white),
-      body: Row(children: [
-        SizedBox(width: 112, child: Container(color: const Color(0xFFE8F1ED), child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            const Padding(padding: EdgeInsets.fromLTRB(10, 18, 8, 12), child: Text('MATCH MENU', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF087F5B)))),
-            for (final section in ['Scorecard', 'Balls', 'Match Info'])
-              Padding(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3), child: ListTile(
-                dense: true, minLeadingWidth: 20, contentPadding: const EdgeInsets.symmetric(horizontal: 8),
-                selected: _selectedScoringSection == section, selectedTileColor: const Color(0xFF087F5B), selectedColor: Colors.white, tileColor: const Color(0xFFE8F1ED),
-                leading: Icon(section == 'Scorecard' ? Icons.scoreboard : section == 'Balls' ? Icons.speaker_notes : Icons.info_outline, size: 18),
-                title: Text(section, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: _selectedScoringSection == section ? Colors.white : const Color(0xFF164E3B))),
-                onTap: () => setState(() => _selectedScoringSection = section),
-              )),
+      body: Column(children: [
+        SizedBox(height: 48, child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(
+          children: [
+            for (final section in _scoringSections)
+              InkWell(onTap: () => setState(() => _selectedScoringSection = section),
+                child: Container(padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
+                  decoration: BoxDecoration(border: Border(bottom: BorderSide(color: _selectedScoringSection == section ? Colors.black : Colors.transparent, width: 2))),
+                  child: Text(section, style: TextStyle(color: _selectedScoringSection == section ? Colors.black : Colors.grey.shade700, fontWeight: FontWeight.w600)))),
           ],
         ))),
-        Expanded(child: ListView(padding: const EdgeInsets.all(16), children: [
-        Card(color: const Color(0xFF087F5B), child: Padding(
-          padding: const EdgeInsets.all(18), child: Column(children: [
-            Text('${_isSuperOver ? 'SUPER OVER' : 'Innings $_innings'} • $_battingName', style: const TextStyle(color: Colors.white, fontSize: 18)),
-            const SizedBox(height: 8),
-            Text('$_total / $_wickets', style: const TextStyle(color: Colors.white, fontSize: 36, fontWeight: FontWeight.bold)),
-            Text('Overs $_oversText / $_effectiveOversLimit', style: const TextStyle(color: Colors.white, fontSize: 17)),
-            Text('Format $_matchFormat • All Out $_maxWickets',style:const TextStyle(color:Colors.white,fontSize:14)),
-            if(_innings==2 && !_isSuperOver && _targetRuns!=null) Text('Target $_targetRuns • Required ${_targetRuns! > _total ? _targetRuns! - _total : 0}',style:const TextStyle(color:Colors.white,fontSize:17,fontWeight:FontWeight.bold)),
+        Expanded(child: GestureDetector(
+          onHorizontalDragEnd: (details) { final v = details.primaryVelocity ?? 0; if (v < -150) _changeScoringSection(1); else if (v > 150) _changeScoringSection(-1); },
+          child: ListView(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10), children: [
+        if (_selectedScoringSection == 'Scorecard') Column(children: [
+          Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Column(children: [
+            Text('$_battingName', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+            Text('${_isSuperOver ? 'Super Over' : 'Innings $_innings'}'),
+            Text('$_total-$_wickets', style: const TextStyle(color: Color(0xFF009688), fontSize: 48, fontWeight: FontWeight.bold)),
+          ])),
+          Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
+            Text('Extras - ${_events.fold<int>(0,(sum,e)=>sum+(e['extra_runs'] as int? ?? 0))}', style: const TextStyle(fontWeight: FontWeight.bold)),
+            Text('Overs - $_oversText / $_effectiveOversLimit', style: const TextStyle(fontWeight: FontWeight.bold)),
+            Text('CRR - ${_legalBalls == 0 ? '0.0' : (_total*6/_legalBalls).toStringAsFixed(1)}', style: const TextStyle(fontWeight: FontWeight.bold)),
           ]),
-        )),
-        if (_selectedScoringSection == 'Scorecard') Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(children: [
-          TextField(controller: _striker, readOnly: true, decoration: const InputDecoration(labelText: 'Striker')),
-          TextField(controller: _nonStriker, readOnly: true, decoration: InputDecoration(
-            labelText: 'Non-striker',
-            helperText: 'Use the swap button to make this batter striker',
-            suffixIcon: IconButton(
-              tooltip: 'Swap strike',
-              icon: const Icon(Icons.swap_horiz, color: Color(0xFF087F5B)),
-              onPressed: _busy ? null : () async {
-                final oldStriker = _striker.text;
-                _striker.text = _nonStriker.text;
-                _nonStriker.text = oldStriker;
-                final oldStrikerId = _strikerPlayerId;
-                _strikerPlayerId = _nonStrikerPlayerId;
-                _nonStrikerPlayerId = oldStrikerId;
-                setState(() {});
-                try{await _persistCurrentPlayers();}catch(e){_show('Could not save strike change: $e');}
-              },
-            ),
-          )),
-          TextField(controller: _bowler, readOnly: true, onTap: _selectBowler, decoration: const InputDecoration(labelText: 'Bowler', suffixIcon: Icon(Icons.edit))),
+          if (_innings == 2 && !_isSuperOver && _targetRuns != null) Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Column(children: [
+            Text('Target - $_targetRuns    Req. RR - ${_legalBalls >= _effectiveOversLimit*6 ? '0.0' : ((_targetRuns! - _total).clamp(0, _targetRuns!) * 6 / (_effectiveOversLimit*6 - _legalBalls)).toStringAsFixed(1)}', style: const TextStyle(fontWeight: FontWeight.bold)),
+            Text('Need ${(_targetRuns! - _total).clamp(0, _targetRuns!)} Runs off ${(_effectiveOversLimit*6 - _legalBalls).clamp(0, _effectiveOversLimit*6)}', style: const TextStyle(fontWeight: FontWeight.bold)),
+          ])),
+          const Divider(),
+        ]),
+        if (_selectedScoringSection == 'Scorecard') Card(child: Padding(padding: const EdgeInsets.all(8), child: Column(children: [
+          const Row(children: [Expanded(child: Text('Batsman',style:TextStyle(fontWeight:FontWeight.bold))),Text('R     B     4s    6s    SR',style:TextStyle(fontWeight:FontWeight.bold))]),
+          for (final entry in _batterStats.entries) Padding(padding: const EdgeInsets.symmetric(vertical: 5), child: Row(children: [
+            Expanded(child: Text('${entry.key}${entry.key == _striker.text ? ' *' : ''}', overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: entry.key == _striker.text ? FontWeight.bold : FontWeight.normal))),
+            Text('${entry.value['runs']}  ${entry.value['balls']}  ${entry.value['fours']}  ${entry.value['sixes']}  ${entry.value['balls']==0?'0.0':(entry.value['runs']!*100/entry.value['balls']!).toStringAsFixed(1)}'),
+          ])),
+          const Divider(),
+          const Row(children: [Expanded(child: Text('Bowler',style:TextStyle(fontWeight:FontWeight.bold))),Text('O      M      R      W    Eco',style:TextStyle(fontWeight:FontWeight.bold))]),
+          for (final entry in _bowlerStats.entries) Padding(padding: const EdgeInsets.symmetric(vertical: 5), child: Row(children: [
+            Expanded(child: Text(entry.key, overflow: TextOverflow.ellipsis)),
+            Text('${entry.value['balls']! ~/ 6}.${entry.value['balls']! % 6}   0   ${entry.value['runs']}   ${entry.value['wickets']}   ${entry.value['balls']==0?'0.0':(entry.value['runs']!*6/entry.value['balls']!).toStringAsFixed(1)}'),
+          ])),
         ]))),
         if (_selectedScoringSection == 'Scorecard' && widget.superBallEnabled)
           SwitchListTile(title: const Text('Super Ball'), subtitle: const Text('Runs scored on this ball will be doubled'),
             value: _superBall, onChanged: (v) => setState(() => _superBall = v)),
+        if (_selectedScoringSection == 'Scorecard' && _events.isNotEmpty) SizedBox(height: 48, child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: [
+          for (final event in _events.take(6).toList().reversed) Padding(padding: const EdgeInsets.all(4), child: CircleAvatar(radius: 20, backgroundColor: (event['is_wicket']==true)?Colors.red:((event['batter_runs'] as int? ?? 0)>=4?Colors.blue:Colors.grey), child: Text('${event['batter_runs'] ?? 0}${event['is_wicket']==true?'W':''}',style:const TextStyle(color:Colors.white,fontWeight:FontWeight.bold)))),
+        ]))),
         if (_selectedScoringSection == 'Scorecard') Card(color: const Color(0xFFFF9800), child: Padding(padding: const EdgeInsets.all(12), child: Column(children: [
           const Text('SCORING KEYPAD', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
           const SizedBox(height: 10),
@@ -1476,7 +1477,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
             ],
           )),
         ])),
-        if (_selectedScoringSection == 'Match Info') Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(
+        if (_selectedScoringSection == 'Info') Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(
           crossAxisAlignment: CrossAxisAlignment.start, children: [
             const Text('MATCH INFO', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
             const SizedBox(height: 10),
@@ -1523,8 +1524,8 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
           onPressed: _busy ? null : _finishMatch,
           icon: const Icon(Icons.flag), label: const Text('Finish Match'),
           style: ElevatedButton.styleFrom(backgroundColor: Colors.red, foregroundColor: Colors.white))),
-      ])),
-    ]),
+      ]))),
+      ]),
     );
   }
 }
