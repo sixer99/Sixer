@@ -1453,9 +1453,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
                   child: Text(section, style: TextStyle(color: _selectedScoringSection == section ? Colors.black : Colors.grey.shade700, fontWeight: FontWeight.w600)))),
           ],
         ))),
-        Expanded(child: GestureDetector(
-          onHorizontalDragEnd: (details) { final v = details.primaryVelocity ?? 0; if (v < -150) _changeScoringSection(1); else if (v > 150) _changeScoringSection(-1); },
-          child: ListView(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10), children: [
+        Expanded(child: ListView(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10), children: [
         if (_selectedScoringSection == 'Scoring') Column(children: [
           Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Column(children: [
             Text('${_isSuperOver ? 'Super Over' : '$_battingName ($_innings${_innings == 1 ? 'st' : _innings == 2 ? 'nd' : _innings == 3 ? 'rd' : 'th'} Innings)'}', style: const TextStyle(fontWeight: FontWeight.w500)),
@@ -1514,12 +1512,14 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               reverse: false,
+              physics: const AlwaysScrollableScrollPhysics(),
               child: Row(
                 children: [
-                  for (final event in _events.skip((_events.length - 9).clamp(0, _events.length)))
+                  for (var index = 0; index < _events.length; index++) ...[
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 2),
                       child: Builder(builder: (context) {
+                        final event = _events[index];
                         final extra = (event['extra_type'] ?? '').toString();
                         final isWicket = event['is_wicket'] == true;
                         final runs = event['batter_runs'] as int? ?? 0;
@@ -1548,18 +1548,24 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
                           backgroundColor: color,
                           child: FittedBox(
                             fit: BoxFit.scaleDown,
-                            child: Text(
-                              label,
-                              style: TextStyle(
-                                color: (isWicket || runs >= 4) ? Colors.white : Colors.black,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 12,
-                              ),
-                            ),
+                            child: Text(label, style: TextStyle(
+                              color: (isWicket || runs >= 4) ? Colors.white : Colors.black,
+                              fontWeight: FontWeight.bold, fontSize: 12,
+                            )),
                           ),
                         );
                       }),
                     ),
+                    if (_events[index]['counts_as_legal_ball'] == true &&
+                        _events.take(index + 1).where((e) => e['counts_as_legal_ball'] == true).length % 6 == 0)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 2),
+                        child: Container(
+                          width: 3, height: 30,
+                          decoration: BoxDecoration(color: const Color(0xFFFF9800), borderRadius: BorderRadius.circular(2)),
+                        ),
+                      ),
+                  ],
                 ],
               ),
             ),
@@ -1628,7 +1634,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
           onPressed: _busy ? null : _finishMatch,
           icon: const Icon(Icons.flag), label: const Text('Finish Match'),
           style: ElevatedButton.styleFrom(backgroundColor: Colors.red, foregroundColor: Colors.white))),
-      ]))),
+      ])),
       ]),
     );
   }
