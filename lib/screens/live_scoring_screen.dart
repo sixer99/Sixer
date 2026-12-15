@@ -750,15 +750,20 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
   Future<int?> _selectPenaltyRuns({required String title, required String prompt}) async {
     return showDialog<int>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(title),
-        content: Text(prompt),
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: const Color(0xFF395487),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+        title: Text(title, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+        content: Text(prompt, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70)),
         actions: [
-          for (int n = 1; n <= 6; n++)
-            TextButton(
-              onPressed: () => Navigator.pop(context, n),
-              child: Text('-$n'),
-            ),
+          Wrap(alignment: WrapAlignment.center, spacing: 10, runSpacing: 10, children: [
+            for (int n = 1; n <= 6; n++)
+              SizedBox(width: 48, height: 48, child: ElevatedButton(
+                onPressed: () => Navigator.pop(dialogContext, n),
+                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFF2E9D8), foregroundColor: Colors.black, shape: const CircleBorder(), padding: EdgeInsets.zero),
+                child: Text('-$n', style: const TextStyle(fontWeight: FontWeight.bold)),
+              )),
+          ]),
         ],
       ),
     );
@@ -775,11 +780,14 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
       ('Timed Out', 'timed_out'),
     ];
     return showDialog<String>(context: context, builder: (ctx)=>AlertDialog(
-      title: const Text('Select dismissal'),
+      backgroundColor: const Color(0xFF395487),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+      title: const Text('Select dismissal', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
       content: SizedBox(width: 420, height: 380, child: ListView(
         children: [for (final item in dismissals)
-          ListTile(title: Text(item.$1), trailing: const Icon(Icons.chevron_right),
-            onTap: ()=>Navigator.pop(ctx,item.$2))],
+          Card(color: const Color(0xFFF2E9D8), margin: const EdgeInsets.symmetric(vertical: 3), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)), child: ListTile(
+            title: Text(item.$1, style: const TextStyle(color: Colors.black, fontWeight: FontWeight.w600)), trailing: const Icon(Icons.chevron_right, color: Colors.black),
+            onTap: ()=>Navigator.pop(ctx,item.$2)))],
       )),
     ));
   }
@@ -1170,18 +1178,23 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
   }
 
   Future<void> _openMoreOptions() async {
-    final choice = await showModalBottomSheet<String>(context: context, builder: (context) => SafeArea(child: Wrap(children: [
-      ListTile(leading: const Icon(Icons.swap_horiz), title: const Text('Swap strike'), onTap: () => Navigator.pop(context, 'swap')),
-      if (widget.superBallEnabled) ListTile(leading: const Icon(Icons.bolt), title: const Text('Toggle Super Ball'), onTap: () => Navigator.pop(context, 'superball')),
-      ListTile(leading: const Icon(Icons.add_circle_outline), title: const Text('Add Runs'), onTap: () => Navigator.pop(context, 'add_runs')),
-      ListTile(leading: const Icon(Icons.remove_circle_outline), title: const Text('Penalty'), onTap: () => Navigator.pop(context, 'penalty')),
-      ListTile(leading: const Icon(Icons.person_off_outlined), title: const Text('Retired Hurt'), onTap: () => Navigator.pop(context, 'retired_hurt')),
-      if (_innings == 2) ListTile(leading: const Icon(Icons.flag_outlined), title: const Text('Change Target'), onTap: () => Navigator.pop(context, 'target')),
-      ListTile(leading: const Icon(Icons.settings), title: const Text('Match Settings'), onTap: () => Navigator.pop(context, 'settings')),
-      ListTile(leading: const Icon(Icons.change_circle_outlined), title: const Text('End Innings'), onTap: () => Navigator.pop(context, 'innings')),
-      ListTile(leading: const Icon(Icons.block, color: Colors.red), title: const Text('Abandon Match'), onTap: () => Navigator.pop(context, 'abandon')),
-      ListTile(leading: const Icon(Icons.flag), title: const Text('Finish Match'), onTap: () => Navigator.pop(context, 'finish')),
-    ])));
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: const Color(0xFF243B64),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (context) => SafeArea(child: Wrap(children: [
+        const Padding(padding: EdgeInsets.fromLTRB(20, 16, 20, 8), child: Center(child: Text('MORE SCORING OPTIONS', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16)))),
+        ListTile(leading: const Icon(Icons.swap_horiz, color: Color(0xFFF2E9D8)), title: const Text('Swap strike', style: TextStyle(color: Colors.white)), onTap: () => Navigator.pop(context, 'swap')),
+        if (widget.superBallEnabled) ListTile(leading: const Icon(Icons.bolt, color: Color(0xFFF2E9D8)), title: const Text('Toggle Super Ball', style: TextStyle(color: Colors.white)), onTap: () => Navigator.pop(context, 'superball')),
+        ListTile(leading: const Icon(Icons.add_circle_outline, color: Color(0xFFF2E9D8)), title: const Text('Add Runs', style: TextStyle(color: Colors.white)), onTap: () => Navigator.pop(context, 'add_runs')),
+        ListTile(leading: const Icon(Icons.remove_circle_outline, color: Color(0xFFF2E9D8)), title: const Text('Penalty', style: TextStyle(color: Colors.white)), onTap: () => Navigator.pop(context, 'penalty')),
+        ListTile(leading: const Icon(Icons.person_off_outlined, color: Color(0xFFF2E9D8)), title: const Text('Retired Hurt', style: TextStyle(color: Colors.white)), onTap: () => Navigator.pop(context, 'retired_hurt')),
+        if (_innings == 2) ListTile(leading: const Icon(Icons.flag_outlined, color: Color(0xFFF2E9D8)), title: const Text('Change Target', style: TextStyle(color: Colors.white)), onTap: () => Navigator.pop(context, 'target')),
+        ListTile(leading: const Icon(Icons.settings, color: Color(0xFFF2E9D8)), title: const Text('Match Settings', style: TextStyle(color: Colors.white)), onTap: () => Navigator.pop(context, 'settings')),
+        ListTile(leading: const Icon(Icons.change_circle_outlined, color: Color(0xFFF2E9D8)), title: const Text('End Innings', style: TextStyle(color: Colors.white)), onTap: () => Navigator.pop(context, 'innings')),
+        ListTile(leading: const Icon(Icons.block, color: Colors.red), title: const Text('Abandon Match', style: TextStyle(color: Colors.white)), onTap: () => Navigator.pop(context, 'abandon')),
+        ListTile(leading: const Icon(Icons.flag, color: Color(0xFFF2E9D8)), title: const Text('Finish Match', style: TextStyle(color: Colors.white)), onTap: () => Navigator.pop(context, 'finish')),
+      ])));
     if (!mounted || choice == null) return;
     if (choice == 'swap') { final old = _striker.text; _striker.text = _nonStriker.text; _nonStriker.text = old; final oldId = _strikerPlayerId; _strikerPlayerId = _nonStrikerPlayerId; _nonStrikerPlayerId = oldId; setState(() {}); try{await _persistCurrentPlayers();}catch(e){_show('Could not save strike change: $e');} }
     else if (choice == 'superball') setState(() => _superBall = !_superBall);
@@ -1196,11 +1209,19 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
   }
 
   Future<void> _openBallOptions() async {
-    final choice = await showDialog<String>(context: context, builder: (context) => AlertDialog(
-      title: const Text('Ball options'), content: const Text('Choose how to record the next delivery.'),
-      actions: [TextButton(onPressed: () => Navigator.pop(context, 'dot'), child: const Text('Dot ball')),
-        if (widget.superBallEnabled) TextButton(onPressed: () => Navigator.pop(context, 'super'), child: const Text('Super Ball')),
-        TextButton(onPressed: () => Navigator.pop(context, 'normal'), child: const Text('Normal ball'))],
+    final choice = await showDialog<String>(context: context, builder: (dialogContext) => AlertDialog(
+      backgroundColor: const Color(0xFF395487),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+      title: const Text('Ball options', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+      content: const Text('Choose how to record the next delivery.', style: TextStyle(color: Colors.white70)),
+      actions: [
+        for (final item in [('Dot ball', 'dot'), if (widget.superBallEnabled) ('Super Ball', 'super'), ('Normal ball', 'normal')])
+          Padding(padding: const EdgeInsets.symmetric(vertical: 3), child: SizedBox(width: double.infinity, child: ElevatedButton(
+            onPressed: () => Navigator.pop(dialogContext, item.$2),
+            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFF2E9D8), foregroundColor: Colors.black, shape: const StadiumBorder()),
+            child: Text(item.$1, style: const TextStyle(fontWeight: FontWeight.bold)),
+          ))),
+      ],
     ));
     if (!mounted || choice == null) return;
     if (choice == 'dot') await _record(runs: 0, superBallDelivery: false);
