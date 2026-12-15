@@ -423,12 +423,28 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     final chosenId=await _pickSquadPlayer(available,title:'Select New Batsman • replacing $dismissedName',recentIds:recentIds);
     if(chosenId==null||!mounted)return;
     final replacement=available.firstWhere((p)=>p['id'].toString()==chosenId);
+    var matchedDismissedBatter = false;
     setState(() {
-      if(_strikerPlayerId==dismissedId){_strikerPlayerId=chosenId;_striker.text=replacement['player_name'].toString();}
-      else if(_nonStrikerPlayerId==dismissedId){_nonStrikerPlayerId=chosenId;_nonStriker.text=replacement['player_name'].toString();}
-      else{_show('Dismissed batter could not be matched to the active pair.');}
+      if(_strikerPlayerId==dismissedId){
+        _strikerPlayerId=chosenId;
+        _striker.text=replacement['player_name'].toString();
+        matchedDismissedBatter=true;
+      }else if(_nonStrikerPlayerId==dismissedId){
+        _nonStrikerPlayerId=chosenId;
+        _nonStriker.text=replacement['player_name'].toString();
+        matchedDismissedBatter=true;
+      }
+      if(matchedDismissedBatter){
+        // The replacement is now confirmed: release the scoring lock,
+        // while keeping the edit pencil until this batter faces a delivery.
+        _replacementPending=false;
+        _replacementBatterEditableId=chosenId;
+      }
     });
-    setState(()=>_replacementBatterEditableId=chosenId);
+    if(!matchedDismissedBatter){
+      _show('Dismissed batter could not be matched to the active pair.');
+      return;
+    }
     try{await _persistCurrentPlayers(eventId:event['id']?.toString());}catch(e){_show('Could not save replacement batsman: $e');}
   }
 
