@@ -1514,6 +1514,9 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
               ),
               Expanded(child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: [
                 for (final event in _events.take(9 + (_ballStripPage * 9)).skip(_ballStripPage * 9).toList().reversed)
+                  if (event['counts_as_legal_ball'] == true && _events.take(_events.indexOf(event) + 1).where((e) => e['counts_as_legal_ball'] == true).length % 6 == 0)
+                    const Padding(padding: EdgeInsets.symmetric(horizontal: 3), child: Icon(Icons.diamond, color: Colors.orange, size: 22)),
+                for (final event in _events.take(9 + (_ballStripPage * 9)).skip(_ballStripPage * 9).toList().reversed)
                   Padding(padding: const EdgeInsets.symmetric(horizontal: 3), child: Builder(builder: (context) {
                     final extra = (event['extra_type'] ?? '').toString();
                     final isWicket = event['is_wicket'] == true;
