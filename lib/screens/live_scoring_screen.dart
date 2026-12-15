@@ -1510,7 +1510,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceEvenly,
               children: [
-                for (final event in _events.skip((_events.length - 9).clamp(0, _events.length)).toList())
+                for (final event in _events.take(9).toList().reversed)
                   Flexible(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 2), child: Builder(builder: (context) {
                     final extra = (event['extra_type'] ?? '').toString();
                     final isWicket = event['is_wicket'] == true;
