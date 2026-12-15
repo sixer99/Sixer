@@ -1002,11 +1002,22 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
   Future<void> _selectByeRuns(String type) async {
     final amount = await showDialog<int>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(type == 'bye' ? 'Bye runs' : 'Leg Bye runs'),
-        content: const Text('Select the completed runs to add to the team total.'),
-        actions: [for (int n = 1; n <= 7; n++)
-          TextButton(onPressed: () => Navigator.pop(context, n), child: Text('$n'))],
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: const Color(0xFF395487),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+        title: Text(type == 'bye' ? 'Byes' : 'Leg Byes', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+        content: SizedBox(width: 320, child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Text('Select completed runs', textAlign: TextAlign.center, style: TextStyle(color: Colors.white70)),
+          const SizedBox(height: 18),
+          Wrap(alignment: WrapAlignment.center, spacing: 14, runSpacing: 14, children: [
+            for (int n = 1; n <= 7; n++)
+              SizedBox(width: 58, height: 58, child: ElevatedButton(
+                onPressed: () => Navigator.pop(dialogContext, n),
+                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFF2E9D8), foregroundColor: Colors.black, shape: const CircleBorder(), padding: EdgeInsets.zero),
+                child: Text('$n', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              )),
+          ]),
+        ])),
       ),
     );
     if (amount == null || !mounted) return;
@@ -1200,11 +1211,31 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
   Future<int?> _pickRuns(String title, String prompt, int min, int max) {
     return showDialog<int>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(title),
-        content: Text(prompt),
-        actions: [for (int n = min; n <= max; n++)
-          TextButton(onPressed: () => Navigator.pop(context, n), child: Text('$n'))],
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: const Color(0xFF395487),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+        title: Text(title, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+        content: SizedBox(
+          width: 340,
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text(prompt, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70)),
+            const SizedBox(height: 18),
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 14,
+              runSpacing: 14,
+              children: [for (int n = min; n <= max; n++)
+                SizedBox(width: 58, height: 58, child: ElevatedButton(
+                  onPressed: () => Navigator.pop(dialogContext, n),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFFF2E9D8), foregroundColor: Colors.black,
+                    shape: const CircleBorder(), padding: EdgeInsets.zero,
+                  ),
+                  child: Text('$n', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                )),
+            ),
+          ]),
+        ),
       ),
     );
   }
@@ -1218,15 +1249,18 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     }
     final choice = await showDialog<String>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('No Ball'),
-        content: const Text('Choose the run type with No Ball.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, 'only'), child: const Text('Only No Ball')),
-          TextButton(onPressed: () => Navigator.pop(context, 'bat'), child: const Text('NB + Bat runs')),
-          TextButton(onPressed: () => Navigator.pop(context, 'bye'), child: const Text('NB + Bye')),
-          TextButton(onPressed: () => Navigator.pop(context, 'leg_bye'), child: const Text('NB + Leg Bye')),
-        ],
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: const Color(0xFF395487),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+        title: const Text('No Ball', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+        content: SizedBox(width: 340, child: Column(mainAxisSize: MainAxisSize.min, children: [
+          for (final item in [('Only No Ball', 'only'), ('NB + Score', 'bat'), ('NB + Bye', 'bye'), ('NB + Leg Bye', 'leg_bye')])
+            Padding(padding: const EdgeInsets.symmetric(vertical: 5), child: SizedBox(width: double.infinity, child: ElevatedButton(
+              onPressed: () => Navigator.pop(dialogContext, item.$2),
+              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFF2E9D8), foregroundColor: Colors.black, shape: const StadiumBorder(), padding: const EdgeInsets.symmetric(vertical: 13)),
+              child: Text(item.$1, style: const TextStyle(fontWeight: FontWeight.bold)),
+            ))),
+        ])),
       ),
     );
     if (choice == null) return;
@@ -1739,20 +1773,29 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
               onPressed: _busy || _matchEventCount == 0 ? null : _undoLastBall, child: const Text('Undo')),
           ])),
         ]),
-        if (!_isSuperOver && _innings == widget.inningsPerTeam * 2)
-          SizedBox(height: 50, child: ElevatedButton.icon(
-            onPressed: _busy ? null : _startSuperOver,
-            icon: const Icon(Icons.bolt), label: const Text('Start Super Over (if match tied)'),
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.deepOrange, foregroundColor: Colors.white))),
-        SizedBox(height: 50, child: ElevatedButton.icon(
+        const SizedBox(height: 12),
+        SizedBox(height: 58, child: ElevatedButton.icon(
           onPressed: _busy ? null : _changeInnings,
           icon: const Icon(Icons.swap_horiz), label: Text(_isSuperOver ? 'Change Super Over Innings' : 'Change Innings / Batting Team'),
-          style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF087F5B), foregroundColor: Colors.white))),
-        const SizedBox(height: 10),
-        SizedBox(height: 50, child: ElevatedButton.icon(
+          style: ElevatedButton.styleFrom(
+            backgroundColor: const Color(0xFF087F5B), foregroundColor: Colors.white,
+            shape: const StadiumBorder(), elevation: 3, textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+          ))),
+        if (!_isSuperOver && _innings == widget.inningsPerTeam * 2)
+          Padding(padding: const EdgeInsets.only(top: 14), child: SizedBox(height: 58, child: ElevatedButton.icon(
+            onPressed: _busy ? null : _startSuperOver,
+            icon: const Icon(Icons.bolt), label: const Text('Start Super Over (if match tied)'),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFFFF5722), foregroundColor: Colors.white,
+              shape: const StadiumBorder(), elevation: 3, textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+            )))),
+        Padding(padding: const EdgeInsets.only(top: 14), child: SizedBox(height: 58, child: ElevatedButton.icon(
           onPressed: _busy ? null : _finishMatch,
           icon: const Icon(Icons.flag), label: const Text('Finish Match'),
-          style: ElevatedButton.styleFrom(backgroundColor: Colors.red, foregroundColor: Colors.white))),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: const Color(0xFFF44336), foregroundColor: Colors.white,
+            shape: const StadiumBorder(), elevation: 3, textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+          )))),
       ])),
       ]),
     );
