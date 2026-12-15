@@ -57,6 +57,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
   String? _strikerPlayerId;
   String? _nonStrikerPlayerId;
   String? _bowlerPlayerId;
+  String? _lastOverBowlerPlayerId;
   bool _lineupReady = false;
   bool _replacementPending = false;
   int? _targetRuns;
@@ -382,16 +383,18 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
       _show('Bowler can only be changed before the first ball of an over.');
       return;
     }
-    await _selectBowler();
+    await _selectBowler(excludeLastOverBowler: true);
   }
 
-  Future<void> _selectBowler({bool requireDifferentFromPrevious = false}) async {
+  Future<void> _selectBowler({bool requireDifferentFromPrevious = false, bool excludeLastOverBowler = false}) async {
     final bowlingSquad=_teamABatting?_teamBSquad:_teamASquad;
     if(bowlingSquad.isEmpty){_show('The bowling team has no squad players configured.');return;}
     final recentIds=_teamABatting?_teamBRecentIds:_teamARecentIds;
     final previousBowlerId=_bowlerPlayerId;
-    final excludedIds=requireDifferentFromPrevious&&previousBowlerId!=null
-        ? <String>{previousBowlerId} : <String>{};
+    final excludedIds=<String>{
+      if(requireDifferentFromPrevious&&previousBowlerId!=null) previousBowlerId,
+      if(excludeLastOverBowler&&_lastOverBowlerPlayerId!=null) _lastOverBowlerPlayerId!,
+    };
     final eligibleBowlingSquad=bowlingSquad.where((p)=>!excludedIds.contains(p['id'].toString())).toList();
     if(eligibleBowlingSquad.isEmpty){_show('No eligible bowler available. The previous over bowler cannot bowl consecutive overs.');return;}
     final chosenId=await _pickSquadPlayer(eligibleBowlingSquad,
@@ -589,7 +592,8 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
       try{await _persistCurrentPlayers(eventId:recordedEventId);}catch(e){_show('Ball recorded, but current player state could not be saved: $e');}
       // Prompt for a new bowler immediately after each completed over, unless innings ended.
       if(rotateAtOverEnd && !inningsHasEnded && mounted){
-        await _selectBowler(requireDifferentFromPrevious:true);
+        setState(()=>_lastOverBowlerPlayerId=_bowlerPlayerId);
+        await _selectBowler(requireDifferentFromPrevious:true,excludeLastOverBowler:true);
       }
     } catch (e) {
       _show('Could not record ball: $e');
