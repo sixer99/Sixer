@@ -291,7 +291,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     }catch(e){_show('Could not change target: $e');}
   }
 
-  Future<String?> _pickSquadPlayer(List<Map<String,dynamic>> squad,{required String title,Set<String> excludedIds=const {},List<String> recentIds=const []}) async {
+  Future<String?> _pickSquadPlayer(List<Map<String,dynamic>> squad,{required String title,Set<String> excludedIds=const {},Set<String> disabledIds=const {},List<String> recentIds=const []}) async {
     final available=squad.where((p)=>!excludedIds.contains(p['id'].toString())).toList();
     if(available.isEmpty){_show('No eligible player is available.');return null;}
     final search=TextEditingController();
@@ -310,9 +310,9 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
           TextField(controller:search,autofocus:true,decoration:const InputDecoration(labelText:'Search players',prefixIcon:Icon(Icons.search),border:OutlineInputBorder()),onChanged:(_)=>setDialogState((){})),
           const SizedBox(height:8),
           Expanded(child:filtered.isEmpty?const Center(child:Text('No matching players.')):ListView.builder(itemCount:filtered.length,itemBuilder:(ctx,index){
-            final player=filtered[index],id=player['id'].toString(),isRecent=recentIds.contains(id);
+            final player=filtered[index],id=player['id'].toString(),isRecent=recentIds.contains(id),isDisabled=disabledIds.contains(id);
             final subtitle=[player['player_role'],player['batting_style'],player['bowling_style']].where((v)=>v!=null&&v.toString().isNotEmpty).join(' • ');
-            return ListTile(leading:CircleAvatar(child:Icon(isRecent?Icons.history:Icons.person)),title:Text(player['player_name'].toString()),subtitle:subtitle.isEmpty?null:Text(subtitle),trailing:isRecent?const Text('Recent',style:TextStyle(color:Color(0xFF087F5B),fontSize:12)):null,onTap:()=>Navigator.pop(dialogContext,id));
+            return ListTile(enabled:!isDisabled,leading:CircleAvatar(backgroundColor:isDisabled?Colors.grey.shade300:null,child:Icon(isDisabled?Icons.block:(isRecent?Icons.history:Icons.person),color:isDisabled?Colors.grey: null)),title:Text(player['player_name'].toString(),style:isDisabled?TextStyle(color:Colors.grey.shade600,decoration:TextDecoration.lineThrough):null),subtitle:isDisabled?const Text('Bowled the previous over • Not available',style:TextStyle(color:Colors.grey)):subtitle.isEmpty?null:Text(subtitle),trailing:isDisabled?const Text('DISABLED',style:TextStyle(color:Colors.grey,fontSize:11,fontWeight:FontWeight.bold)):isRecent?const Text('Recent',style:TextStyle(color:Color(0xFF087F5B),fontSize:12)):null,onTap:isDisabled?null:()=>Navigator.pop(dialogContext,id));
           })),
         ])),
         actions:[TextButton(onPressed:()=>Navigator.pop(dialogContext,null),child:const Text('Cancel'))],
@@ -395,12 +395,11 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
       if(requireDifferentFromPrevious&&previousBowlerId!=null) previousBowlerId,
       if(excludeLastOverBowler&&_lastOverBowlerPlayerId!=null) _lastOverBowlerPlayerId!,
     };
-    final eligibleBowlingSquad=bowlingSquad.where((p)=>!excludedIds.contains(p['id'].toString())).toList();
-    if(eligibleBowlingSquad.isEmpty){_show('No eligible bowler available. The previous over bowler cannot bowl consecutive overs.');return;}
-    final chosenId=await _pickSquadPlayer(eligibleBowlingSquad,
+    final chosenId=await _pickSquadPlayer(bowlingSquad,
         title:requireDifferentFromPrevious?'Select Bowler for Next Over':'Select Bowler',
+        disabledIds:excludedIds,
         recentIds:recentIds);
-    if(chosenId==null||!mounted){
+    if(chosenId==null||excludedIds.contains(chosenId)||!mounted){
       if(requireDifferentFromPrevious&&mounted)_show('Select a different bowler to continue the next over.');
       return;
     }
