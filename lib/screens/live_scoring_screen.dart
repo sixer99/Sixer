@@ -255,6 +255,67 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     }
   }
 
+  Future<void> _legByeMenu() async {
+    if (_busy) return;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => Dialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        child: Container(
+          width: MediaQuery.of(dialogContext).size.width * 0.90,
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: const Color(0xFF3D568A),
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(children: [
+                IconButton(
+                  onPressed: () => Navigator.pop(dialogContext),
+                  icon: const Icon(Icons.close, color: Colors.black, size: 28),
+                ),
+                const SizedBox(width: 4),
+                const Text('Leg Byes',
+                  style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold)),
+              ]),
+              const SizedBox(height: 24),
+              Wrap(
+                alignment: WrapAlignment.spaceEvenly,
+                spacing: 10,
+                runSpacing: 24,
+                children: [
+                  for (int n = 1; n <= 8; n++)
+                    SizedBox(
+                      width: 68,
+                      height: 68,
+                      child: ElevatedButton(
+                        onPressed: () {
+                          Navigator.pop(dialogContext);
+                          _record(extra: 'leg_bye', extras: n, note: 'leg_bye:$n');
+                        },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFFE6E3DA),
+                          foregroundColor: Colors.black,
+                          shape: const CircleBorder(),
+                          padding: EdgeInsets.zero,
+                          elevation: 0,
+                        ),
+                        child: Text('$n-LB',
+                          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 18),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Future<void> _finishMatch() async {
     if (_busy) return;
     final confirmed = await showDialog<bool>(
@@ -359,7 +420,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
             OutlinedButton(onPressed: _busy ? null : () => _extra('wide'), child: const Text('Wide')),
             OutlinedButton(onPressed: _busy ? null : () => _extra('no_ball'), child: const Text('No Ball')),
             OutlinedButton(onPressed: _busy ? null : () => _record(extra: 'bye', extras: 1), child: const Text('Bye +1')),
-            OutlinedButton(onPressed: _busy ? null : () => _record(extra: 'leg_bye', extras: 1), child: const Text('Leg Bye +1')),
+            OutlinedButton(onPressed: _busy ? null : _legByeMenu, child: const Text('Leg Bye')),
             ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: Colors.red, foregroundColor: Colors.white),
               onPressed: _busy ? null : _wicket, child: const Text('WICKET')),
           ]),
