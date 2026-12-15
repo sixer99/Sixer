@@ -60,6 +60,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
   String? _lastOverBowlerPlayerId;
   bool _lineupReady = false;
   bool _replacementPending = false;
+  String? _replacementBatterEditableId;
   int? _targetRuns;
   List<Map<String, dynamic>> _events = [];
   int _innings = 1;
@@ -427,7 +428,23 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
       else if(_nonStrikerPlayerId==dismissedId){_nonStrikerPlayerId=chosenId;_nonStriker.text=replacement['player_name'].toString();}
       else{_show('Dismissed batter could not be matched to the active pair.');}
     });
+    setState(()=>_replacementBatterEditableId=chosenId);
     try{await _persistCurrentPlayers(eventId:event['id']?.toString());}catch(e){_show('Could not save replacement batsman: $e');}
+  }
+
+  Future<void> _changeReplacementBatter(String activePlayerId) async {
+    if(_busy || _replacementBatterEditableId!=activePlayerId || _strikerPlayerId==null || _nonStrikerPlayerId==null)return;
+    final squad=_teamABatting?_teamASquad:_teamBSquad;
+    final dismissedIds=_events.where((e)=>e['is_wicket']==true).map((e)=>e['dismissed_batter_player_id']?.toString()).whereType<String>().toSet();
+    final otherActiveId=activePlayerId==_strikerPlayerId?_nonStrikerPlayerId:_strikerPlayerId;
+    final eligible=squad.where((p){final id=p['id'].toString();return id!=activePlayerId&&id!=otherActiveId&&!dismissedIds.contains(id);}).toList();
+    if(eligible.isEmpty){_show('No eligible replacement batsman is available.');return;}
+    final recentIds=_teamABatting?_teamARecentIds:_teamBRecentIds;
+    final chosen=await _pickSquadPlayer(eligible,title:'Change New Batsman',recentIds:recentIds);
+    if(chosen==null||!mounted)return;
+    final player=eligible.firstWhere((p)=>p['id'].toString()==chosen);
+    setState(()=>{if(_strikerPlayerId==activePlayerId){_strikerPlayerId=chosen;_striker.text=player['player_name'].toString();}else{_nonStrikerPlayerId=chosen;_nonStriker.text=player['player_name'].toString();}_replacementBatterEditableId=chosen;});
+    try{await _persistCurrentPlayers();}catch(e){_show('Could not save batsman change: $e');}
   }
 
   Future<void> _load() async {
@@ -506,6 +523,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     String? recordedEventId;
     try {
       final deliveryIsSuperBall = superBallDelivery ?? (_superBall && widget.superBallEnabled);
+      final facedDeliveryPlayerId = _strikerPlayerId;
       final actualRuns = deliveryIsSuperBall ? runs * 2 : runs;
       final actualExtras = deliveryIsSuperBall ? extras * 2 : extras;
       final nextBall = _legalBalls;
@@ -581,7 +599,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
         data.fold<int>(0, (sum, event) => sum + (event['batter_runs'] as int? ?? 0) +
           (event['extra_runs'] as int? ?? 0) - (event['penalty_runs'] as int? ?? 0)) >= _targetRuns!;
       final inningsHasEnded = reachedOversLimit || reachedWicketsLimit || chasedTarget;
-      if (mounted) setState(() { _events = data; if (inningsHasEnded) _currentInningsCompleted = true; });
+      if (mounted) setState(() { _events = data; if (inningsHasEnded) _currentInningsCompleted = true; if(facedDeliveryPlayerId==_replacementBatterEditableId) _replacementBatterEditableId=null; });
       if (mounted && data.isNotEmpty) _scrollBallStripToLatest();
       if (inningsHasEnded) {
         try { await _service.updateCurrentInnings(widget.matchId, _innings, _isSuperOver, inningsCompleted: true,
@@ -1526,10 +1544,13 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
                 for (final label in ['R', 'B', '4s', '6s']) Expanded(flex: 1, child: Text(label, textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.bold))),
                 const Expanded(flex: 2, child: Text('SR', textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.bold))),
               ]),
-              for (final name in [_striker.text, _nonStriker.text]) if (_batterStats.containsKey(name)) Row(children: [
-                Expanded(flex: 3, child: Text('${name == _striker.text ? '$name *' : name}', overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: name == _striker.text ? FontWeight.bold : FontWeight.normal, color: Colors.black, backgroundColor: name == _striker.text ? const Color(0xFFDCEEFF) : null))),
-                for (final key in ['runs', 'balls', 'fours', 'sixes']) Expanded(flex: 1, child: Text(_batterStats[name]![key].toString(), textAlign: TextAlign.center)),
-                Expanded(flex: 2, child: Text(_batterStats[name]!['balls'] == 0 ? '0.0' : (_batterStats[name]!['runs']! * 100 / _batterStats[name]!['balls']!).toStringAsFixed(1), textAlign: TextAlign.center)),
+              for (final activeIdAndName in [(_strikerPlayerId, _striker.text), (_nonStrikerPlayerId, _nonStriker.text)]) if (activeIdAndName.$1 != null && activeIdAndName.$2.isNotEmpty) Row(children: [
+                Expanded(flex: 3, child: Row(children: [
+                  Flexible(child: Text('${activeIdAndName.$2 == _striker.text ? '${activeIdAndName.$2} *' : activeIdAndName.$2}', overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: activeIdAndName.$2 == _striker.text ? FontWeight.bold : FontWeight.normal, color: Colors.black, backgroundColor: activeIdAndName.$2 == _striker.text ? const Color(0xFFDCEEFF) : null))),
+                  if (_replacementBatterEditableId == activeIdAndName.$1) IconButton(padding: EdgeInsets.zero, constraints: const BoxConstraints(minWidth: 22, minHeight: 22), icon: const Icon(Icons.edit, size: 14, color: Color(0xFF087F5B)), onPressed: _busy ? null : () => _changeReplacementBatter(activeIdAndName.$1!)),
+                ])),
+                for (final key in ['runs', 'balls', 'fours', 'sixes']) Expanded(flex: 1, child: Text((_batterStats[activeIdAndName.$2]?[key] ?? 0).toString(), textAlign: TextAlign.center)),
+                Expanded(flex: 2, child: Text((_batterStats[activeIdAndName.$2]?['balls'] ?? 0) == 0 ? '0.0' : (((_batterStats[activeIdAndName.$2]?['runs'] ?? 0) * 100) / (_batterStats[activeIdAndName.$2]?['balls'] ?? 1)).toStringAsFixed(1), textAlign: TextAlign.center)),
               ]),
               const Divider(),
               Row(children: [
