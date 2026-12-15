@@ -72,6 +72,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
   bool _currentInningsCompleted=false;
   String? _lastRecordedEventId;
   int _matchEventCount=0;
+  int _ballStripPage = 0;
   bool _busy = false;
   String _selectedScoringSection = 'Scoring';
   final List<String> _scoringSections = ['Scoring', 'Scorecard'];
@@ -1500,9 +1501,39 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
               ]),
             ]),
           ]))),
-        if (_selectedScoringSection == 'Scoring' && _events.isNotEmpty) SizedBox(height: 48, child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: [
-          for (final event in _events.take(6).toList().reversed) Padding(padding: const EdgeInsets.all(4), child: CircleAvatar(radius: 20, backgroundColor: (event['is_wicket']==true)?Colors.red:((event['batter_runs'] as int? ?? 0)>=4?Colors.blue:Colors.grey), child: Text('${event['batter_runs'] ?? 0}${event['is_wicket']==true?'W':''}',style:const TextStyle(color:Colors.white,fontWeight:FontWeight.bold)))),
-        ]))),
+        if (_selectedScoringSection == 'Scoring' && _events.isNotEmpty) Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+          child: Container(
+            height: 62,
+            decoration: BoxDecoration(color: const Color(0xFFE4F2FF), border: Border.all(color: const Color(0xFF90CAF9)), borderRadius: BorderRadius.circular(12)),
+            child: Row(children: [
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                onPressed: _ballStripPage > 0 ? () => setState(() => _ballStripPage--) : null,
+                icon: const Icon(Icons.chevron_left, size: 28),
+              ),
+              Expanded(child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: [
+                for (final event in _events.take(9 + (_ballStripPage * 9)).skip(_ballStripPage * 9).toList().reversed)
+                  if (event['counts_as_legal_ball'] == true && _events.take(_events.indexOf(event) + 1).where((e) => e['counts_as_legal_ball'] == true).length % 6 == 0)
+                    const Padding(padding: EdgeInsets.symmetric(horizontal: 3), child: Icon(Icons.diamond, color: Colors.orange, size: 22)),
+                for (final event in _events.take(9 + (_ballStripPage * 9)).skip(_ballStripPage * 9).toList().reversed)
+                  Padding(padding: const EdgeInsets.symmetric(horizontal: 3), child: Builder(builder: (context) {
+                    final extra = (event['extra_type'] ?? '').toString();
+                    final isWicket = event['is_wicket'] == true;
+                    final runs = event['batter_runs'] as int? ?? 0;
+                    final label = isWicket ? 'W' : extra == 'wide' ? 'WD' : extra == 'no_ball' ? 'NB' : extra == 'leg_bye' ? 'LB' : extra == 'bye' ? 'B' : runs == 0 ? '•' : '$runs';
+                    final color = isWicket ? Colors.red : (extra == 'wide' || extra == 'no_ball' || extra == 'leg_bye' || extra == 'bye') ? Colors.yellow.shade600 : runs >= 4 ? Colors.blue : Colors.grey;
+                    return CircleAvatar(radius: 22, backgroundColor: color, child: Text(label, style: TextStyle(color: (isWicket || runs >= 4) ? Colors.white : Colors.black, fontWeight: FontWeight.bold, fontSize: 14)));
+                  })),
+              ]))),
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                onPressed: _events.length > (_ballStripPage + 1) * 9 ? () => setState(() => _ballStripPage++) : null,
+                icon: const Icon(Icons.chevron_right, size: 28),
+              ),
+            ]),
+          ),
+        ),
         if (_selectedScoringSection == 'Scoring') Card(color: const Color(0xFFFF9800), child: Padding(padding: const EdgeInsets.all(12), child: Column(children: [
           const Text('SCORING KEYPAD', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
           const SizedBox(height: 10),
