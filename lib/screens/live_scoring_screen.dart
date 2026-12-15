@@ -1810,9 +1810,9 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
                         style: ElevatedButton.styleFrom(
                           backgroundColor: const Color(0xFFF3F4F6),
                           foregroundColor: Colors.black,
-                          elevation: 1,
-                          padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
-                          shape: const CircleBorder(),
+                          elevation: 4,
+                          padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 4),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
                         ),
                         onPressed: _busy ? null : () => _record(runs: n, boundary: n == 4 || n == 6),
                         child: FittedBox(fit: BoxFit.scaleDown, child: Text('$n',
@@ -1825,7 +1825,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
                           foregroundColor: Colors.black,
                           elevation: 1,
                           padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
-                          shape: const CircleBorder(),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
                         ),
                         onPressed: _busy ? null : () {
                           if (item.$2 == 'wide' || item.$2 == 'no_ball') _extra(item.$2);
@@ -1838,7 +1838,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
                     ElevatedButton(
                       style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFF3F4F6), foregroundColor: Colors.black, padding: const EdgeInsets.all(2), shape: const CircleBorder()),
                       onPressed: _busy ? null : _openMoreOptions,
-                      child: const FittedBox(fit: BoxFit.scaleDown, child: Text('MORE', maxLines: 1, softWrap: false, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14))),
+                      child: const FittedBox(fit: BoxFit.scaleDown, child: Column(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.menu, size: 25), SizedBox(height: 2), Text('MORE', maxLines: 1, softWrap: false, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14))])),
                     ),
                     ElevatedButton(
                       style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFF3F4F6), foregroundColor: Colors.black, padding: const EdgeInsets.all(2), shape: const CircleBorder()),
@@ -1860,12 +1860,12 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
                     ElevatedButton(
                       style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFF3F4F6), foregroundColor: Colors.black, padding: const EdgeInsets.all(2), shape: const CircleBorder()),
                       onPressed: _busy || _matchEventCount==0 ? null : _undoLastBall,
-                      child: const FittedBox(fit: BoxFit.scaleDown, child: Text('UNDO', maxLines: 1, softWrap: false, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14))),
+                      child: const FittedBox(fit: BoxFit.scaleDown, child: Column(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.undo_rounded, size: 25), SizedBox(height: 2), Text('UNDO', maxLines: 1, softWrap: false, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14))])),
                     ),
                     ElevatedButton(
                       style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFF59E0B), foregroundColor: Colors.white, padding: const EdgeInsets.all(2), shape: const CircleBorder()),
                       onPressed: _busy ? null : _wicket,
-                      child: const FittedBox(fit: BoxFit.scaleDown, child: Text('OUT', maxLines: 1, softWrap: false, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15))),
+                      child: const FittedBox(fit: BoxFit.scaleDown, child: Column(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.delete_outline_rounded, size: 25), SizedBox(height: 2), Text('OUT', maxLines: 1, softWrap: false, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15))])),
                     ),
                   ],
                 ),
