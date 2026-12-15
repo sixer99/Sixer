@@ -73,7 +73,20 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
   String? _lastRecordedEventId;
   int _matchEventCount=0;
   int _ballStripPage = 0;
+  final ScrollController _ballStripScrollController = ScrollController();
   bool _busy = false;
+
+  void _scrollBallStripToLatest() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!_ballStripScrollController.hasClients) return;
+      final position = _ballStripScrollController.position;
+      _ballStripScrollController.animateTo(
+        position.maxScrollExtent,
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOut,
+      );
+    });
+  }
   String _selectedScoringSection = 'Scoring';
   final List<String> _scoringSections = ['Scoring', 'Scorecard'];
   bool _scorecardTeamASelected = true;
@@ -397,6 +410,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
       final data = await _service.getBallEvents(widget.matchId, _innings, isSuperOver: _isSuperOver);
       final allEvents = await _service.getAllBallEvents(widget.matchId);
       if (mounted) setState(() { _events = data; _scorecardEvents = allEvents; });
+      if (mounted && data.isNotEmpty) _scrollBallStripToLatest();
     } catch (e) {
       _show('Unable to load score: $e');
     } finally {
@@ -542,6 +556,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
           (event['extra_runs'] as int? ?? 0) - (event['penalty_runs'] as int? ?? 0)) >= _targetRuns!;
       final inningsHasEnded = reachedOversLimit || reachedWicketsLimit || chasedTarget;
       if (mounted) setState(() { _events = data; if (inningsHasEnded) _currentInningsCompleted = true; });
+      if (mounted && data.isNotEmpty) _scrollBallStripToLatest();
       if (inningsHasEnded) {
         try { await _service.updateCurrentInnings(widget.matchId, _innings, _isSuperOver, inningsCompleted: true,
           superOverFirstBattingTeamId: _superOverFirstBattingTeamId); }
@@ -1510,6 +1525,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
               borderRadius: BorderRadius.circular(10),
             ),
             child: SingleChildScrollView(
+              controller: _ballStripScrollController,
               scrollDirection: Axis.horizontal,
               reverse: false,
               physics: const AlwaysScrollableScrollPhysics(),
