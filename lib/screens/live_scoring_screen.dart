@@ -1757,7 +1757,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
                     for (final n in [1, 2, 3, 4, 6])
                       ElevatedButton(
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFFFFE1AD),
+                          backgroundColor: const Color(0xFFE0E0E0),
                           foregroundColor: Colors.black,
                           elevation: 1,
                           padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
@@ -1770,7 +1770,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
                     for (final item in [('LB', 'leg_bye'), ('BYE', 'bye'), ('WIDE', 'wide'), ('NB', 'no_ball'), ('•', 'dot')])
                       ElevatedButton(
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFFFFE1AD),
+                          backgroundColor: const Color(0xFFE0E0E0),
                           foregroundColor: Colors.black,
                           elevation: 1,
                           padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
@@ -1785,17 +1785,17 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
                           maxLines: 1, softWrap: false, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15))),
                       ),
                     ElevatedButton(
-                      style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFFFE1AD), foregroundColor: Colors.black, padding: const EdgeInsets.all(2), shape: const CircleBorder()),
+                      style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFE0E0E0), foregroundColor: Colors.black, padding: const EdgeInsets.all(2), shape: const CircleBorder()),
                       onPressed: _busy ? null : _openMoreOptions,
                       child: const FittedBox(fit: BoxFit.scaleDown, child: Text('MORE', maxLines: 1, softWrap: false, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14))),
                     ),
                     ElevatedButton(
-                      style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFFFE1AD), foregroundColor: Colors.black, padding: const EdgeInsets.all(2), shape: const CircleBorder()),
+                      style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFE0E0E0), foregroundColor: Colors.black, padding: const EdgeInsets.all(2), shape: const CircleBorder()),
                       onPressed: _busy ? null : _openBallOptions,
                       child: const FittedBox(fit: BoxFit.scaleDown, child: Text('RUNS\nWith\nBall', textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
                     ),
                     ElevatedButton(
-                      style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFFFE1AD), foregroundColor: Colors.black, padding: const EdgeInsets.all(2), shape: const CircleBorder()),
+                      style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFE0E0E0), foregroundColor: Colors.black, padding: const EdgeInsets.all(2), shape: const CircleBorder()),
                       onPressed: _busy ? null : () async {
                         final amount = await showDialog<int>(context: context, builder: (context) => AlertDialog(
                           title: const Text('Manual total runs'),
@@ -1807,7 +1807,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
                       child: const FittedBox(fit: BoxFit.scaleDown, child: Text('RUNS\nWithout\nBalls', textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11))),
                     ),
                     ElevatedButton(
-                      style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFFFE1AD), foregroundColor: Colors.black, padding: const EdgeInsets.all(2), shape: const CircleBorder()),
+                      style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFE0E0E0), foregroundColor: Colors.black, padding: const EdgeInsets.all(2), shape: const CircleBorder()),
                       onPressed: _busy || _matchEventCount==0 ? null : _undoLastBall,
                       child: const FittedBox(fit: BoxFit.scaleDown, child: Text('UNDO', maxLines: 1, softWrap: false, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14))),
                     ),
@@ -1822,7 +1822,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
                 Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
                   if (widget.outPenaltyEnabled)
                     Expanded(child: ElevatedButton(
-                      style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFFFE1AD), foregroundColor: const Color(0xFFD32F2F), padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14), shape: const StadiumBorder()),
+                      style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFE0E0E0), foregroundColor: const Color(0xFFD32F2F), padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14), shape: const StadiumBorder()),
                       onPressed: _busy ? null : _outWithPenalty,
                       child: const FittedBox(fit: BoxFit.scaleDown, child: Text('Out with Penalty', maxLines: 1, softWrap: false, style: TextStyle(fontSize: 15))),
                     )),
@@ -1834,7 +1834,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
                         SizedBox(height: 3),
                         Text('Runs scored on this ball will be doubled', textAlign: TextAlign.center, style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 10)),
                       ])),
-                      Switch(value: _superBall, onChanged: (v) => setState(() => _superBall = v), activeColor: const Color(0xFFFFE1AD)),
+                      Switch(value: _superBall, onChanged: (v) => setState(() => _superBall = v), activeColor: const Color(0xFFE0E0E0)),
                     ])),
                 ]),
               ]),
