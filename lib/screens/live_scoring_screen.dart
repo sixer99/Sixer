@@ -421,7 +421,18 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     if(available.isEmpty){_show('No eligible replacement remains in this squad. Add the remaining players to the team squad.');return;}
     final recentIds=_teamABatting?_teamARecentIds:_teamBRecentIds;
     final chosenId=await _pickSquadPlayer(available,title:'Select New Batsman • replacing $dismissedName',recentIds:recentIds);
-    if(chosenId==null||!mounted)return;
+    if(!mounted)return;
+    if(chosenId==null){
+      // If the scorer cancels, hide the dismissed batter from the active scoring
+      // display but keep the replacement lock. The dialog can be reopened by
+      // pressing a scoring control, which will only resume selection.
+      setState(() {
+        if(_strikerPlayerId==dismissedId){_striker.clear();}
+        else if(_nonStrikerPlayerId==dismissedId){_nonStriker.clear();}
+      });
+      try{await _persistCurrentPlayers(eventId:event['id']?.toString());}catch(e){_show('Could not save pending replacement state: $e');}
+      return;
+    }
     final replacement=available.firstWhere((p)=>p['id'].toString()==chosenId);
     var matchedDismissedBatter = false;
     setState(() {
@@ -514,7 +525,12 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     String? wicketkeeperPlayerId,String? wicketkeeperName,bool? countsAsLegalBall,bool allowAfterInningsLimit=false}) async {
     if (_busy) return;
     if (_replacementPending) {
-      _show('Select the new batsman after the wicket before scoring again.');
+      final latest=_events.isEmpty?null:_events.last;
+      if(latest!=null && (latest['is_wicket']==true || latest['note']=='retired_hurt_batter')){
+        await _selectReplacementForDismissal(latest);
+      }else{
+        _show('Select the new batsman after the wicket before scoring again.');
+      }
       return;
     }
     if (!_lineupReady || _strikerPlayerId == null || _nonStrikerPlayerId == null || _bowlerPlayerId == null) {
