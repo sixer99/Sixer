@@ -1753,9 +1753,9 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
                   crossAxisCount: 5,
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
-                  childAspectRatio: 0.92,
-                  mainAxisSpacing: 9,
-                  crossAxisSpacing: 8,
+                  childAspectRatio: 1.18,
+                  mainAxisSpacing: 6,
+                  crossAxisSpacing: 6,
                   children: [
                     for (final n in [1, 2, 3, 4, 6])
                       ElevatedButton(
@@ -1764,7 +1764,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
                           foregroundColor: Colors.black,
                           elevation: 1,
                           padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
-                          shape: const StadiumBorder(),
+                          shape: const CircleBorder(),
                         ),
                         onPressed: _busy ? null : () => _record(runs: n, boundary: n == 4 || n == 6),
                         child: FittedBox(fit: BoxFit.scaleDown, child: Text('$n',
