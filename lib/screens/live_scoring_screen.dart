@@ -1237,6 +1237,8 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
         if (_innings == 2) ListTile(leading: const Icon(Icons.flag_outlined, color: Color(0xFFF2E9D8)), title: const Text('Change Target', style: TextStyle(color: Colors.white)), onTap: () => Navigator.pop(context, 'target')),
         ListTile(leading: const Icon(Icons.settings, color: Color(0xFFF2E9D8)), title: const Text('Match Settings', style: TextStyle(color: Colors.white)), onTap: () => Navigator.pop(context, 'settings')),
         ListTile(leading: const Icon(Icons.change_circle_outlined, color: Color(0xFFF2E9D8)), title: const Text('End Innings', style: TextStyle(color: Colors.white)), onTap: () => Navigator.pop(context, 'innings')),
+        ListTile(leading: const Icon(Icons.swap_horiz, color: Color(0xFFF2E9D8)), title: const Text('Change Innings / Batting Team', style: TextStyle(color: Colors.white)), onTap: () => Navigator.pop(context, 'change_innings')),
+        if (!_isSuperOver && _innings == widget.inningsPerTeam * 2) ListTile(leading: const Icon(Icons.bolt, color: Color(0xFFF2E9D8)), title: const Text('Start Super Over (if match tied)', style: TextStyle(color: Colors.white)), onTap: () => Navigator.pop(context, 'start_super_over')),
         ListTile(leading: const Icon(Icons.block, color: Colors.red), title: const Text('Abandon Match', style: TextStyle(color: Colors.white)), onTap: () => Navigator.pop(context, 'abandon')),
         ListTile(leading: const Icon(Icons.flag, color: Color(0xFFF2E9D8)), title: const Text('Finish Match', style: TextStyle(color: Colors.white)), onTap: () => Navigator.pop(context, 'finish')),
       ])));
@@ -1249,6 +1251,8 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     else if (choice == 'target') await _changeTarget();
     else if (choice == 'settings') await _openMatchSettings();
     else if (choice == 'innings') await _changeInnings();
+    else if (choice == 'change_innings') await _changeInnings();
+    else if (choice == 'start_super_over') await _startSuperOver();
     else if (choice == 'abandon') await _abandonMatch();
     else if (choice == 'finish') await _finishMatch();
   }
@@ -1894,28 +1898,6 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
           ])),
         ]),
         const SizedBox(height: 12),
-        SizedBox(height: 58, child: ElevatedButton.icon(
-          onPressed: _busy ? null : _changeInnings,
-          icon: const Icon(Icons.swap_horiz), label: Text(_isSuperOver ? 'Change Super Over Innings' : 'Change Innings / Batting Team'),
-          style: ElevatedButton.styleFrom(
-            backgroundColor: const Color(0xFF087F5B), foregroundColor: Colors.white,
-            shape: const StadiumBorder(), elevation: 3, textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-          ))),
-        if (!_isSuperOver && _innings == widget.inningsPerTeam * 2)
-          Padding(padding: const EdgeInsets.only(top: 14), child: SizedBox(height: 58, child: ElevatedButton.icon(
-            onPressed: _busy ? null : _startSuperOver,
-            icon: const Icon(Icons.bolt), label: const Text('Start Super Over (if match tied)'),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFFF5722), foregroundColor: Colors.white,
-              shape: const StadiumBorder(), elevation: 3, textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-            )))),
-        Padding(padding: const EdgeInsets.only(top: 14), child: SizedBox(height: 58, child: ElevatedButton.icon(
-          onPressed: _busy ? null : _finishMatch,
-          icon: const Icon(Icons.flag), label: const Text('Finish Match'),
-          style: ElevatedButton.styleFrom(
-            backgroundColor: const Color(0xFFF44336), foregroundColor: Colors.white,
-            shape: const StadiumBorder(), elevation: 3, textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-          )))),
       ])),
       ]),
     );
