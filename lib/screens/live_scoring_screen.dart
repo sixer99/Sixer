@@ -371,6 +371,20 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     try{await _persistCurrentPlayers(saveAsOpening:true);}catch(e){_show('Could not save opening lineup: $e');if(mounted)setState(()=>_lineupReady=false);}
   }
 
+  bool get _canChangeBowlerBeforeFirstBall =>
+      !_busy &&
+      !_currentInningsCompleted &&
+      _legalBalls % 6 == 0 &&
+      (_events.isEmpty || _events.last['counts_as_legal_ball'] == true);
+
+  Future<void> _changeBowlerBeforeFirstBall() async {
+    if (!_canChangeBowlerBeforeFirstBall) {
+      _show('Bowler can only be changed before the first ball of an over.');
+      return;
+    }
+    await _selectBowler();
+  }
+
   Future<void> _selectBowler({bool requireDifferentFromPrevious = false}) async {
     final bowlingSquad=_teamABatting?_teamBSquad:_teamASquad;
     if(bowlingSquad.isEmpty){_show('The bowling team has no squad players configured.');return;}
@@ -1519,13 +1533,22 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
                 const Expanded(flex: 3, child: Text('Bowler', style: TextStyle(fontWeight: FontWeight.bold))),
                 for (final label in ['O', 'M', 'R', 'W', 'Eco']) Expanded(flex: 1, child: Text(label, textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.bold))),
               ]),
-              if (_bowlerStats.containsKey(_bowler.text)) Row(children: [
-                Expanded(flex: 3, child: Text(_bowler.text, overflow: TextOverflow.ellipsis)),
-                Expanded(flex: 1, child: Text('${_bowlerStats[_bowler.text]!['balls']! ~/ 6}.${_bowlerStats[_bowler.text]!['balls']! % 6}', textAlign: TextAlign.center)),
-                const Expanded(flex: 1, child: Text('0', textAlign: TextAlign.center)),
-                for (final key in ['runs', 'wickets']) Expanded(flex: 1, child: Text(_bowlerStats[_bowler.text]![key].toString(), textAlign: TextAlign.center)),
-                Expanded(flex: 1, child: Text(_bowlerStats[_bowler.text]!['balls'] == 0 ? '0.0' : (_bowlerStats[_bowler.text]!['runs']! * 6 / _bowlerStats[_bowler.text]!['balls']!).toStringAsFixed(1), textAlign: TextAlign.center)),
-              ]),
+              if (_bowler.text.isNotEmpty) InkWell(
+                onTap: _canChangeBowlerBeforeFirstBall ? _changeBowlerBeforeFirstBall : null,
+                child: Row(children: [
+                  Expanded(flex: 3, child: Row(children: [
+                    Flexible(child: Text(_bowler.text, overflow: TextOverflow.ellipsis)),
+                    if (_canChangeBowlerBeforeFirstBall) const Padding(
+                      padding: EdgeInsets.only(left: 4),
+                      child: Icon(Icons.edit, size: 14, color: Color(0xFF087F5B)),
+                    ),
+                  ])),
+                  Expanded(flex: 1, child: Text('${(_bowlerStats[_bowler.text]?['balls'] ?? 0) ~/ 6}.${(_bowlerStats[_bowler.text]?['balls'] ?? 0) % 6}', textAlign: TextAlign.center)),
+                  const Expanded(flex: 1, child: Text('0', textAlign: TextAlign.center)),
+                  for (final key in ['runs', 'wickets']) Expanded(flex: 1, child: Text((_bowlerStats[_bowler.text]?[key] ?? 0).toString(), textAlign: TextAlign.center)),
+                  Expanded(flex: 1, child: Text((_bowlerStats[_bowler.text]?['balls'] ?? 0) == 0 ? '0.0' : (((_bowlerStats[_bowler.text]?['runs'] ?? 0) * 6) / (_bowlerStats[_bowler.text]?['balls'] ?? 1)).toStringAsFixed(1), textAlign: TextAlign.center)),
+                ]),
+              ),
             ]),
           ]))),
         if (_selectedScoringSection == 'Scoring' && _events.isNotEmpty) Padding(
