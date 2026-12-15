@@ -1215,27 +1215,20 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
         backgroundColor: const Color(0xFF395487),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
         title: Text(title, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-        content: SizedBox(
-          width: 340,
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Text(prompt, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70)),
-            const SizedBox(height: 18),
-            Wrap(
-              alignment: WrapAlignment.center,
-              spacing: 14,
-              runSpacing: 14,
-              children: [for (int n = min; n <= max; n++)
-                SizedBox(width: 58, height: 58, child: ElevatedButton(
-                  onPressed: () => Navigator.pop(dialogContext, n),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFFF2E9D8), foregroundColor: Colors.black,
-                    shape: const CircleBorder(), padding: EdgeInsets.zero,
-                  ),
-                  child: Text('$n', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                )),],
-            ),
-          ]),
-        ),
+        content: SizedBox(width: 340, child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text(prompt, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70)),
+          const SizedBox(height: 18),
+          Wrap(alignment: WrapAlignment.center, spacing: 14, runSpacing: 14,
+            children: List<Widget>.generate(max - min + 1, (index) {
+              final n = min + index;
+              return SizedBox(width: 58, height: 58, child: ElevatedButton(
+                onPressed: () => Navigator.pop(dialogContext, n),
+                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFF2E9D8), foregroundColor: Colors.black, shape: const CircleBorder(), padding: EdgeInsets.zero),
+                child: Text('$n', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              ));
+            }),
+          ),
+        ])),
       ),
     );
   }
@@ -1259,7 +1252,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
               onPressed: () => Navigator.pop(dialogContext, item.$2),
               style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFF2E9D8), foregroundColor: Colors.black, shape: const StadiumBorder(), padding: const EdgeInsets.symmetric(vertical: 13)),
               child: Text(item.$1, style: const TextStyle(fontWeight: FontWeight.bold)),
-            ))),],
+            ))),
         ])),
       ),
     );
