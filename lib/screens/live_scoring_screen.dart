@@ -1008,6 +1008,51 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
   }
 
   Future<void> _selectByeRuns(String type) async {
+    if (type == 'leg_bye') {
+      final amount = await showDialog<int>(
+        context: context,
+        builder: (dialogContext) => Dialog(
+          backgroundColor: const Color(0xFF075A9E),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(18, 16, 18, 22),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Row(children: [
+                IconButton(
+                  tooltip: 'Close',
+                  onPressed: () => Navigator.pop(dialogContext),
+                  icon: const Icon(Icons.close, color: Colors.white, size: 27),
+                ),
+                const SizedBox(width: 8),
+                const Text('Leg Byes', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 22)),
+              ]),
+              const SizedBox(height: 28),
+              Wrap(alignment: WrapAlignment.spaceEvenly, spacing: 12, runSpacing: 24,
+                children: [
+                  for (int n = 1; n <= 8; n++)
+                    SizedBox(width: 66, height: 66, child: ElevatedButton(
+                      onPressed: () => Navigator.pop(dialogContext, n),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFFF3F4F6),
+                        foregroundColor: Colors.black,
+                        elevation: 1,
+                        padding: EdgeInsets.zero,
+                        shape: const CircleBorder(),
+                      ),
+                      child: Text('$n-LB', textAlign: TextAlign.center,
+                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                    )),
+                ],
+              ),
+              const SizedBox(height: 28),
+            ]),
+          ),
+        ),
+      );
+      if (amount == null || !mounted) return;
+      await _record(extra: type, extras: amount);
+      return;
+    }
     final amount = await showDialog<int>(
       context: context,
       builder: (dialogContext) => AlertDialog(
