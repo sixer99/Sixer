@@ -1016,7 +1016,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
                 style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFF2E9D8), foregroundColor: Colors.black, shape: const CircleBorder(), padding: EdgeInsets.zero),
                 child: Text('$n', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
               )),],
-          ]),
+          ),
         ])),
       ),
     );
