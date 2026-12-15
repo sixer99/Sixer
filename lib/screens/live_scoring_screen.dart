@@ -371,12 +371,22 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     try{await _persistCurrentPlayers(saveAsOpening:true);}catch(e){_show('Could not save opening lineup: $e');if(mounted)setState(()=>_lineupReady=false);}
   }
 
-  Future<void> _selectBowler() async {
+  Future<void> _selectBowler({bool requireDifferentFromPrevious = false}) async {
     final bowlingSquad=_teamABatting?_teamBSquad:_teamASquad;
     if(bowlingSquad.isEmpty){_show('The bowling team has no squad players configured.');return;}
     final recentIds=_teamABatting?_teamBRecentIds:_teamARecentIds;
-    final chosenId=await _pickSquadPlayer(bowlingSquad,title:'Select Bowler',recentIds:recentIds);
-    if(chosenId==null||!mounted)return;
+    final previousBowlerId=_bowlerPlayerId;
+    final excludedIds=requireDifferentFromPrevious&&previousBowlerId!=null
+        ? <String>{previousBowlerId} : <String>{};
+    final eligibleBowlingSquad=bowlingSquad.where((p)=>!excludedIds.contains(p['id'].toString())).toList();
+    if(eligibleBowlingSquad.isEmpty){_show('No eligible bowler available. The previous over bowler cannot bowl consecutive overs.');return;}
+    final chosenId=await _pickSquadPlayer(eligibleBowlingSquad,
+        title:requireDifferentFromPrevious?'Select Bowler for Next Over':'Select Bowler',
+        recentIds:recentIds);
+    if(chosenId==null||!mounted){
+      if(requireDifferentFromPrevious&&mounted)_show('Select a different bowler to continue the next over.');
+      return;
+    }
     final player=bowlingSquad.firstWhere((p)=>p['id'].toString()==chosenId);
     setState(() {_bowlerPlayerId=chosenId;_bowler.text=player['player_name'].toString();});
     try{await _persistCurrentPlayers();}catch(e){_show('Could not save bowler selection: $e');}
@@ -563,6 +573,10 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
         catch (e) { _show('Innings reached its end condition, but completion status could not be saved: $e'); }
       }
       try{await _persistCurrentPlayers(eventId:recordedEventId);}catch(e){_show('Ball recorded, but current player state could not be saved: $e');}
+      // Prompt for a new bowler immediately after each completed over, unless innings ended.
+      if(rotateAtOverEnd && !inningsHasEnded && mounted){
+        await _selectBowler(requireDifferentFromPrevious:true);
+      }
     } catch (e) {
       _show('Could not record ball: $e');
     } finally {
