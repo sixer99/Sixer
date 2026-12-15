@@ -1836,17 +1836,17 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
                           maxLines: 1, softWrap: false, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15))),
                       ),
                     ElevatedButton(
-                      style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFF3F4F6), foregroundColor: Colors.black, padding: const EdgeInsets.all(2), shape: const CircleBorder()),
+                      style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFF3F4F6), foregroundColor: Colors.black, padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 4), elevation: 4, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18))),
                       onPressed: _busy ? null : _openMoreOptions,
                       child: const FittedBox(fit: BoxFit.scaleDown, child: Column(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.menu, size: 25), SizedBox(height: 2), Text('MORE', maxLines: 1, softWrap: false, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14))])),
                     ),
                     ElevatedButton(
-                      style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFF3F4F6), foregroundColor: Colors.black, padding: const EdgeInsets.all(2), shape: const CircleBorder()),
+                      style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFF3F4F6), foregroundColor: Colors.black, padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 4), elevation: 4, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18))),
                       onPressed: _busy ? null : _openBallOptions,
                       child: const FittedBox(fit: BoxFit.scaleDown, child: Text('RUNS\nWith\nBall', textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
                     ),
                     ElevatedButton(
-                      style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFF3F4F6), foregroundColor: Colors.black, padding: const EdgeInsets.all(2), shape: const CircleBorder()),
+                      style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFF3F4F6), foregroundColor: Colors.black, padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 4), elevation: 4, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18))),
                       onPressed: _busy ? null : () async {
                         final amount = await showDialog<int>(context: context, builder: (context) => AlertDialog(
                           title: const Text('Manual total runs'),
@@ -1858,12 +1858,12 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
                       child: const FittedBox(fit: BoxFit.scaleDown, child: Text('RUNS\nWithout\nBalls', textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11))),
                     ),
                     ElevatedButton(
-                      style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFF3F4F6), foregroundColor: Colors.black, padding: const EdgeInsets.all(2), shape: const CircleBorder()),
+                      style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFF3F4F6), foregroundColor: Colors.black, padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 4), elevation: 4, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18))),
                       onPressed: _busy || _matchEventCount==0 ? null : _undoLastBall,
                       child: const FittedBox(fit: BoxFit.scaleDown, child: Column(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.undo_rounded, size: 25), SizedBox(height: 2), Text('UNDO', maxLines: 1, softWrap: false, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14))])),
                     ),
                     ElevatedButton(
-                      style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFF59E0B), foregroundColor: Colors.white, padding: const EdgeInsets.all(2), shape: const CircleBorder()),
+                      style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFF59E0B), foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 4), elevation: 4, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18))),
                       onPressed: _busy ? null : _wicket,
                       child: const FittedBox(fit: BoxFit.scaleDown, child: Column(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.delete_outline_rounded, size: 25), SizedBox(height: 2), Text('OUT', maxLines: 1, softWrap: false, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15))])),
                     ),
