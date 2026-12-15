@@ -1635,7 +1635,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     return Scaffold(
       backgroundColor: const Color(0xFFF4F6FA),
       appBar: AppBar(title: const Text('Live Scoring'),
-        backgroundColor: const Color(0xFF087F5B), foregroundColor: Colors.white),
+        backgroundColor: const Color(0xFF075A9E), foregroundColor: Colors.white),
       body: Column(children: [
         SizedBox(height: 48, child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(
           children: [
@@ -1650,7 +1650,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
         if (_selectedScoringSection == 'Scoring') Column(children: [
           Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Column(children: [
             Text('${_isSuperOver ? 'Super Over' : '$_battingName ($_innings${_innings == 1 ? 'st' : _innings == 2 ? 'nd' : _innings == 3 ? 'rd' : 'th'} Innings)'}', style: const TextStyle(fontWeight: FontWeight.w500)),
-            Text('$_total-$_wickets', style: const TextStyle(color: Color(0xFF009688), fontSize: 48, fontWeight: FontWeight.bold)),
+            Text('$_total-$_wickets', style: const TextStyle(color: Color(0xFF075A9E), fontSize: 48, fontWeight: FontWeight.bold)),
           ])),
           Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
             Text('Extras - ${_events.fold<int>(0,(sum,e)=>sum+(e['extra_runs'] as int? ?? 0))}', style: const TextStyle(fontWeight: FontWeight.bold)),
@@ -1663,7 +1663,6 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
           ])),
           Card(color: const Color(0xFFF0F5F0), child: Padding(padding: const EdgeInsets.all(12), child: Column(children: [
             Text('Extras - ${_events.fold<int>(0, (sum, e) => sum + (e['extra_runs'] as int? ?? 0))}    Partnership - $_partnershipText    CRR - ${_legalBalls == 0 ? '0.0' : (_total * 6 / _legalBalls).toStringAsFixed(1)}', style: const TextStyle(fontWeight: FontWeight.bold), textAlign: TextAlign.center),
-            if (_innings == 2 && !_isSuperOver && _targetRuns != null) Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: Text('Target - $_targetRuns    Req. RR - ${_legalBalls >= _effectiveOversLimit * 6 ? '0.0' : ((_targetRuns! - _total).clamp(0, _targetRuns!) * 6 / (_effectiveOversLimit * 6 - _legalBalls)).toStringAsFixed(1)}    Need ${(_targetRuns! - _total).clamp(0, _targetRuns!)} Runs off ${(_effectiveOversLimit * 6 - _legalBalls).clamp(0, _effectiveOversLimit * 6)}', textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.bold))),
             const Divider(),
             Column(children: [
               Align(alignment: Alignment.centerRight, child: ElevatedButton(onPressed: _busy ? null : _swapStrike, style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFFF9800), foregroundColor: Colors.black, padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2), minimumSize: Size.zero, tapTargetSize: MaterialTapTargetSize.shrinkWrap), child: const Text('Strike Change', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)))),
@@ -1673,6 +1672,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
                 for (final label in ['R', 'B', '4s', '6s']) Expanded(flex: 1, child: Text(label, textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.bold))),
                 const Expanded(flex: 2, child: Text('SR', textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.bold))),
               ]),
+              const SizedBox(height: 7),
               for (final activeIdAndName in [(_strikerPlayerId, _striker.text), (_nonStrikerPlayerId, _nonStriker.text)]) if (activeIdAndName.$1 != null) Row(children: [
                 Expanded(flex: 3, child: Row(children: [
                   if (activeIdAndName.$2.isEmpty)
@@ -1694,8 +1694,10 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
               const Divider(),
               Row(children: [
                 const Expanded(flex: 3, child: Text('Bowler', style: TextStyle(fontWeight: FontWeight.bold))),
-                for (final label in ['O', 'M', 'R', 'W', 'Eco']) Expanded(flex: 1, child: Text(label, textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.bold))),
+                for (final label in ['O', 'M', 'R', 'W']) Expanded(flex: 1, child: Text(label, textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.bold))),
+                const Expanded(flex: 2, child: Text('Eco', textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.bold))),
               ]),
+              const SizedBox(height: 7),
               if (_bowler.text.isNotEmpty) InkWell(
                 onTap: _canChangeBowlerBeforeFirstBall ? _changeBowlerBeforeFirstBall : null,
                 child: Row(children: [
@@ -1709,7 +1711,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
                   Expanded(flex: 1, child: Text('${(_bowlerStats[_bowler.text]?['balls'] ?? 0) ~/ 6}.${(_bowlerStats[_bowler.text]?['balls'] ?? 0) % 6}', textAlign: TextAlign.center)),
                   const Expanded(flex: 1, child: Text('0', textAlign: TextAlign.center)),
                   for (final key in ['runs', 'wickets']) Expanded(flex: 1, child: Text((_bowlerStats[_bowler.text]?[key] ?? 0).toString(), textAlign: TextAlign.center)),
-                  Expanded(flex: 1, child: Text((_bowlerStats[_bowler.text]?['balls'] ?? 0) == 0 ? '0.0' : (((_bowlerStats[_bowler.text]?['runs'] ?? 0) * 6) / (_bowlerStats[_bowler.text]?['balls'] ?? 1)).toStringAsFixed(1), textAlign: TextAlign.center)),
+                  Expanded(flex: 2, child: Text((_bowlerStats[_bowler.text]?['balls'] ?? 0) == 0 ? '0.0' : (((_bowlerStats[_bowler.text]?['runs'] ?? 0) * 6) / (_bowlerStats[_bowler.text]?['balls'] ?? 1)).toStringAsFixed(1), textAlign: TextAlign.center)),
                 ]),
               ),
             ]),
