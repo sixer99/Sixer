@@ -443,7 +443,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     final chosen=await _pickSquadPlayer(eligible,title:'Change New Batsman',recentIds:recentIds);
     if(chosen==null||!mounted)return;
     final player=eligible.firstWhere((p)=>p['id'].toString()==chosen);
-    setState(()=>{if(_strikerPlayerId==activePlayerId){_strikerPlayerId=chosen;_striker.text=player['player_name'].toString();}else{_nonStrikerPlayerId=chosen;_nonStriker.text=player['player_name'].toString();}_replacementBatterEditableId=chosen;});
+    setState(() { if(_strikerPlayerId==activePlayerId){_strikerPlayerId=chosen;_striker.text=player['player_name'].toString();}else{_nonStrikerPlayerId=chosen;_nonStriker.text=player['player_name'].toString();} _replacementBatterEditableId=chosen; });
     try{await _persistCurrentPlayers();}catch(e){_show('Could not save batsman change: $e');}
   }
 
