@@ -1576,13 +1576,23 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
                 for (final label in ['R', 'B', '4s', '6s']) Expanded(flex: 1, child: Text(label, textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.bold))),
                 const Expanded(flex: 2, child: Text('SR', textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.bold))),
               ]),
-              for (final activeIdAndName in [(_strikerPlayerId, _striker.text), (_nonStrikerPlayerId, _nonStriker.text)]) if (activeIdAndName.$1 != null && activeIdAndName.$2.isNotEmpty) Row(children: [
+              for (final activeIdAndName in [(_strikerPlayerId, _striker.text), (_nonStrikerPlayerId, _nonStriker.text)]) if (activeIdAndName.$1 != null) Row(children: [
                 Expanded(flex: 3, child: Row(children: [
-                  Flexible(child: Text('${activeIdAndName.$2 == _striker.text ? '${activeIdAndName.$2} *' : activeIdAndName.$2}', overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: activeIdAndName.$2 == _striker.text ? FontWeight.bold : FontWeight.normal, color: Colors.black, backgroundColor: activeIdAndName.$2 == _striker.text ? const Color(0xFFDCEEFF) : null))),
-                  if (_replacementBatterEditableId == activeIdAndName.$1) IconButton(padding: EdgeInsets.zero, constraints: const BoxConstraints(minWidth: 22, minHeight: 22), icon: const Icon(Icons.edit, size: 14, color: Color(0xFF087F5B)), onPressed: _busy ? null : () => _changeReplacementBatter(activeIdAndName.$1!)),
+                  if (activeIdAndName.$2.isEmpty)
+                    OutlinedButton(
+                      onPressed: _busy || !_replacementPending || _events.isEmpty ? null : () => _selectReplacementForDismissal(_events.last),
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      child: const Text('Select Batsman', style: TextStyle(fontSize: 12)),
+                    )
+                  else Flexible(child: Text('${activeIdAndName.$2 == _striker.text ? '${activeIdAndName.$2} *' : activeIdAndName.$2}', overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: activeIdAndName.$2 == _striker.text ? FontWeight.bold : FontWeight.normal, color: Colors.black, backgroundColor: activeIdAndName.$2 == _striker.text ? const Color(0xFFDCEEFF) : null))),
+                  if (activeIdAndName.$2.isNotEmpty && _replacementBatterEditableId == activeIdAndName.$1) IconButton(padding: EdgeInsets.zero, constraints: const BoxConstraints(minWidth: 22, minHeight: 22), icon: const Icon(Icons.edit, size: 14, color: Color(0xFF087F5B)), onPressed: _busy ? null : () => _changeReplacementBatter(activeIdAndName.$1!)),
                 ])),
-                for (final key in ['runs', 'balls', 'fours', 'sixes']) Expanded(flex: 1, child: Text((_batterStats[activeIdAndName.$2]?[key] ?? 0).toString(), textAlign: TextAlign.center)),
-                Expanded(flex: 2, child: Text((_batterStats[activeIdAndName.$2]?['balls'] ?? 0) == 0 ? '0.0' : (((_batterStats[activeIdAndName.$2]?['runs'] ?? 0) * 100) / (_batterStats[activeIdAndName.$2]?['balls'] ?? 1)).toStringAsFixed(1), textAlign: TextAlign.center)),
+                for (final key in ['runs', 'balls', 'fours', 'sixes']) Expanded(flex: 1, child: Text((activeIdAndName.$2.isEmpty ? 0 : (_batterStats[activeIdAndName.$2]?[key] ?? 0)).toString(), textAlign: TextAlign.center)),
+                Expanded(flex: 2, child: Text(activeIdAndName.$2.isEmpty || (_batterStats[activeIdAndName.$2]?['balls'] ?? 0) == 0 ? '0.0' : (((_batterStats[activeIdAndName.$2]?['runs'] ?? 0) * 100) / (_batterStats[activeIdAndName.$2]?['balls'] ?? 1)).toStringAsFixed(1), textAlign: TextAlign.center)),
               ]),
               const Divider(),
               Row(children: [
