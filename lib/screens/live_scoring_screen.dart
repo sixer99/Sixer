@@ -1482,7 +1482,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
                 const Expanded(flex: 2, child: Text('SR', textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.bold))),
               ]),
               for (final name in [_striker.text, _nonStriker.text]) if (_batterStats.containsKey(name)) Row(children: [
-                Expanded(flex: 3, child: Text('${name == _striker.text ? '$name *' : name}', overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: name == _striker.text ? FontWeight.bold : FontWeight.normal, color: Colors.black, backgroundColor: name == _striker.text ? Colors.blue : null))),
+                Expanded(flex: 3, child: Text('${name == _striker.text ? '$name *' : name}', overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: name == _striker.text ? FontWeight.bold : FontWeight.normal, color: Colors.black, backgroundColor: name == _striker.text ? const Color(0xFFDCEEFF) : null))),
                 for (final key in ['runs', 'balls', 'fours', 'sixes']) Expanded(flex: 1, child: Text(_batterStats[name]![key].toString(), textAlign: TextAlign.center)),
                 Expanded(flex: 2, child: Text(_batterStats[name]!['balls'] == 0 ? '0.0' : (_batterStats[name]!['runs']! * 100 / _batterStats[name]!['balls']!).toStringAsFixed(1), textAlign: TextAlign.center)),
               ]),
