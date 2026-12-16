@@ -1830,21 +1830,22 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
                                   const Text('Leg Byes', style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold)),
                                 ],
                               ),
-                              const SizedBox(height: 18),
+                              const SizedBox(height: 6),
                               Expanded(
-                                child: Center(
-                                  child: ConstrainedBox(
-                                    constraints: const BoxConstraints(maxWidth: 334),
-                                    child: Wrap(
-                                      alignment: WrapAlignment.center,
-                                      spacing: 10,
-                                      runSpacing: 14,
+                                child: Align(
+                                  alignment: Alignment.topCenter,
+                                  child: SizedBox(
+                                    width: 300,
+                                    child: GridView.count(
+                                      crossAxisCount: 4,
+                                      shrinkWrap: true,
+                                      physics: const NeverScrollableScrollPhysics(),
+                                      mainAxisSpacing: 10,
+                                      crossAxisSpacing: 8,
+                                      childAspectRatio: 1.18,
                                       children: [
                                         for (int n = 1; n <= 8; n++)
-                                          SizedBox(
-                                            width: 76,
-                                            height: 62,
-                                          child: ElevatedButton(
+                                          ElevatedButton(
                                             onPressed: _busy ? null : () async {
                                               setState(() => _showLegByeMenu = false);
                                               await _record(extra: 'leg_bye', extras: n);
@@ -1854,11 +1855,10 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
                                               foregroundColor: Colors.black,
                                               elevation: 4,
                                               shadowColor: Colors.black26,
-                                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                                              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
                                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
                                             ),
                                             child: Text('$n-LB', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
-                                          ),
                                           ),
                                       ],
                                     ),
