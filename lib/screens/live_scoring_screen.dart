@@ -1650,7 +1650,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
                   child: Text(section, style: TextStyle(color: _selectedScoringSection == section ? Colors.black : Colors.grey.shade700, fontWeight: FontWeight.w600)))),
           ],
         ))),
-        Expanded(child: LayoutBuilder(builder: (context, constraints) => FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.topCenter, child: SizedBox(width: constraints.maxWidth, child: Column(children: [
+        Expanded(child: LayoutBuilder(builder: (context, constraints) => SizedBox(width: constraints.maxWidth, child: SingleChildScrollView(child: Column(children: [
         if (_selectedScoringSection == 'Scoring') Column(children: [
           Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Column(children: [
             Text('${_isSuperOver ? 'Super Over' : '$_battingName ($_innings${_innings == 1 ? 'st' : _innings == 2 ? 'nd' : _innings == 3 ? 'rd' : 'th'} Innings)'}', style: const TextStyle(fontWeight: FontWeight.w500)),
