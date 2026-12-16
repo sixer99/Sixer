@@ -1741,20 +1741,28 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
                         final extra = (event['extra_type'] ?? '').toString();
                         final isWicket = event['is_wicket'] == true;
                         final runs = event['batter_runs'] as int? ?? 0;
+                        final extraRuns = event['extra_runs'] as int? ?? 0;
+                        final note = (event['note'] ?? '').toString();
+                        final isNoBallBye = note.startsWith('nb_bye:');
+                        final isNoBallLegBye = note.startsWith('nb_leg_bye:');
+                        final isExtra = extra == 'wide' || extra == 'no_ball' || extra == 'leg_bye' || extra == 'bye';
                         final label = isWicket
                             ? 'W'
                             : extra == 'wide'
-                                ? 'WD'
+                                ? 'WD$extraRuns'
                                 : extra == 'no_ball'
-                                    ? 'NB'
-                                    : extra == 'leg_bye'
-                                        ? 'LB'
-                                        : extra == 'bye'
-                                            ? 'B'
-                                            : runs == 0
-                                                ? '•'
-                                                : '$runs';
-                        final isExtra = extra == 'wide' || extra == 'no_ball' || extra == 'leg_bye' || extra == 'bye';
+                                    ? 'NB${runs + extraRuns}'
+                                    : isNoBallLegBye
+                                        ? 'NB$extraRuns'
+                                        : isNoBallBye
+                                            ? 'NB$extraRuns'
+                                            : extra == 'leg_bye'
+                                                ? 'LB$extraRuns'
+                                                : extra == 'bye'
+                                                    ? 'B$extraRuns'
+                                                    : runs == 0
+                                                        ? '•'
+                                                        : '$runs';
                         final color = isWicket
                             ? const Color(0xFFE53935)
                             : isExtra
@@ -1768,7 +1776,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
                           child: FittedBox(
                             fit: BoxFit.scaleDown,
                             child: Text(label, style: TextStyle(
-                              color: (isWicket || runs >= 4) ? Colors.white : Colors.black,
+                              color: isWicket || (!isExtra && runs >= 4) ? Colors.white : Colors.black,
                               fontWeight: FontWeight.bold, fontSize: 12,
                             )),
                           ),
