@@ -1632,6 +1632,10 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
   }
 
   Widget build(BuildContext context) {
+    final isInningsEnded = _currentInningsCompleted ||
+        _legalBalls >= _effectiveOversLimit * 6 ||
+        _wickets >= _maxWickets ||
+        (_innings == 2 && !_isSuperOver && _targetRuns != null && _total >= _targetRuns!);
     return Scaffold(
       backgroundColor: const Color(0xFFF4F6FA),
       appBar: AppBar(title: const Text('Live Scoring'),
@@ -1805,8 +1809,8 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
             child: Padding(
               padding: const EdgeInsets.all(10),
               child: Column(children: [
-                const SizedBox(height: 4),
-                GridView.count(
+                if (!isInningsEnded) const SizedBox(height: 4),
+                if (!isInningsEnded) GridView.count(
                   crossAxisCount: 5,
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
@@ -1878,8 +1882,8 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
-                Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                if (!isInningsEnded) const SizedBox(height: 12),
+                if (!isInningsEnded) Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
                   if (widget.outPenaltyEnabled)
                     Expanded(child: ElevatedButton(
                       style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFF3F4F6), foregroundColor: const Color(0xFFF59E0B), padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14), shape: const StadiumBorder()),
@@ -1897,7 +1901,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
                       Switch(value: _superBall, onChanged: (v) => setState(() => _superBall = v), activeColor: const Color(0xFFF3F4F6)),
                     ])),
                 ]),
-                if (_currentInningsCompleted || _legalBalls >= _effectiveOversLimit * 6 || _wickets >= _maxWickets || (_innings == 2 && !_isSuperOver && _targetRuns != null && _total >= _targetRuns!))
+                if (isInningsEnded)
                   Padding(
                     padding: const EdgeInsets.only(top: 12, bottom: 2),
                     child: Row(children: [
