@@ -1808,8 +1808,51 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
             child: Padding(
               padding: const EdgeInsets.all(10),
-              child: Column(children: [
-                if (!isInningsEnded) const SizedBox(height: 4),
+              child: isInningsEnded
+                  ? SizedBox(
+                      height: 280,
+                      child: Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 280),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              SizedBox(
+                                width: double.infinity,
+                                height: 52,
+                                child: ElevatedButton(
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: const Color(0xFFF59E0B),
+                                    foregroundColor: Colors.black,
+                                    elevation: 2,
+                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+                                  ),
+                                  onPressed: _busy ? null : _changeInnings,
+                                  child: const Text('End Innings', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                                ),
+                              ),
+                              const SizedBox(height: 18),
+                              SizedBox(
+                                width: double.infinity,
+                                height: 52,
+                                child: ElevatedButton(
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: const Color(0xFFF3F4F6),
+                                    foregroundColor: const Color(0xFF075A9E),
+                                    elevation: 2,
+                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+                                  ),
+                                  onPressed: _busy || _matchEventCount == 0 ? null : _undoLastBall,
+                                  child: const Text('Undo', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    )
+                  : Column(children: [
+                const SizedBox(height: 4),
                 if (!isInningsEnded) GridView.count(
                   crossAxisCount: 5,
                   shrinkWrap: true,
@@ -1901,33 +1944,6 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
                       Switch(value: _superBall, onChanged: (v) => setState(() => _superBall = v), activeColor: const Color(0xFFF3F4F6)),
                     ])),
                 ]),
-                if (isInningsEnded)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 12, bottom: 2),
-                    child: Row(children: [
-                      Expanded(child: ElevatedButton(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFFF59E0B),
-                          foregroundColor: Colors.black,
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                        ),
-                        onPressed: _busy ? null : _changeInnings,
-                        child: const Text('End Innings', style: TextStyle(fontWeight: FontWeight.bold)),
-                      )),
-                      const SizedBox(width: 10),
-                      Expanded(child: ElevatedButton(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFFF3F4F6),
-                          foregroundColor: const Color(0xFF075A9E),
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                        ),
-                        onPressed: _busy || _matchEventCount == 0 ? null : _undoLastBall,
-                        child: const Text('Undo', style: TextStyle(fontWeight: FontWeight.bold)),
-                      )),
-                    ]),
-                  ),
         ]),
             ),
           ),
