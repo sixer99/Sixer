@@ -1950,6 +1950,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
             ]),
           ),
         ),
+        ),
         const SizedBox(height: 8),
       ]))))),
       ]),
