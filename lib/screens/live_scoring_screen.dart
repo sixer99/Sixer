@@ -1754,13 +1754,14 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
                                             : runs == 0
                                                 ? '•'
                                                 : '$runs';
+                        final isExtra = extra == 'wide' || extra == 'no_ball' || extra == 'leg_bye' || extra == 'bye';
                         final color = isWicket
-                            ? Colors.red
-                            : (extra == 'wide' || extra == 'no_ball' || extra == 'leg_bye' || extra == 'bye')
-                                ? Colors.yellow.shade600
+                            ? const Color(0xFFE53935)
+                            : isExtra
+                                ? const Color(0xFFFFF4CC)
                                 : runs >= 4
-                                    ? Colors.blue
-                                    : Colors.grey;
+                                    ? const Color(0xFF075A9E)
+                                    : const Color(0xFFD1D5DB);
                         return CircleAvatar(
                           radius: 17,
                           backgroundColor: color,
@@ -1780,7 +1781,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
                         padding: const EdgeInsets.symmetric(horizontal: 2),
                         child: Container(
                           width: 3, height: 30,
-                          decoration: BoxDecoration(color: const Color(0xFFFF9800), borderRadius: BorderRadius.circular(2)),
+                          decoration: BoxDecoration(color: const Color(0xFFF59E0B), borderRadius: BorderRadius.circular(2)),
                         ),
                       ),
                   ],
