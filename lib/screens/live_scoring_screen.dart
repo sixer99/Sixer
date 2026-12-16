@@ -1803,11 +1803,12 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
           ),
         ),
         if (_selectedScoringSection == 'Scoring')
-          Transform.translate(
-            offset: const Offset(12, 0),
+          SizedBox(
+            width: double.infinity,
             child: Card(
-            color: const Color(0xFF075A9E),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+              margin: EdgeInsets.zero,
+              color: const Color(0xFF075A9E),
+              shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
             child: Padding(
               padding: const EdgeInsets.all(10),
               child: isInningsEnded
@@ -1948,7 +1949,6 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
                 ]),
         ]),
             ),
-          ),
           ),
         ]),
         const SizedBox(height: 8),
