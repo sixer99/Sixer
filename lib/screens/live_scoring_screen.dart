@@ -1851,8 +1851,9 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
                                         for (int n = 1; n <= 8; n++)
                                           ElevatedButton(
                                             onPressed: _busy ? null : () async {
+                                              final extraType = _showByeMenu ? 'bye' : 'leg_bye';
                                               setState(() { _showLegByeMenu = false; _showByeMenu = false; });
-                                              await _record(extra: _showByeMenu ? 'bye' : 'leg_bye', extras: n);
+                                              await _record(extra: extraType, extras: n);
                                             },
                                             style: ElevatedButton.styleFrom(
                                               backgroundColor: const Color(0xFFF3F4F6),
