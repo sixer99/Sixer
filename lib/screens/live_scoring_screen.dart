@@ -1646,7 +1646,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
                   child: Text(section, style: TextStyle(color: _selectedScoringSection == section ? Colors.black : Colors.grey.shade700, fontWeight: FontWeight.w600)))),
           ],
         ))),
-        Expanded(child: ListView(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10), children: [
+        Expanded(child: LayoutBuilder(builder: (context, constraints) => FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.topCenter, child: SizedBox(width: constraints.maxWidth, child: Column(children: [
         if (_selectedScoringSection == 'Scoring') Column(children: [
           Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Column(children: [
             Text('${_isSuperOver ? 'Super Over' : '$_battingName ($_innings${_innings == 1 ? 'st' : _innings == 2 ? 'nd' : _innings == 3 ? 'rd' : 'th'} Innings)'}', style: const TextStyle(fontWeight: FontWeight.w500)),
@@ -1897,7 +1897,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
                       Switch(value: _superBall, onChanged: (v) => setState(() => _superBall = v), activeColor: const Color(0xFFF3F4F6)),
                     ])),
                 ]),
-              ]),
+        ]),
             ),
           ),
         if (_selectedScoringSection == 'Scoring' && (_currentInningsCompleted || _legalBalls >= _effectiveOversLimit * 6 || _wickets >= _maxWickets || (_innings == 2 && !_isSuperOver && _targetRuns != null && _total >= _targetRuns!)))
@@ -1908,8 +1908,8 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
               onPressed: _busy || _matchEventCount == 0 ? null : _undoLastBall, child: const Text('Undo')),
           ])),
         ]),
-        const SizedBox(height: 12),
-      ])),
+        const SizedBox(height: 8),
+      ]))))),
       ]),
     );
   }
