@@ -1947,10 +1947,12 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
                       Switch(value: _superBall, onChanged: (v) => setState(() => _superBall = v), activeColor: const Color(0xFFF3F4F6)),
                     ])),
                 ]),
-            ),
+            ]),
           ),
         ),
+        ),
         const SizedBox(height: 8),
+        ]),
       ]))))),
       ]),
     );
