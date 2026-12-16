@@ -1897,16 +1897,36 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
                       Switch(value: _superBall, onChanged: (v) => setState(() => _superBall = v), activeColor: const Color(0xFFF3F4F6)),
                     ])),
                 ]),
+                if (_currentInningsCompleted || _legalBalls >= _effectiveOversLimit * 6 || _wickets >= _maxWickets || (_innings == 2 && !_isSuperOver && _targetRuns != null && _total >= _targetRuns!))
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12, bottom: 2),
+                    child: Row(children: [
+                      Expanded(child: ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFFF59E0B),
+                          foregroundColor: Colors.black,
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                        ),
+                        onPressed: _busy ? null : _changeInnings,
+                        child: const Text('End Innings', style: TextStyle(fontWeight: FontWeight.bold)),
+                      )),
+                      const SizedBox(width: 10),
+                      Expanded(child: ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFFF3F4F6),
+                          foregroundColor: const Color(0xFF075A9E),
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                        ),
+                        onPressed: _busy || _matchEventCount == 0 ? null : _undoLastBall,
+                        child: const Text('Undo', style: TextStyle(fontWeight: FontWeight.bold)),
+                      )),
+                    ]),
+                  ),
         ]),
             ),
           ),
-        if (_selectedScoringSection == 'Scoring' && (_currentInningsCompleted || _legalBalls >= _effectiveOversLimit * 6 || _wickets >= _maxWickets || (_innings == 2 && !_isSuperOver && _targetRuns != null && _total >= _targetRuns!)))
-          Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-            ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFFF9800), foregroundColor: Colors.black),
-              onPressed: _busy ? null : _changeInnings, child: const Text('End Innings')),
-            ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: Colors.orange.shade200, foregroundColor: Colors.black),
-              onPressed: _busy || _matchEventCount == 0 ? null : _undoLastBall, child: const Text('Undo')),
-          ])),
         ]),
         const SizedBox(height: 8),
       ]))))),
