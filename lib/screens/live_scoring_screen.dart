@@ -1803,7 +1803,9 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
           ),
         ),
         if (_selectedScoringSection == 'Scoring')
-          Card(
+          Transform.translate(
+            offset: const Offset(12, 0),
+            child: Card(
             color: const Color(0xFF075A9E),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
             child: Padding(
@@ -1946,6 +1948,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
                 ]),
         ]),
             ),
+          ),
           ),
         ]),
         const SizedBox(height: 8),
