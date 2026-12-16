@@ -1833,15 +1833,17 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
                               const SizedBox(height: 18),
                               Expanded(
                                 child: Center(
-                                  child: Wrap(
-                                    alignment: WrapAlignment.center,
-                                    spacing: 12,
-                                    runSpacing: 14,
-                                    children: [
-                                      for (int n = 1; n <= 8; n++)
-                                        SizedBox(
-                                          width: 88,
-                                          height: 62,
+                                  child: ConstrainedBox(
+                                    constraints: const BoxConstraints(maxWidth: 334),
+                                    child: Wrap(
+                                      alignment: WrapAlignment.center,
+                                      spacing: 10,
+                                      runSpacing: 14,
+                                      children: [
+                                        for (int n = 1; n <= 8; n++)
+                                          SizedBox(
+                                            width: 76,
+                                            height: 62,
                                           child: ElevatedButton(
                                             onPressed: _busy ? null : () async {
                                               setState(() => _showLegByeMenu = false);
@@ -1857,8 +1859,9 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
                                             ),
                                             child: Text('$n-LB', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
                                           ),
-                                        ),
-                                    ],
+                                          ),
+                                      ],
+                                    ),
                                   ),
                                 ),
                               ),
