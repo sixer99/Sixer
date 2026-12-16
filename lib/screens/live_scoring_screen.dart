@@ -77,6 +77,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
   int _ballStripPage = 0;
   final ScrollController _ballStripScrollController = ScrollController();
   bool _busy = false;
+  bool _showLegByeMenu = false;
 
   void _scrollBallStripToLatest() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -1009,48 +1010,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
 
   Future<void> _selectByeRuns(String type) async {
     if (type == 'leg_bye') {
-      final amount = await showDialog<int>(
-        context: context,
-        builder: (dialogContext) => Dialog(
-          backgroundColor: const Color(0xFF075A9E),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(18, 16, 18, 22),
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Row(children: [
-                IconButton(
-                  tooltip: 'Close',
-                  onPressed: () => Navigator.pop(dialogContext),
-                  icon: const Icon(Icons.close, color: Colors.white, size: 27),
-                ),
-                const SizedBox(width: 8),
-                const Text('Leg Byes', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 22)),
-              ]),
-              const SizedBox(height: 28),
-              Wrap(alignment: WrapAlignment.spaceEvenly, spacing: 12, runSpacing: 24,
-                children: [
-                  for (int n = 1; n <= 8; n++)
-                    SizedBox(width: 66, height: 66, child: ElevatedButton(
-                      onPressed: () => Navigator.pop(dialogContext, n),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFFF3F4F6),
-                        foregroundColor: Colors.black,
-                        elevation: 1,
-                        padding: EdgeInsets.zero,
-                        shape: const CircleBorder(),
-                      ),
-                      child: Text('$n-LB', textAlign: TextAlign.center,
-                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                    )),
-                ],
-              ),
-              const SizedBox(height: 28),
-            ]),
-          ),
-        ),
-      );
-      if (amount == null || !mounted) return;
-      await _record(extra: type, extras: amount);
+      setState(() => _showLegByeMenu = true);
       return;
     }
     final amount = await showDialog<int>(
@@ -1854,7 +1814,58 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
                         ),
                       ),
                     )
-                  : Column(children: [
+                  : _showLegByeMenu
+                      ? SizedBox(
+                          height: 280,
+                          child: Column(
+                            children: [
+                              Row(
+                                children: [
+                                  IconButton(
+                                    tooltip: 'Close Leg Byes',
+                                    onPressed: () => setState(() => _showLegByeMenu = false),
+                                    icon: const Icon(Icons.close, color: Colors.white, size: 28),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  const Text('Leg Byes', style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold)),
+                                ],
+                              ),
+                              const SizedBox(height: 18),
+                              Expanded(
+                                child: Center(
+                                  child: Wrap(
+                                    alignment: WrapAlignment.center,
+                                    spacing: 12,
+                                    runSpacing: 14,
+                                    children: [
+                                      for (int n = 1; n <= 8; n++)
+                                        SizedBox(
+                                          width: 88,
+                                          height: 62,
+                                          child: ElevatedButton(
+                                            onPressed: _busy ? null : () async {
+                                              setState(() => _showLegByeMenu = false);
+                                              await _record(extra: 'leg_bye', extras: n);
+                                            },
+                                            style: ElevatedButton.styleFrom(
+                                              backgroundColor: const Color(0xFFF3F4F6),
+                                              foregroundColor: Colors.black,
+                                              elevation: 4,
+                                              shadowColor: Colors.black26,
+                                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+                                            ),
+                                            child: Text('$n-LB', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        )
+                      : Column(children: [
                 const SizedBox(height: 4),
                 if (!isInningsEnded) GridView.count(
                   crossAxisCount: 5,
