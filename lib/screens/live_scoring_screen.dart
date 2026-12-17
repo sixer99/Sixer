@@ -83,6 +83,10 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
   bool _showNoBallMenu = false;
   bool _showOutMenu = false;
   bool _showMoreOutMenu = false;
+  String? _outSubmenuLabel;
+  String? _outDismissedBatterId;
+  String? _outFielderId;
+  bool _outWideDelivery = false;
   int _noBallScoreRuns = 1;
   int _noBallLegByeRuns = 1;
   int _noBallByeRuns = 1;
@@ -1295,49 +1299,100 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
 
 
   Future<void> _handleOutOption(String label) async {
-    setState(() { _showOutMenu = false; _showMoreOutMenu = false; });
-    if (label == 'Retired Hurt') { await _retiredHurt(); return; }
-    final dismissal = switch (label.replaceAll('\n', ' ').trim()) {
-      'Bowled' => 'bowled',
-      'Caught' => 'caught',
-      'Run Out' => 'run_out',
-      'Stump' => 'stumped',
-      'Hit Wicket' => 'hit_wicket',
-      'LBW' => 'lbw',
-      'Obstructing the Field' => 'obstructing_field',
-      'Mankad' => 'mankad',
-      'Retired' => 'retired',
-      'Over the Fence' => 'over_the_fence',
+    final clean = label.replaceAll('\n', ' ').trim();
+    if (clean == 'Run Out') {
+      setState(() { _showOutMenu = false; _showMoreOutMenu = false; _outSubmenuLabel = null; });
+      final details = await _runOutForm();
+      if (details == null || !mounted) return;
+      await _record(
+        runs: details['runs'] as int? ?? 0,
+        extra: details['extra']?.toString() ?? 'none',
+        extras: details['extras'] as int? ?? 0,
+        wicket: true, wicketType: 'run_out', superBallDelivery: false,
+        dismissedBatterId: details['dismissedBatterId']?.toString(),
+        dismissedBatterName: details['dismissedBatterName']?.toString(),
+        fielderPlayerId: details['fielderPlayerId']?.toString(),
+        fielderName: details['fielderName']?.toString(),
+        fielder2PlayerId: details['fielder2PlayerId']?.toString(),
+        fielder2Name: details['fielder2Name']?.toString(),
+        note: details['note']?.toString(),
+        countsAsLegalBall: details['countsAsLegalBall'] as bool?,
+        allowAfterInningsLimit: true,
+      );
+      if (_events.isNotEmpty && _events.last['is_wicket'] == true && _wickets < _maxWickets) await _selectReplacementForDismissal(_events.last);
+      return;
+    }
+    final dismissal = switch (clean) {
+      'Bowled' => 'bowled', 'Caught' => 'caught', 'Stump' => 'stumped',
+      'Hit Wicket' => 'hit_wicket', 'LBW' => 'lbw',
+      'Obstructing the Field' => 'obstructing_field', 'Mankad' => 'mankad',
+      'Retired' => 'retired', 'Over the Fence' => 'over_the_fence',
       'One Hand One Bounce' => 'one_hand_one_bounce',
-      'Hit the Ball Twice' => 'hit_ball_twice',
-      'Time Out' => 'timed_out',
+      'Hit the Ball Twice' => 'hit_ball_twice', 'Time Out' => 'timed_out',
+      'Retired Hurt' => 'retired_hurt', _ => null,
+    };
+    if (dismissal == null) return;
+    final batting = _teamABatting ? _teamASquad : _teamBSquad;
+    final fielding = _teamABatting ? _teamBSquad : _teamASquad;
+    if (dismissal == 'retired_hurt') {
+      setState(() {
+        _showOutMenu = true; _outSubmenuLabel = clean;
+        _outDismissedBatterId = _strikerPlayerId;
+        _outFielderId = null; _outWideDelivery = false;
+      });
+      return;
+    }
+    setState(() {
+      _showOutMenu = true; _showMoreOutMenu = false; _outSubmenuLabel = clean;
+      _outDismissedBatterId = _strikerPlayerId;
+      _outFielderId = fielding.isEmpty ? null : fielding.first['id'].toString();
+      _outWideDelivery = false;
+    });
+  }
+
+  Future<void> _confirmOutSubmenu() async {
+    final label = _outSubmenuLabel;
+    if (label == null || _outDismissedBatterId == null || _busy) return;
+    final clean = label.replaceAll('\n', ' ').trim();
+    final dismissal = switch (clean) {
+      'Bowled' => 'bowled', 'Caught' => 'caught', 'Stump' => 'stumped',
+      'Hit Wicket' => 'hit_wicket', 'LBW' => 'lbw',
+      'Obstructing the Field' => 'obstructing_field', 'Mankad' => 'mankad',
+      'Retired' => 'retired', 'Over the Fence' => 'over_the_fence',
+      'One Hand One Bounce' => 'one_hand_one_bounce',
+      'Hit the Ball Twice' => 'hit_ball_twice', 'Time Out' => 'timed_out',
       _ => null,
     };
-    if (dismissal == null || !mounted) return;
-    final details = await _collectDismissalDetails(dismissal);
-    if (details == null || !mounted) return;
-    await _record(
-      runs: details['runs'] as int? ?? 0,
-      extra: details['extra']?.toString() ?? 'none',
-      extras: details['extras'] as int? ?? 0,
-      wicket: true,
-      wicketType: dismissal,
-      superBallDelivery: false,
-      dismissedBatterId: details['dismissedBatterId']?.toString(),
-      dismissedBatterName: details['dismissedBatterName']?.toString(),
-      fielderPlayerId: details['fielderPlayerId']?.toString(),
-      fielderName: details['fielderName']?.toString(),
-      fielder2PlayerId: details['fielder2PlayerId']?.toString(),
-      fielder2Name: details['fielder2Name']?.toString(),
-      wicketkeeperPlayerId: details['wicketkeeperPlayerId']?.toString(),
-      wicketkeeperName: details['wicketkeeperName']?.toString(),
-      note: details['note']?.toString(),
-      countsAsLegalBall: details['countsAsLegalBall'] as bool?,
-      allowAfterInningsLimit: true,
-    );
-    if (_events.isNotEmpty && _events.last['is_wicket'] == true && _wickets < _maxWickets) {
-      await _selectReplacementForDismissal(_events.last);
+    final batting = _teamABatting ? _teamASquad : _teamBSquad;
+    final fielding = _teamABatting ? _teamBSquad : _teamASquad;
+    final batter = batting.firstWhere((p) => p['id'].toString() == _outDismissedBatterId);
+    if (clean == 'Retired Hurt') {
+      setState(() { _outSubmenuLabel = null; _showOutMenu = false; _showMoreOutMenu = false; });
+      await _record(wicket: false, superBallDelivery: false, countsAsLegalBall: false,
+        note: 'retired_hurt_batter', dismissedBatterId: _outDismissedBatterId,
+        dismissedBatterName: batter['player_name'].toString(), allowAfterInningsLimit: true);
+      if (_events.isNotEmpty && _events.last['note'] == 'retired_hurt_batter') {
+        setState(() => _replacementPending = true);
+        await _selectReplacementForDismissal(_events.last);
+      }
+      return;
     }
+    if (dismissal == null) return;
+    final fielder = _outFielderId == null ? null : fielding.firstWhere((p) => p['id'].toString() == _outFielderId);
+    final needsFielder = dismissal == 'caught' || dismissal == 'one_hand_one_bounce' || dismissal == 'stumped';
+    if (needsFielder && fielder == null) { _show('Select a fielder / wicketkeeper first.'); return; }
+    final isWide = _outWideDelivery && (dismissal == 'stumped' || dismissal == 'hit_wicket');
+    setState(() { _outSubmenuLabel = null; _showOutMenu = false; _showMoreOutMenu = false; });
+    await _record(wicket: true, wicketType: dismissal, superBallDelivery: false,
+      dismissedBatterId: _outDismissedBatterId, dismissedBatterName: batter['player_name'].toString(),
+      fielderPlayerId: (dismissal == 'caught' || dismissal == 'one_hand_one_bounce') ? _outFielderId : null,
+      fielderName: (dismissal == 'caught' || dismissal == 'one_hand_one_bounce') ? fielder == null ? null : fielder['player_name']?.toString() : null,
+      wicketkeeperPlayerId: dismissal == 'stumped' ? _outFielderId : null,
+      wicketkeeperName: dismissal == 'stumped' ? (fielder == null ? null : fielder['player_name']?.toString()) : null,
+      extra: isWide ? 'wide' : 'none', extras: isWide ? 1 : 0,
+      countsAsLegalBall: dismissal == 'mankad' || dismissal == 'retired' ? false : !isWide,
+      allowAfterInningsLimit: true);
+    if (_events.isNotEmpty && _events.last['is_wicket'] == true && _wickets < _maxWickets) await _selectReplacementForDismissal(_events.last);
   }
 
   Widget _outOptionButton(String label, {bool green = false}) {
@@ -1363,6 +1418,59 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
   }
 
   Widget _buildOutMenu({required bool more}) {
+    final label = _outSubmenuLabel;
+    if (label != null) {
+      final clean = label.replaceAll('\n', ' ').trim();
+      final batting = _teamABatting ? _teamASquad : _teamBSquad;
+      final fielding = _teamABatting ? _teamBSquad : _teamASquad;
+      final needsFielder = clean == 'Caught' || clean == 'Stump' || clean == 'One Hand One Bounce';
+      final wideAllowed = clean == 'Stump' || clean == 'Hit Wicket';
+      return Container(
+        height: 280, width: double.infinity, padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+        decoration: BoxDecoration(color: const Color(0xFF075A9E), borderRadius: BorderRadius.circular(18)),
+        child: Column(children: [
+          Row(children: [
+            IconButton(onPressed: () => setState(() => _outSubmenuLabel = null), icon: const Icon(Icons.arrow_back, color: Colors.white)),
+            Expanded(child: Text(clean, style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.bold))),
+          ]),
+          const Align(alignment: Alignment.centerLeft, child: Text('Dismissed Batsman', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold))),
+          const SizedBox(height: 4),
+          Row(children: [
+            for (final p in batting.where((p) => p['id'].toString() == _strikerPlayerId || p['id'].toString() == _nonStrikerPlayerId))
+              Expanded(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: ElevatedButton(
+                onPressed: () => setState(() => _outDismissedBatterId = p['id'].toString()),
+                style: ElevatedButton.styleFrom(backgroundColor: _outDismissedBatterId == p['id'].toString() ? const Color(0xFFF59E0B) : const Color(0xFFF3F4F6), foregroundColor: Colors.black),
+                child: Text(p['player_name'].toString(), maxLines: 1, overflow: TextOverflow.ellipsis),
+              ))),
+          ]),
+          if (needsFielder) ...[
+            const SizedBox(height: 8),
+            const Align(alignment: Alignment.centerLeft, child: Text('Select Fielder / Wicketkeeper', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold))),
+            DropdownButtonFormField<String>(
+              value: fielding.any((p) => p['id'].toString() == _outFielderId) ? _outFielderId : null,
+              dropdownColor: Colors.white, decoration: const InputDecoration(filled: true, fillColor: Colors.white, contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 4)),
+              items: fielding.map((p) => DropdownMenuItem(value: p['id'].toString(), child: Text(p['player_name'].toString()))).toList(),
+              onChanged: (v) => setState(() => _outFielderId = v),
+            ),
+          ],
+          if (wideAllowed) SwitchListTile(
+            dense: true, contentPadding: EdgeInsets.zero, title: const Text('Wide delivery', style: TextStyle(color: Colors.white)),
+            subtitle: const Text('Adds 1 wide extra; not a legal ball', style: TextStyle(color: Colors.white70)),
+            value: _outWideDelivery, onChanged: (v) => setState(() => _outWideDelivery = v),
+          ),
+          const Spacer(),
+          Row(children: [
+            Expanded(child: OutlinedButton(onPressed: () => setState(() { _outSubmenuLabel = null; }), child: const Text('Back'))),
+            const SizedBox(width: 10),
+            Expanded(child: ElevatedButton(
+              onPressed: _busy ? null : _confirmOutSubmenu,
+              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFF59E0B), foregroundColor: Colors.white),
+              child: Text(clean == 'Retired Hurt' ? 'Confirm Retired Hurt' : 'Confirm OUT'),
+            )),
+          ]),
+        ]),
+      );
+    }
     const mainOptions = [
       'Bowled', 'Caught', 'Run Out', 'Stump',
       'Hit Wicket', 'LBW', 'Obstructing\nthe Field', 'Retired Hurt',
@@ -1373,75 +1481,31 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     ];
     final options = more ? moreOptions : mainOptions;
     return Container(
-      height: 280,
-      width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(10, 4, 10, 8),
-      decoration: BoxDecoration(
-        color: const Color(0xFF075A9E),
-        borderRadius: BorderRadius.circular(18),
-      ),
-      child: Column(
-        children: [
-          Row(children: [
-            IconButton(
-              tooltip: 'Close Out menu',
-              onPressed: () => setState(() { _showOutMenu = false; _showMoreOutMenu = false; }),
-              icon: const Icon(Icons.close, color: Colors.white, size: 26),
-            ),
-            Container(width: 1, height: 28, color: Colors.white54),
-            const SizedBox(width: 12),
-            Expanded(child: Text(
-              more ? 'More (Out Options)' : 'Out (Wicket)',
-              style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold),
-            )),
-          ]),
-          const SizedBox(height: 5),
-          Expanded(
-            child: GridView.count(
-              crossAxisCount: more ? 3 : 4,
-              physics: const NeverScrollableScrollPhysics(),
-              padding: EdgeInsets.zero,
-              mainAxisSpacing: 7,
-              crossAxisSpacing: 7,
-              childAspectRatio: more ? 2.15 : 1.65,
-              children: [
-                for (final option in options)
-                  _outOptionButton(option, green: !more && option == 'Retired Hurt'),
-              ],
-            ),
-          ),
-          if (more)
-            SizedBox(
-              height: 38,
-              child: OutlinedButton.icon(
-                onPressed: () => setState(() => _showMoreOutMenu = false),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: Colors.white,
-                  side: const BorderSide(color: Colors.white, width: 1.5),
-                  shape: const StadiumBorder(),
-                  padding: const EdgeInsets.symmetric(horizontal: 28),
-                ),
-                icon: const Icon(Icons.arrow_back, size: 19),
-                label: const Text('Back', style: TextStyle(fontWeight: FontWeight.bold)),
-              ),
-            )
-          else
-            SizedBox(
-              height: 42,
-              width: 150,
-              child: ElevatedButton(
-                onPressed: () => setState(() => _showMoreOutMenu = true),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFFF59E0B),
-                  foregroundColor: Colors.white,
-                  elevation: 2,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-                ),
-                child: const Text('More', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
-              ),
-            ),
-        ],
-      ),
+      height: 280, width: double.infinity, padding: const EdgeInsets.fromLTRB(10, 4, 10, 8),
+      decoration: BoxDecoration(color: const Color(0xFF075A9E), borderRadius: BorderRadius.circular(18)),
+      child: Column(children: [
+        Row(children: [
+          IconButton(tooltip: 'Close Out menu', onPressed: () => setState(() { _showOutMenu = false; _showMoreOutMenu = false; _outSubmenuLabel = null; }),
+            icon: const Icon(Icons.close, color: Colors.white, size: 26)),
+          Container(width: 1, height: 28, color: Colors.white54), const SizedBox(width: 12),
+          Expanded(child: Text(more ? 'More (Out Options)' : 'Out (Wicket)', style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold))),
+        ]),
+        const SizedBox(height: 5),
+        Expanded(child: GridView.count(
+          crossAxisCount: more ? 3 : 4, physics: const NeverScrollableScrollPhysics(), padding: EdgeInsets.zero,
+          mainAxisSpacing: 7, crossAxisSpacing: 7, childAspectRatio: more ? 2.15 : 1.65,
+          children: [for (final option in options) _outOptionButton(option, green: !more && option == 'Retired Hurt')],
+        )),
+        if (more) SizedBox(height: 38, child: OutlinedButton.icon(
+          onPressed: () => setState(() => _showMoreOutMenu = false),
+          style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white, width: 1.5), shape: const StadiumBorder(), padding: const EdgeInsets.symmetric(horizontal: 28)),
+          icon: const Icon(Icons.arrow_back, size: 19), label: const Text('Back', style: TextStyle(fontWeight: FontWeight.bold)),
+        )) else SizedBox(height: 42, width: 150, child: ElevatedButton(
+          onPressed: () => setState(() => _showMoreOutMenu = true),
+          style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFF59E0B), foregroundColor: Colors.white, elevation: 2, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18))),
+          child: const Text('More', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+        )),
+      ]),
     );
   }
 
