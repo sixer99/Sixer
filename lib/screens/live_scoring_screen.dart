@@ -81,6 +81,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
   bool _showByeMenu = false;
   bool _showWideMenu = false;
   bool _showRunsWithBallMenu = false;
+  bool _showRunsWithoutBallMenu = false;
   bool _runsWithBallAdd = true;
 
   void _scrollBallStripToLatest() {
@@ -122,7 +123,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
       if (_events[i]['is_wicket'] == true) { start = i + 1; break; }
     }
     final partnershipEvents = _events.skip(start);
-    final runs = partnershipEvents.fold<int>(0, (sum, e) =>
+    final runs = partnershipEvents.where((e) => !((e['note'] ?? '').toString().startsWith('manual_no_ball_'))).fold<int>(0, (sum, e) =>
       sum + (e['batter_runs'] as int? ?? 0) + (e['extra_runs'] as int? ?? 0) - (e['penalty_runs'] as int? ?? 0));
     final balls = partnershipEvents.where((e) => e['counts_as_legal_ball'] == true).length;
     return '$runs($balls)';
@@ -136,8 +137,8 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
       final note = (event['note'] ?? '').toString();
       if (note == 'boundary_4') row['fours'] = row['fours']! + 1;
       if (note == 'boundary_6') row['sixes'] = row['sixes']! + 1;
-      row['runs'] = row['runs']! + (event['batter_runs'] as int? ?? 0);
-      if (event['extra_type'] != 'wide' && event['wicket_type'] != 'retired' && !note.startsWith('nb_bye:') && !note.startsWith('nb_leg_bye:')) row['balls'] = row['balls']! + 1;
+      if (!note.startsWith('manual_no_ball_')) row['runs'] = row['runs']! + (event['batter_runs'] as int? ?? 0);
+      if (!note.startsWith('manual_no_ball_') && event['extra_type'] != 'wide' && event['wicket_type'] != 'retired' && !note.startsWith('nb_bye:') && !note.startsWith('nb_leg_bye:')) row['balls'] = row['balls']! + 1;
     }
     return stats;
   }
@@ -148,15 +149,15 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
       final name = (event['bowler_name'] ?? 'Unknown bowler').toString();
       final row = stats.putIfAbsent(name, () => {'runs': 0, 'balls': 0, 'wickets': 0});
       final type = event['extra_type']?.toString() ?? 'none';
-      var conceded = event['batter_runs'] as int? ?? 0;
       final note = (event['note'] ?? '').toString();
+      var conceded = note.startsWith('manual_no_ball_') ? 0 : (event['batter_runs'] as int? ?? 0);
       if (note.startsWith('nb_bye:') || note.startsWith('nb_leg_bye:')) {
         conceded += 1;
       } else if (!['bye', 'leg_bye'].contains(type)) {
         conceded += event['extra_runs'] as int? ?? 0;
       }
       row['runs'] = row['runs']! + conceded;
-      if (event['counts_as_legal_ball'] == true) row['balls'] = row['balls']! + 1;
+      if (!note.startsWith('manual_no_ball_') && event['counts_as_legal_ball'] == true) row['balls'] = row['balls']! + 1;
       // Bowler is credited only for bowled, caught, LBW, stumped, and hit-wicket dismissals.
       const creditedWicketTypes = {'bowled', 'caught', 'lbw', 'stumped', 'hit_wicket'};
       if (event['is_wicket'] == true && creditedWicketTypes.contains(event['wicket_type'])) {
@@ -174,7 +175,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     _nonStriker.text=(last['non_striker_name']??'').toString();_nonStrikerPlayerId=last['non_striker_player_id']?.toString();
     _bowler.text=(last['bowler_name']??'').toString();_bowlerPlayerId=last['bowler_player_id']?.toString();
     final note=(last['note']??'').toString(),wicketType=(last['wicket_type']??'').toString();
-    final nonDelivery=['manual_add_runs','manual_penalty','retired_hurt_batter','retired_hurt_bowler'].contains(note)||note.startsWith('manual_ball_')||wicketType=='retired';
+    final nonDelivery=['manual_add_runs','manual_penalty','retired_hurt_batter','retired_hurt_bowler'].contains(note)||note.startsWith('manual_ball_')||note.startsWith('manual_no_ball_')||wicketType=='retired';
     if(!nonDelivery){
       final isSuperBall=last['is_super_ball']==true;
       final batterRuns=last['batter_runs'] as int? ?? 0,extraRuns=last['extra_runs'] as int? ?? 0;
@@ -616,7 +617,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
       if (mounted && wicket && _wickets < _maxWickets) setState(() => _replacementPending = true);
       final isLegalDelivery = countsAsLegalBall ?? !['wide', 'no_ball'].contains(extra);
       // Score multipliers affect the team total, not physical strike rotation. Wide/No-ball base extras are not completed runs.
-      final isManualAdjustment = note=='manual_add_runs' || note=='manual_penalty' || (note?.startsWith('manual_ball_') ?? false) || (note?.startsWith('retired_hurt_') ?? false);
+      final isManualAdjustment = note=='manual_add_runs' || note=='manual_penalty' || (note?.startsWith('manual_ball_') ?? false) || (note?.startsWith('manual_no_ball_') ?? false) || (note?.startsWith('retired_hurt_') ?? false);
       final physicalExtras = (extra=='wide' || extra=='no_ball') ? (extras>0?extras-1:0) : extras;
       final physicalRuns = isManualAdjustment ? 0 : runs + physicalExtras;
       final legalBallCount = data.where((event) => event['counts_as_legal_ball'] == true).length;
@@ -1241,6 +1242,30 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     }
   }
 
+  void _openRunsWithoutBallMenu() {
+    setState(() {
+      _showRunsWithoutBallMenu = true;
+      _runsWithBallAdd = true;
+      _showRunsWithBallMenu = false;
+      _showLegByeMenu = false;
+      _showByeMenu = false;
+      _showWideMenu = false;
+    });
+  }
+
+  Future<void> _recordRunsWithoutBall(int amount) async {
+    final add = _runsWithBallAdd;
+    setState(() => _showRunsWithoutBallMenu = false);
+    await _record(
+      runs: add ? amount : 0,
+      penalty: add ? 0 : amount,
+      extra: 'none',
+      superBallDelivery: false,
+      countsAsLegalBall: false,
+      note: add ? 'manual_no_ball_add:$amount' : 'manual_no_ball_minus:$amount',
+    );
+  }
+
   Future<int?> _pickRuns(String title, String prompt, int min, int max) {
     return showDialog<int>(
       context: context,
@@ -1562,13 +1587,14 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     for(final e in events){
       final name=(e['striker_name']??'Batter').toString(),bowler=(e['bowler_name']??'Bowler').toString();
       final runs=e['batter_runs'] as int? ?? 0,ex=e['extra_runs'] as int? ?? 0,type=(e['extra_type']??'none').toString(),note=(e['note']??'').toString();
-      final b=batters.putIfAbsent(name,()=>{'r':0,'b':0,'4':0,'6':0});b['r']=b['r']!+runs;
-      if(e['counts_as_legal_ball']==true){b['b']=b['b']!+1;balls++;}
+      final noBallAdjustment=note.startsWith('manual_no_ball_');
+      final b=batters.putIfAbsent(name,()=>{'r':0,'b':0,'4':0,'6':0});if(!noBallAdjustment)b['r']=b['r']!+runs;
+      if(!noBallAdjustment&&e['counts_as_legal_ball']==true){b['b']=b['b']!+1;balls++;}
       if(note=='boundary_4')b['4']=b['4']!+1;if(note=='boundary_6')b['6']=b['6']!+1;
       total+=runs+ex-(e['penalty_runs'] as int? ?? 0);extras+=ex;
       final bw=bowlers.putIfAbsent(bowler,()=>{'r':0,'b':0,'w':0});
-      var conceded=runs;if(note.startsWith('nb_bye:')||note.startsWith('nb_leg_bye:'))conceded++;else if(type!='bye'&&type!='leg_bye')conceded+=ex;
-      bw['r']=bw['r']!+conceded;if(e['counts_as_legal_ball']==true)bw['b']=bw['b']!+1;
+      var conceded=noBallAdjustment?0:runs;if(note.startsWith('nb_bye:')||note.startsWith('nb_leg_bye:'))conceded++;else if(type!='bye'&&type!='leg_bye')conceded+=ex;
+      bw['r']=bw['r']!+conceded;if(!noBallAdjustment&&e['counts_as_legal_ball']==true)bw['b']=bw['b']!+1;
       if(e['is_wicket']==true){wickets++;final out=(e['dismissed_batter_name']??name).toString();dismissals[out]=(e['wicket_type']??'out').toString().replaceAll('_',' ');falls.add(wickets.toString()+' '+out+' '+total.toString()+' ('+((e['over_number'] as int? ?? 0)+1).toString()+'.'+(e['ball_number']??0).toString()+')');if({'bowled','caught','lbw','stumped','hit_wicket'}.contains(e['wicket_type']))bw['w']=bw['w']!+1;}
     }
     Widget cell(String v,{bool bold=false,double width=35})=>SizedBox(width:width,child:Text(v,textAlign:TextAlign.center,style:TextStyle(fontWeight:bold?FontWeight.bold:FontWeight.normal)));
@@ -1699,6 +1725,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
               child: Row(
                 children: [
                   for (var index = 0; index < _events.length; index++) ...[
+                    if (!((_events[index]['note'] ?? '').toString().startsWith('manual_no_ball_'))) ...[
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 2),
                       child: Builder(builder: (context) {
@@ -1763,6 +1790,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
                           decoration: BoxDecoration(color: const Color(0xFFF59E0B), borderRadius: BorderRadius.circular(2)),
                         ),
                       ),
+                    ],
                   ],
                 ],
               ),
@@ -1821,8 +1849,8 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
                         ),
                       ),
                     )
-                  : (_showRunsWithBallMenu || _showLegByeMenu || _showByeMenu || _showWideMenu)
-                      ? (_showRunsWithBallMenu
+                  : (_showRunsWithBallMenu || _showRunsWithoutBallMenu || _showLegByeMenu || _showByeMenu || _showWideMenu)
+                      ? ((_showRunsWithBallMenu || _showRunsWithoutBallMenu)
                           ? SizedBox(
                               height: 280,
                               child: Column(
@@ -1832,11 +1860,11 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
                                     child: Row(children: [
                                       IconButton(
                                         tooltip: 'Close Runs With Ball',
-                                        onPressed: () => setState(() => _showRunsWithBallMenu = false),
+                                        onPressed: () => setState(() { _showRunsWithBallMenu = false; _showRunsWithoutBallMenu = false; }),
                                         icon: const Icon(Icons.close, color: Colors.white, size: 28),
                                       ),
                                       const SizedBox(width: 8),
-                                      const Expanded(child: Text('Extra Runs With Ball Count',
+                                      Expanded(child: Text(_showRunsWithoutBallMenu ? 'Extra Runs Without Ball Count' : 'Extra Runs With Ball Count',
                                         maxLines: 1, overflow: TextOverflow.ellipsis,
                                         style: TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.bold))),
                                     ]),
@@ -1868,7 +1896,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
                                     mainAxisSpacing: 6, crossAxisSpacing: 8, childAspectRatio: 1,
                                     children: [for (int n = 1; n <= 9; n++)
                                       ElevatedButton(
-                                        onPressed: _busy ? null : () => _recordRunsWithBall(n),
+                                        onPressed: _busy ? null : () => _showRunsWithoutBallMenu ? _recordRunsWithoutBall(n) : _recordRunsWithBall(n),
                                         style: ElevatedButton.styleFrom(
                                           backgroundColor: const Color(0xFFF3F4F6), foregroundColor: Colors.black,
                                           elevation: 3, padding: EdgeInsets.zero, shape: const CircleBorder()),
@@ -2012,10 +2040,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
                         final amount = await showDialog<int>(context: context, builder: (context) => AlertDialog(
                           title: const Text('Manual total runs'),
                           content: const Text('Select 4, 5, 6 or 7 runs. This does not count as a boundary.'),
-                          actions: [for (final n in [4, 5, 6, 7]) TextButton(onPressed: () => Navigator.pop(context, n), child: Text('$n'))],
-                        ));
-                        if (amount != null && mounted) await _manualRuns(amount);
-                      },
+                          actions: [for (final n in [4, 5, 6, 7]) TextButton(onPressed: _busy ? null : _openRunsWithoutBallMenu
                       child: const FittedBox(fit: BoxFit.scaleDown, child: Text('RUNS\nWithout\nBalls', textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11))),
                     ),
                     ElevatedButton(
