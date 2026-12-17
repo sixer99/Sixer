@@ -1822,61 +1822,61 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
                       ),
                     )
                   : (_showRunsWithBallMenu || _showLegByeMenu || _showByeMenu || _showWideMenu)
-                      ? SizedBox(
-                          height: 280,
-                          child: _showRunsWithBallMenu
-                              ? Column(
-                                  children: [
-                                    Row(children: [
-                                      IconButton(
-                                        tooltip: 'Close Runs With Ball',
-                                        onPressed: () => setState(() => _showRunsWithBallMenu = false),
-                                        icon: const Icon(Icons.close, color: Colors.white, size: 28),
-                                      ),
-                                      const Spacer(),
-                                    ]),
-                                    const Text('Extra Runs With Ball Count',
-                                      textAlign: TextAlign.center,
-                                      style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold)),
-                                    const SizedBox(height: 10),
-                                    Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                                      SizedBox(width: 132, height: 42, child: ElevatedButton(
-                                        onPressed: () => setState(() => _runsWithBallAdd = true),
+                      ? (_showRunsWithBallMenu
+                          ? SizedBox(
+                              height: 280,
+                              child: Column(
+                                children: [
+                                  Row(children: [
+                                    IconButton(
+                                      tooltip: 'Close Runs With Ball',
+                                      onPressed: () => setState(() => _showRunsWithBallMenu = false),
+                                      icon: const Icon(Icons.close, color: Colors.white, size: 28),
+                                    ),
+                                    const Spacer(),
+                                  ]),
+                                  const Text('Extra Runs With Ball Count',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold)),
+                                  const SizedBox(height: 10),
+                                  Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                                    SizedBox(width: 132, height: 42, child: ElevatedButton(
+                                      onPressed: () => setState(() => _runsWithBallAdd = true),
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: _runsWithBallAdd ? const Color(0xFF2636C9) : const Color(0xFFF3F4F6),
+                                        foregroundColor: _runsWithBallAdd ? Colors.white : const Color(0xFF2636C9),
+                                        side: _runsWithBallAdd ? const BorderSide(color: Colors.white, width: 2) : BorderSide.none,
+                                        shape: const StadiumBorder(), elevation: 2),
+                                      child: const Text('ADD', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                                    )),
+                                    const SizedBox(width: 18),
+                                    SizedBox(width: 132, height: 42, child: ElevatedButton(
+                                      onPressed: () => setState(() => _runsWithBallAdd = false),
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: !_runsWithBallAdd ? const Color(0xFFD92332) : const Color(0xFFF3F4F6),
+                                        foregroundColor: !_runsWithBallAdd ? Colors.white : const Color(0xFFD92332),
+                                        side: !_runsWithBallAdd ? const BorderSide(color: Colors.white, width: 2) : BorderSide.none,
+                                        shape: const StadiumBorder(), elevation: 2),
+                                      child: const Text('MINUS', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                                    )),
+                                  ]),
+                                  const SizedBox(height: 10),
+                                  Expanded(child: Center(child: SizedBox(width: 340, child: GridView.count(
+                                    crossAxisCount: 5, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
+                                    mainAxisSpacing: 6, crossAxisSpacing: 8, childAspectRatio: 1,
+                                    children: [for (int n = 1; n <= 9; n++)
+                                      ElevatedButton(
+                                        onPressed: _busy ? null : () => _recordRunsWithBall(n),
                                         style: ElevatedButton.styleFrom(
-                                          backgroundColor: _runsWithBallAdd ? const Color(0xFF2636C9) : const Color(0xFFF3F4F6),
-                                          foregroundColor: _runsWithBallAdd ? Colors.white : const Color(0xFF2636C9),
-                                          side: _runsWithBallAdd ? const BorderSide(color: Colors.white, width: 2) : BorderSide.none,
-                                          shape: const StadiumBorder(), elevation: 2),
-                                        child: const Text('ADD', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                                      )),
-                                      const SizedBox(width: 18),
-                                      SizedBox(width: 132, height: 42, child: ElevatedButton(
-                                        onPressed: () => setState(() => _runsWithBallAdd = false),
-                                        style: ElevatedButton.styleFrom(
-                                          backgroundColor: !_runsWithBallAdd ? const Color(0xFFD92332) : const Color(0xFFF3F4F6),
-                                          foregroundColor: !_runsWithBallAdd ? Colors.white : const Color(0xFFD92332),
-                                          side: !_runsWithBallAdd ? const BorderSide(color: Colors.white, width: 2) : BorderSide.none,
-                                          shape: const StadiumBorder(), elevation: 2),
-                                        child: const Text('MINUS', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                                      )),
-                                    ]),
-                                    const SizedBox(height: 10),
-                                    Expanded(child: Center(child: SizedBox(width: 340, child: GridView.count(
-                                      crossAxisCount: 5, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
-                                      mainAxisSpacing: 6, crossAxisSpacing: 8, childAspectRatio: 1,
-                                      children: [for (int n = 1; n <= 9; n++)
-                                        ElevatedButton(
-                                          onPressed: _busy ? null : () => _recordRunsWithBall(n),
-                                          style: ElevatedButton.styleFrom(
-                                            backgroundColor: const Color(0xFFF3F4F6), foregroundColor: Colors.black,
-                                            elevation: 3, padding: EdgeInsets.zero, shape: const CircleBorder()),
-                                          child: Text('$n', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-                                        )],
-                                    )))),
-                                  ],
-                                )
-                              : Column(
-                                  children: [(
+                                          backgroundColor: const Color(0xFFF3F4F6), foregroundColor: Colors.black,
+                                          elevation: 3, padding: EdgeInsets.zero, shape: const CircleBorder()),
+                                        child: Text('$n', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+                                      )],
+                                  )))),
+                                ],
+                              ),
+                            )
+                          : SizedBox(
                           height: 280,
                           child: Column(
                             children: [
@@ -1953,11 +1953,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
                               ),
                             ],
                           ),
-                        )
-
-                                  ],
-                                ),
-                        )
+                        ))
                       : Column(children: [
                 const SizedBox(height: 4),
                 if (!isInningsEnded) GridView.count(
