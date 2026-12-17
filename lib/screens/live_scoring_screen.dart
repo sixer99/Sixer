@@ -80,6 +80,10 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
   bool _showLegByeMenu = false;
   bool _showByeMenu = false;
   bool _showWideMenu = false;
+  bool _showNoBallMenu = false;
+  int _noBallScoreRuns = 1;
+  int _noBallLegByeRuns = 1;
+  int _noBallByeRuns = 1;
   bool _showRunsWithBallMenu = false;
   bool _showRunsWithoutBallMenu = false;
   bool _runsWithBallAdd = true;
@@ -1293,7 +1297,78 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     );
   }
 
+
+  Widget _buildNoBallMenu() {
+    const blue = Color(0xFF075A9E);
+    const pale = Color(0xFFE8F0FE);
+
+    Widget makeTile(String label, String type, {int? value, ValueChanged<int>? onChanged, bool boundary = false}) {
+      return Container(
+        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 3, offset: Offset(0, 2))]),
+        child: Column(children: [
+          if (boundary) Container(margin: const EdgeInsets.only(top: 2), padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 1), decoration: BoxDecoration(color: pale, borderRadius: BorderRadius.circular(8)), child: const Text('Boundary', style: TextStyle(color: blue, fontWeight: FontWeight.bold, fontSize: 11))),
+          Expanded(child: InkWell(
+            borderRadius: BorderRadius.circular(16),
+            onTap: _busy ? null : () async {
+              setState(() => _showNoBallMenu = false);
+              if (type == 'only') {
+                await _record(extra: 'no_ball', extras: 1, note: 'nb_only', countsAsLegalBall: false);
+              } else if (type == 'four' || type == 'six') {
+                final runs = type == 'four' ? 4 : 6;
+                await _record(runs: runs, extra: 'no_ball', extras: 1, boundary: true, note: 'boundary_$runs', countsAsLegalBall: false);
+              } else if (type == 'bat') {
+                final runs = value ?? 1;
+                await _record(runs: runs, extra: 'no_ball', extras: 1, note: 'nb_bat:$runs', countsAsLegalBall: false);
+              } else if (type == 'bye' || type == 'leg_bye') {
+                final runs = value ?? 1;
+                await _record(extra: type, extras: runs + 1, note: type == 'bye' ? 'nb_bye:$runs' : 'nb_leg_bye:$runs', countsAsLegalBall: false);
+              }
+            },
+            child: Center(child: Padding(padding: const EdgeInsets.all(4), child: FittedBox(fit: BoxFit.scaleDown, child: Text(label, textAlign: TextAlign.center, style: const TextStyle(color: Colors.black, fontSize: 14, fontWeight: FontWeight.bold))))),
+          )),
+          if (value != null && onChanged != null)
+            Padding(padding: const EdgeInsets.only(bottom: 5), child: PopupMenuButton<int>(
+              tooltip: 'Select runs',
+              onSelected: onChanged,
+              itemBuilder: (_) => [for (int n = 1; n <= 9; n++) PopupMenuItem<int>(value: n, child: Text('$n'))],
+              child: Container(height: 28, margin: const EdgeInsets.symmetric(horizontal: 7), padding: const EdgeInsets.symmetric(horizontal: 12), decoration: BoxDecoration(color: blue, borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0xFF1685E8), width: 1.5)), child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [Text('$value', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)), const SizedBox(width: 8), const Icon(Icons.arrow_drop_down, color: Colors.white)])),
+            )),
+        ]),
+      );
+    }
+
+    return SizedBox(height: 280, child: Column(children: [
+      Row(children: [
+        IconButton(onPressed: () => setState(() => _showNoBallMenu = false), icon: const Icon(Icons.close, color: Colors.white, size: 26)),
+        const SizedBox(width: 6),
+        const Expanded(child: Text('No Ball', style: TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.bold))),
+        const Icon(Icons.sports_cricket, color: pale),
+      ]),
+      const SizedBox(height: 8),
+      Expanded(child: GridView.count(
+        crossAxisCount: 3, physics: const NeverScrollableScrollPhysics(), padding: EdgeInsets.zero,
+        mainAxisSpacing: 8, crossAxisSpacing: 8, childAspectRatio: 1.45,
+        children: [
+          makeTile('Only No Ball', 'only'),
+          makeTile('No Ball + Four', 'four', boundary: true),
+          makeTile('No Ball + Six', 'six', boundary: true),
+          makeTile('NB + Score', 'bat', value: _noBallScoreRuns, onChanged: (v) => setState(() => _noBallScoreRuns = v)),
+          makeTile('NB + Leg Bye', 'leg_bye', value: _noBallLegByeRuns, onChanged: (v) => setState(() => _noBallLegByeRuns = v)),
+          makeTile('NB + Bye', 'bye', value: _noBallByeRuns, onChanged: (v) => setState(() => _noBallByeRuns = v)),
+        ],
+      )),
+    ]));
+  }
+
   Future<void> _extra(String type) async {
+    if (type == 'no_ball') {
+      setState(() {
+        _showNoBallMenu = true;
+        _showLegByeMenu = false; _showByeMenu = false; _showWideMenu = false;
+        _showRunsWithBallMenu = false; _showRunsWithoutBallMenu = false;
+      });
+      return;
+    }
     if (type == 'wide') {
       setState(() => _showWideMenu = true);
       return;
@@ -1990,6 +2065,8 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
                         ),
                       ),
                     )
+                  : _showNoBallMenu
+                  ? _buildNoBallMenu()
                   : (_showRunsWithBallMenu || _showRunsWithoutBallMenu || _showLegByeMenu || _showByeMenu || _showWideMenu)
                       ? ((_showRunsWithBallMenu || _showRunsWithoutBallMenu)
                           ? SizedBox(
