@@ -1358,7 +1358,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
           const SizedBox(height: 5),
           Expanded(
             child: GridView.count(
-              crossAxisCount: more ? 2 : 4,
+              crossAxisCount: more ? 3 : 4,
               physics: const NeverScrollableScrollPhysics(),
               padding: EdgeInsets.zero,
               mainAxisSpacing: 7,
