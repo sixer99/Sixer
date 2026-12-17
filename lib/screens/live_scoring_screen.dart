@@ -80,6 +80,8 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
   bool _showLegByeMenu = false;
   bool _showByeMenu = false;
   bool _showWideMenu = false;
+  bool _showRunsWithBallMenu = false;
+  bool _runsWithBallAdd = true;
 
   void _scrollBallStripToLatest() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -172,7 +174,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     _nonStriker.text=(last['non_striker_name']??'').toString();_nonStrikerPlayerId=last['non_striker_player_id']?.toString();
     _bowler.text=(last['bowler_name']??'').toString();_bowlerPlayerId=last['bowler_player_id']?.toString();
     final note=(last['note']??'').toString(),wicketType=(last['wicket_type']??'').toString();
-    final nonDelivery=['manual_add_runs','manual_penalty','retired_hurt_batter','retired_hurt_bowler'].contains(note)||wicketType=='retired';
+    final nonDelivery=['manual_add_runs','manual_penalty','retired_hurt_batter','retired_hurt_bowler'].contains(note)||note.startsWith('manual_ball_')||wicketType=='retired';
     if(!nonDelivery){
       final isSuperBall=last['is_super_ball']==true;
       final batterRuns=last['batter_runs'] as int? ?? 0,extraRuns=last['extra_runs'] as int? ?? 0;
@@ -614,7 +616,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
       if (mounted && wicket && _wickets < _maxWickets) setState(() => _replacementPending = true);
       final isLegalDelivery = countsAsLegalBall ?? !['wide', 'no_ball'].contains(extra);
       // Score multipliers affect the team total, not physical strike rotation. Wide/No-ball base extras are not completed runs.
-      final isManualAdjustment = note=='manual_add_runs' || note=='manual_penalty' || (note?.startsWith('retired_hurt_') ?? false);
+      final isManualAdjustment = note=='manual_add_runs' || note=='manual_penalty' || (note?.startsWith('manual_ball_') ?? false) || (note?.startsWith('retired_hurt_') ?? false);
       final physicalExtras = (extra=='wide' || extra=='no_ball') ? (extras>0?extras-1:0) : extras;
       final physicalRuns = isManualAdjustment ? 0 : runs + physicalExtras;
       final legalBallCount = data.where((event) => event['counts_as_legal_ball'] == true).length;
@@ -1217,25 +1219,26 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     else if (choice == 'finish') await _finishMatch();
   }
 
-  Future<void> _openBallOptions() async {
-    final choice = await showDialog<String>(context: context, builder: (dialogContext) => AlertDialog(
-      backgroundColor: const Color(0xFF395487),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-      title: const Text('Ball options', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-      content: const Text('Choose how to record the next delivery.', style: TextStyle(color: Colors.white70)),
-      actions: [
-        for (final item in [('Dot ball', 'dot'), if (widget.superBallEnabled) ('Super Ball', 'super'), ('Normal ball', 'normal')])
-          Padding(padding: const EdgeInsets.symmetric(vertical: 3), child: SizedBox(width: double.infinity, child: ElevatedButton(
-            onPressed: () => Navigator.pop(dialogContext, item.$2),
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFF2E9D8), foregroundColor: Colors.black, shape: const StadiumBorder()),
-            child: Text(item.$1, style: const TextStyle(fontWeight: FontWeight.bold)),
-          ))),
-      ],
-    ));
-    if (!mounted || choice == null) return;
-    if (choice == 'dot') await _record(runs: 0, superBallDelivery: false);
-    else if (choice == 'super') setState(() => _superBall = true);
-    else if (choice == 'normal') setState(() => _superBall = false);
+  void _openBallOptions() {
+    setState(() {
+      _showRunsWithBallMenu = true;
+      _runsWithBallAdd = true;
+      _showLegByeMenu = false;
+      _showByeMenu = false;
+      _showWideMenu = false;
+    });
+  }
+
+  Future<void> _recordRunsWithBall(int amount) async {
+    final add = _runsWithBallAdd;
+    setState(() => _showRunsWithBallMenu = false);
+    if (add) {
+      await _record(extras: amount, extra: 'none', superBallDelivery: false,
+        countsAsLegalBall: true, note: 'manual_ball_add:$amount');
+    } else {
+      await _record(penalty: amount, extra: 'none', superBallDelivery: false,
+        countsAsLegalBall: true, note: 'manual_ball_minus:$amount');
+    }
   }
 
   Future<int?> _pickRuns(String title, String prompt, int min, int max) {
@@ -1705,11 +1708,15 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
                         final runs = event['batter_runs'] as int? ?? 0;
                         final extraRuns = event['extra_runs'] as int? ?? 0;
                         final note = (event['note'] ?? '').toString();
+                        final isManualBallAdd = note.startsWith('manual_ball_add:');
+                        final isManualBallMinus = note.startsWith('manual_ball_minus:');
                         final isNoBallBye = note.startsWith('nb_bye:');
                         final isNoBallLegBye = note.startsWith('nb_leg_bye:');
                         final isExtra = extra == 'wide' || extra == 'no_ball' || extra == 'leg_bye' || extra == 'bye';
                         final label = isWicket
                             ? 'W'
+                            : isManualBallAdd ? '+${note.split(':').last}'
+                            : isManualBallMinus ? '-${note.split(':').last}'
                             : extra == 'wide'
                                 ? (note.startsWith('wide_additional:') ? 'WD${note.split(':').last}' : (extraRuns <= 1 ? 'WD' : 'WD${extraRuns - 1}'))
                                 : extra == 'no_ball'
@@ -1727,6 +1734,8 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
                                                         : '$runs';
                         final color = isWicket
                             ? const Color(0xFFE53935)
+                            : isManualBallAdd ? const Color(0xFF075A9E)
+                            : isManualBallMinus ? const Color(0xFFD92332)
                             : isExtra
                                 ? const Color(0xFFFFF4CC)
                                 : runs >= 4
@@ -1738,7 +1747,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
                           child: FittedBox(
                             fit: BoxFit.scaleDown,
                             child: Text(label, style: TextStyle(
-                              color: isWicket || (!isExtra && runs >= 4) ? Colors.white : Colors.black,
+                              color: isWicket || isManualBallAdd || isManualBallMinus || (!isExtra && runs >= 4) ? Colors.white : Colors.black,
                               fontWeight: FontWeight.bold, fontSize: 12,
                             )),
                           ),
@@ -1812,8 +1821,62 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
                         ),
                       ),
                     )
-                  : (_showLegByeMenu || _showByeMenu || _showWideMenu)
+                  : (_showRunsWithBallMenu || _showLegByeMenu || _showByeMenu || _showWideMenu)
                       ? SizedBox(
+                          height: 280,
+                          child: _showRunsWithBallMenu
+                              ? Column(
+                                  children: [
+                                    Row(children: [
+                                      IconButton(
+                                        tooltip: 'Close Runs With Ball',
+                                        onPressed: () => setState(() => _showRunsWithBallMenu = false),
+                                        icon: const Icon(Icons.close, color: Colors.white, size: 28),
+                                      ),
+                                      const Spacer(),
+                                    ]),
+                                    const Text('Extra Runs With Ball Count',
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold)),
+                                    const SizedBox(height: 10),
+                                    Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                                      SizedBox(width: 132, height: 42, child: ElevatedButton(
+                                        onPressed: () => setState(() => _runsWithBallAdd = true),
+                                        style: ElevatedButton.styleFrom(
+                                          backgroundColor: _runsWithBallAdd ? const Color(0xFF2636C9) : const Color(0xFFF3F4F6),
+                                          foregroundColor: _runsWithBallAdd ? Colors.white : const Color(0xFF2636C9),
+                                          side: _runsWithBallAdd ? const BorderSide(color: Colors.white, width: 2) : BorderSide.none,
+                                          shape: const StadiumBorder(), elevation: 2),
+                                        child: const Text('ADD', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                                      )),
+                                      const SizedBox(width: 18),
+                                      SizedBox(width: 132, height: 42, child: ElevatedButton(
+                                        onPressed: () => setState(() => _runsWithBallAdd = false),
+                                        style: ElevatedButton.styleFrom(
+                                          backgroundColor: !_runsWithBallAdd ? const Color(0xFFD92332) : const Color(0xFFF3F4F6),
+                                          foregroundColor: !_runsWithBallAdd ? Colors.white : const Color(0xFFD92332),
+                                          side: !_runsWithBallAdd ? const BorderSide(color: Colors.white, width: 2) : BorderSide.none,
+                                          shape: const StadiumBorder(), elevation: 2),
+                                        child: const Text('MINUS', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                                      )),
+                                    ]),
+                                    const SizedBox(height: 10),
+                                    Expanded(child: Center(child: SizedBox(width: 340, child: GridView.count(
+                                      crossAxisCount: 5, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
+                                      mainAxisSpacing: 6, crossAxisSpacing: 8, childAspectRatio: 1,
+                                      children: [for (int n = 1; n <= 9; n++)
+                                        ElevatedButton(
+                                          onPressed: _busy ? null : () => _recordRunsWithBall(n),
+                                          style: ElevatedButton.styleFrom(
+                                            backgroundColor: const Color(0xFFF3F4F6), foregroundColor: Colors.black,
+                                            elevation: 3, padding: EdgeInsets.zero, shape: const CircleBorder()),
+                                          child: Text('$n', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+                                        )],
+                                    )))),
+                                  ],
+                                )
+                              : Column(
+                                  children: [(
                           height: 280,
                           child: Column(
                             children: [
@@ -1890,6 +1953,10 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
                               ),
                             ],
                           ),
+                        )
+
+                                  ],
+                                ),
                         )
                       : Column(children: [
                 const SizedBox(height: 4),
