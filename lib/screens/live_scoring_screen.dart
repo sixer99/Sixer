@@ -1436,7 +1436,8 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
       return;
     }
     final fielding = _teamABatting ? _teamBSquad : _teamASquad;
-    final fielder = fielding.where((p) => p['id'].toString() == fielderId).firstOrNull;
+    final matchingFielders = fielding.where((p) => p['id'].toString() == fielderId).toList();
+    final fielder = matchingFielders.isEmpty ? null : matchingFielders.first;
     if (fielder == null) {
       _show('Select a valid fielder.');
       return;
