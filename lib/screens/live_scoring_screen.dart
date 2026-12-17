@@ -1386,7 +1386,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     await _record(wicket: true, wicketType: dismissal, superBallDelivery: false,
       dismissedBatterId: _outDismissedBatterId, dismissedBatterName: batter['player_name'].toString(),
       fielderPlayerId: (dismissal == 'caught' || dismissal == 'one_hand_one_bounce') ? _outFielderId : null,
-      fielderName: (dismissal == 'caught' || dismissal == 'one_hand_one_bounce') ? fielder?['player_name']?.toString() : null,
+      fielderName: (dismissal == 'caught' || dismissal == 'one_hand_one_bounce') ? fielder == null ? null : fielder['player_name']?.toString() : null,
       wicketkeeperPlayerId: dismissal == 'stumped' ? _outFielderId : null,
       wicketkeeperName: dismissal == 'stumped' ? fielder?['player_name']?.toString() : null,
       extra: isWide ? 'wide' : 'none', extras: isWide ? 1 : 0,
