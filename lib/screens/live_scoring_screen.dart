@@ -1853,7 +1853,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
                                   ),
                                 ),
                               ],
-                              const SizedBox(height: 6),
+                              SizedBox(height: _showWideMenu ? 16 : 6),
                               Expanded(
                                 child: Align(
                                   alignment: Alignment.topCenter,
@@ -1886,7 +1886,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
                                               padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
                                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
                                             ),
-                                            child: Text(_showWideMenu ? '$n-W' : (_showByeMenu ? '$n-B' : '$n-LB'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+                                            child: Text(_showWideMenu ? 'W +$n' : (_showByeMenu ? '$n-B' : '$n-LB'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
                                           ),
                                       ],
                                     ),
