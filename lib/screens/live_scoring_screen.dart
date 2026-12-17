@@ -87,6 +87,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
   String? _outDismissedBatterId;
   String? _outFielderId;
   bool _outWideDelivery = false;
+  bool _stumpDeliveryChosen = false;
   int _noBallScoreRuns = 1;
   int _noBallLegByeRuns = 1;
   int _noBallByeRuns = 1;
@@ -1328,6 +1329,37 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     }
   }
 
+  Future<void> _recordStumpOut({required bool wide, required String fielderId}) async {
+    if (_busy) return;
+    final dismissedId = _strikerPlayerId;
+    final dismissedName = _striker.text.trim();
+    final fielding = _teamABatting ? _teamBSquad : _teamASquad;
+    final matches = fielding.where((p) => p['id'].toString() == fielderId).toList();
+    if (dismissedId == null || dismissedName.isEmpty || !_lineupReady) {
+      _show('Select the striker before recording this OUT.');
+      return;
+    }
+    if (matches.isEmpty) { _show('Select a valid fielder / wicketkeeper.'); return; }
+    final keeper = matches.first;
+    setState(() {
+      _showOutMenu = false; _showMoreOutMenu = false; _outSubmenuLabel = null;
+      _outFielderId = null; _stumpDeliveryChosen = false;
+    });
+    await _record(
+      wicket: true, wicketType: 'stumped', superBallDelivery: false,
+      dismissedBatterId: dismissedId, dismissedBatterName: dismissedName,
+      wicketkeeperPlayerId: fielderId,
+      wicketkeeperName: keeper['player_name']?.toString(),
+      extra: wide ? 'wide' : 'none', extras: wide ? 1 : 0,
+      countsAsLegalBall: !wide, allowAfterInningsLimit: true,
+    );
+    if (_events.isNotEmpty && _events.last['is_wicket'] == true &&
+        _events.last['dismissed_batter_player_id']?.toString() == dismissedId &&
+        _wickets < _maxWickets) {
+      await _selectReplacementForDismissal(_events.last);
+    }
+  }
+
   Future<void> _handleOutOption(String label) async {
     final clean = label.replaceAll('\n', ' ').trim();
     if (clean == 'Hit Wicket') {
@@ -1340,6 +1372,17 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
         _showOutMenu = true;
         _showMoreOutMenu = false;
         _outSubmenuLabel = 'Hit Wicket';
+      });
+      return;
+    }
+    if (clean == 'Stump') {
+      if (_strikerPlayerId == null || _striker.text.trim().isEmpty || !_lineupReady) {
+        _show('Select the striker before recording this OUT.');
+        return;
+      }
+      setState(() {
+        _showOutMenu = true; _showMoreOutMenu = false; _outSubmenuLabel = 'Stump';
+        _outFielderId = null; _stumpDeliveryChosen = false; _outWideDelivery = false;
       });
       return;
     }
@@ -1609,6 +1652,64 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
             const Spacer(),
           ],
         ),
+      );
+    }
+    if (label == 'Stump') {
+      final fielding = _teamABatting ? _teamBSquad : _teamASquad;
+      return Container(
+        height: 280, width: double.infinity,
+        padding: const EdgeInsets.fromLTRB(10, 4, 10, 12),
+        decoration: BoxDecoration(color: const Color(0xFF075A9E), borderRadius: BorderRadius.circular(18)),
+        child: Column(children: [
+          Row(children: [
+            IconButton(tooltip: 'Close Stump', onPressed: () => setState(() {
+              _outSubmenuLabel = null; _showOutMenu = false; _showMoreOutMenu = false;
+              _stumpDeliveryChosen = false;
+            }), icon: const Icon(Icons.close, color: Colors.white, size: 28)),
+            const SizedBox(width: 8),
+            const Expanded(child: Text('Stump', style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold))),
+          ]),
+          const SizedBox(height: 8),
+          const Align(alignment: Alignment.centerLeft, child: Text('Select Fielder / Wicket Keeper',
+            style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold))),
+          DropdownButtonFormField<String>(
+            value: fielding.any((p) => p['id'].toString() == _outFielderId) ? _outFielderId : null,
+            hint: const Text('Select Fielder / Wicket Keeper'), dropdownColor: Colors.white,
+            decoration: const InputDecoration(filled: true, fillColor: Colors.white,
+              contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 4)),
+            items: fielding.map((p) => DropdownMenuItem(value: p['id'].toString(),
+              child: Text(p['player_name'].toString()))).toList(),
+            onChanged: !_stumpDeliveryChosen || _busy ? null : (v) async {
+              if (v == null) return;
+              setState(() => _outFielderId = v);
+              await _recordStumpOut(wide: _outWideDelivery, fielderId: v);
+            },
+          ),
+          const Spacer(),
+          Row(children: [
+            Expanded(child: SizedBox(height: 68, child: ElevatedButton(
+              onPressed: _busy ? null : () => setState(() {
+                _outWideDelivery = false; _stumpDeliveryChosen = true; _outFielderId = null;
+              }),
+              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF075A9E),
+                foregroundColor: Colors.white, elevation: 3,
+                side: BorderSide(color: _stumpDeliveryChosen && !_outWideDelivery ? const Color(0xFFF59E0B) : Colors.white, width: 2),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18))),
+              child: const Text('Legal Ball', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            ))),
+            const SizedBox(width: 12),
+            Expanded(child: SizedBox(height: 68, child: ElevatedButton(
+              onPressed: _busy ? null : () => setState(() {
+                _outWideDelivery = true; _stumpDeliveryChosen = true; _outFielderId = null;
+              }),
+              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFF59E0B),
+                foregroundColor: Colors.white, elevation: 3,
+                side: BorderSide(color: _stumpDeliveryChosen && _outWideDelivery ? Colors.white : Colors.transparent, width: 2),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18))),
+              child: const Text('Wide Ball', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            ))),
+          ]),
+        ]),
       );
     }
     if (label != null) {
