@@ -1656,6 +1656,8 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     }
     if (label == 'Stump') {
       final fielding = _teamABatting ? _teamBSquad : _teamASquad;
+      final legalSelected = _stumpDeliveryChosen && !_outWideDelivery;
+      final wideSelected = _stumpDeliveryChosen && _outWideDelivery;
       return Container(
         height: 280, width: double.infinity,
         padding: const EdgeInsets.fromLTRB(10, 4, 10, 12),
@@ -1669,9 +1671,44 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
             const SizedBox(width: 8),
             const Expanded(child: Text('Stump', style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold))),
           ]),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
+          Row(children: [
+            Expanded(child: SizedBox(height: 66, child: ElevatedButton(
+              onPressed: _busy ? null : () => setState(() {
+                _outWideDelivery = false; _stumpDeliveryChosen = true; _outFielderId = null;
+              }),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: legalSelected ? const Color(0xFF064477) : const Color(0xFFF3F4F6),
+                foregroundColor: legalSelected ? Colors.white : const Color(0xFF075A9E),
+                elevation: legalSelected ? 6 : 2,
+                side: BorderSide(color: legalSelected ? const Color(0xFFF59E0B) : Colors.white, width: legalSelected ? 4 : 1.5),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18))),
+              child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                const Text('Legal Ball', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                if (legalSelected) const Text('✓ SELECTED', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900)),
+              ]),
+            ))),
+            const SizedBox(width: 12),
+            Expanded(child: SizedBox(height: 66, child: ElevatedButton(
+              onPressed: _busy ? null : () => setState(() {
+                _outWideDelivery = true; _stumpDeliveryChosen = true; _outFielderId = null;
+              }),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: wideSelected ? const Color(0xFFD97706) : const Color(0xFFF3F4F6),
+                foregroundColor: wideSelected ? Colors.white : const Color(0xFF075A9E),
+                elevation: wideSelected ? 6 : 2,
+                side: BorderSide(color: wideSelected ? Colors.white : const Color(0xFFF59E0B), width: wideSelected ? 4 : 1.5),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18))),
+              child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                const Text('Wide Ball', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                if (wideSelected) const Text('✓ SELECTED', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900)),
+              ]),
+            ))),
+          ]),
+          const SizedBox(height: 12),
           const Align(alignment: Alignment.centerLeft, child: Text('Select Fielder / Wicket Keeper',
             style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold))),
+          const SizedBox(height: 4),
           DropdownButtonFormField<String>(
             value: fielding.any((p) => p['id'].toString() == _outFielderId) ? _outFielderId : null,
             hint: const Text('Select Fielder / Wicket Keeper'), dropdownColor: Colors.white,
@@ -1685,30 +1722,6 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
               await _recordStumpOut(wide: _outWideDelivery, fielderId: v);
             },
           ),
-          const Spacer(),
-          Row(children: [
-            Expanded(child: SizedBox(height: 68, child: ElevatedButton(
-              onPressed: _busy ? null : () => setState(() {
-                _outWideDelivery = false; _stumpDeliveryChosen = true; _outFielderId = null;
-              }),
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF075A9E),
-                foregroundColor: Colors.white, elevation: 3,
-                side: BorderSide(color: _stumpDeliveryChosen && !_outWideDelivery ? const Color(0xFFF59E0B) : Colors.white, width: 2),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18))),
-              child: const Text('Legal Ball', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-            ))),
-            const SizedBox(width: 12),
-            Expanded(child: SizedBox(height: 68, child: ElevatedButton(
-              onPressed: _busy ? null : () => setState(() {
-                _outWideDelivery = true; _stumpDeliveryChosen = true; _outFielderId = null;
-              }),
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFF59E0B),
-                foregroundColor: Colors.white, elevation: 3,
-                side: BorderSide(color: _stumpDeliveryChosen && _outWideDelivery ? Colors.white : Colors.transparent, width: 2),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18))),
-              child: const Text('Wide Ball', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-            ))),
-          ]),
         ]),
       );
     }
