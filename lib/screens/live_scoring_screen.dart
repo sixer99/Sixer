@@ -1962,12 +1962,8 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
                             : isManualBallMinus ? '-${note.split(':').last}'
                             : extra == 'wide'
                                 ? (note.startsWith('wide_additional:') ? 'WD${note.split(':').last}' : (extraRuns <= 1 ? 'WD' : 'WD${extraRuns - 1}'))
-                                : extra == 'no_ball'
-                                    ? 'NB${runs + extraRuns}'
-                                    : isNoBallLegBye
-                                        ? 'NB$extraRuns'
-                                        : isNoBallBye
-                                            ? 'NB$extraRuns'
+                                : extra == 'no_ball' || isNoBallLegBye || isNoBallBye
+                                    ? 'NB${(runs + extraRuns - 1).clamp(0, 999)}'
                                             : extra == 'leg_bye'
                                                 ? 'LB$extraRuns'
                                                 : extra == 'bye'
