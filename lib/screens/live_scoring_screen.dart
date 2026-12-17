@@ -138,7 +138,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
       if (note == 'boundary_4') row['fours'] = row['fours']! + 1;
       if (note == 'boundary_6') row['sixes'] = row['sixes']! + 1;
       if (!note.startsWith('manual_no_ball_')) row['runs'] = row['runs']! + (event['batter_runs'] as int? ?? 0);
-      if (!note.startsWith('manual_no_ball_') && event['extra_type'] != 'wide' && event['wicket_type'] != 'retired' && !note.startsWith('nb_bye:') && !note.startsWith('nb_leg_bye:')) row['balls'] = row['balls']! + 1;
+      if (!note.startsWith('manual_no_ball_') && event['extra_type'] != 'wide' && event['wicket_type'] != 'retired') row['balls'] = row['balls']! + 1;
     }
     return stats;
   }
@@ -1296,35 +1296,175 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
       setState(() => _showWideMenu = true);
       return;
     }
-    final choice = await showDialog<String>(
+
+    int scoreRuns = 1;
+    int byeRuns = 1;
+    int legByeRuns = 1;
+    final selection = await showDialog<Map<String, dynamic>>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: const Color(0xFF395487),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-        title: const Text('No Ball', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-        content: SizedBox(width: 340, child: Column(mainAxisSize: MainAxisSize.min, children: [
-          for (final item in [('Only No Ball', 'only'), ('NB + Score', 'bat'), ('NB + Bye', 'bye'), ('NB + Leg Bye', 'leg_bye')])
-            Padding(padding: const EdgeInsets.symmetric(vertical: 5), child: SizedBox(width: double.infinity, child: ElevatedButton(
-              onPressed: () => Navigator.pop(dialogContext, item.$2),
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFF2E9D8), foregroundColor: Colors.black, shape: const StadiumBorder(), padding: const EdgeInsets.symmetric(vertical: 13)),
-              child: Text(item.$1, style: const TextStyle(fontWeight: FontWeight.bold)),
-            ))),
-        ])),
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) {
+          const royalBlue = Color(0xFF075A9E);
+          const lightBlue = Color(0xFFE8F0FE);
+          const lightGray = Color(0xFFF3F4F6);
+
+          Widget optionButton(String label, String value, {String? accent}) {
+            return SizedBox(
+              width: double.infinity,
+              height: 54,
+              child: ElevatedButton(
+                onPressed: () => Navigator.pop(dialogContext, {'type': value}),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.white,
+                  foregroundColor: Colors.black,
+                  elevation: 2,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                ),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text.rich(
+                    TextSpan(children: [
+                      TextSpan(text: label),
+                      if (accent != null) TextSpan(
+                        text: accent,
+                        style: const TextStyle(color: Color(0xFF075A9E), fontWeight: FontWeight.w900),
+                      ),
+                    ]),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+                  ),
+                ),
+              ),
+            );
+          }
+
+          Widget runSelector(String label, String value, int selected, ValueChanged<int?> onChanged) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SizedBox(
+                  height: 54,
+                  child: ElevatedButton(
+                    onPressed: () => Navigator.pop(dialogContext, {'type': value, 'runs': selected}),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.white,
+                      foregroundColor: Colors.black,
+                      elevation: 2,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+                    ),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(label, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                DropdownButtonFormField<int>(
+                  value: selected,
+                  isExpanded: true,
+                  decoration: InputDecoration(
+                    filled: true,
+                    fillColor: Colors.white,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: const BorderSide(color: Color(0xFF1685E8), width: 2),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: const BorderSide(color: Color(0xFF1685E8), width: 2),
+                    ),
+                  ),
+                  items: [for (int n = 1; n <= 9; n++) DropdownMenuItem(value: n, child: Text('$n'))],
+                  onChanged: onChanged,
+                ),
+              ],
+            );
+          }
+
+          Widget tile(Widget child) => SizedBox(width: 205, child: child);
+
+          return AlertDialog(
+            backgroundColor: royalBlue,
+            surfaceTintColor: royalBlue,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+            titlePadding: const EdgeInsets.fromLTRB(18, 14, 12, 8),
+            contentPadding: const EdgeInsets.fromLTRB(18, 8, 18, 20),
+            title: Row(children: [
+              IconButton(
+                tooltip: 'Close No Ball',
+                onPressed: () => Navigator.pop(dialogContext),
+                icon: const Icon(Icons.close, color: Colors.white, size: 28),
+              ),
+              const SizedBox(width: 4),
+              const Expanded(child: Text('No Ball', style: TextStyle(color: Colors.white, fontSize: 23, fontWeight: FontWeight.bold))),
+              const Icon(Icons.sports_cricket, color: lightBlue, size: 28),
+            ]),
+            content: SizedBox(
+              width: 660,
+              child: SingleChildScrollView(
+                child: Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 12,
+                  runSpacing: 16,
+                  children: [
+                    tile(optionButton('Only No Ball', 'only')),
+                    tile(Column(children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 3),
+                        decoration: BoxDecoration(color: lightBlue, borderRadius: BorderRadius.circular(10)),
+                        child: const Text('Boundary', style: TextStyle(color: royalBlue, fontWeight: FontWeight.bold)),
+                      ),
+                      const SizedBox(height: 4),
+                      optionButton('No Ball + Four', 'four', accent: ''),
+                    ])),
+                    tile(Column(children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 3),
+                        decoration: BoxDecoration(color: lightBlue, borderRadius: BorderRadius.circular(10)),
+                        child: const Text('Boundary', style: TextStyle(color: royalBlue, fontWeight: FontWeight.bold)),
+                      ),
+                      const SizedBox(height: 4),
+                      optionButton('No Ball + Six', 'six'),
+                    ])),
+                    tile(runSelector('NB + Score', 'bat', scoreRuns, (v) => setDialogState(() => scoreRuns = v ?? 1))),
+                    tile(runSelector('NB + Leg Bye', 'leg_bye', legByeRuns, (v) => setDialogState(() => legByeRuns = v ?? 1))),
+                    tile(runSelector('NB + Bye', 'bye', byeRuns, (v) => setDialogState(() => byeRuns = v ?? 1))),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
       ),
     );
-    if (choice == null) return;
+    if (selection == null || !mounted) return;
+
+    final choice = selection['type']?.toString();
+    final runs = selection['runs'] as int? ?? 0;
     if (choice == 'only') {
       await _record(extra: 'no_ball', extras: 1, note: 'nb_only', countsAsLegalBall: false);
-      return;
-    }
-    final runs = await _pickRuns('No Ball + ' + (choice == 'bat' ? 'Bat' : choice == 'bye' ? 'Bye' : 'Leg Bye'),
-      'Select additional runs (1–9).', 1, 9);
-    if (runs == null) return;
-    if (choice == 'bat') {
-      await _record(runs: runs, extra: 'no_ball', extras: 1, note: 'nb_bat:$runs', countsAsLegalBall: false);
-    } else {
-      await _record(extra: choice, extras: 1 + runs,
-        note: choice == 'bye' ? 'nb_bye:$runs' : 'nb_leg_bye:$runs', countsAsLegalBall: false);
+    } else if (choice == 'four' || choice == 'six') {
+      final boundaryRuns = choice == 'four' ? 4 : 6;
+      await _record(
+        runs: boundaryRuns,
+        extra: 'no_ball',
+        extras: 1,
+        boundary: true,
+        note: 'boundary_$boundaryRuns',
+        countsAsLegalBall: false,
+      );
+    } else if (choice == 'bat') {
+      await _record(runs: runs, extra: 'no_ball', extras: 1,
+        note: 'nb_bat:$runs', countsAsLegalBall: false);
+    } else if (choice == 'bye' || choice == 'leg_bye') {
+      await _record(
+        extra: choice,
+        extras: 1 + runs,
+        note: choice == 'bye' ? 'nb_bye:$runs' : 'nb_leg_bye:$runs',
+        countsAsLegalBall: false,
+      );
     }
   }
 
