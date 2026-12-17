@@ -1421,9 +1421,51 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     setState(() {
       _showOutMenu = true; _showMoreOutMenu = false; _outSubmenuLabel = clean;
       _outDismissedBatterId = _strikerPlayerId;
-      _outFielderId = fielding.isEmpty ? null : fielding.first['id'].toString();
+      final requiresFielder = clean == 'Caught' || clean == 'One Hand One Bounce';
+      _outFielderId = requiresFielder || fielding.isEmpty ? null : fielding.first['id'].toString();
       _outWideDelivery = false;
     });
+  }
+
+  Future<void> _recordCaughtBySelectedFielder(String label, String? fielderId) async {
+    if (fielderId == null || _busy) return;
+    final dismissedId = _strikerPlayerId;
+    final dismissedName = _striker.text.trim();
+    if (dismissedId == null || dismissedName.isEmpty || !_lineupReady) {
+      _show('Select the striker before recording this OUT.');
+      return;
+    }
+    final fielding = _teamABatting ? _teamBSquad : _teamASquad;
+    final fielder = fielding.where((p) => p['id'].toString() == fielderId).firstOrNull;
+    if (fielder == null) {
+      _show('Select a valid fielder.');
+      return;
+    }
+    final wicketType = label == 'Caught' ? 'caught' : 'one_hand_one_bounce';
+    setState(() {
+      _outSubmenuLabel = null;
+      _showOutMenu = false;
+      _showMoreOutMenu = false;
+      _outDismissedBatterId = null;
+      _outFielderId = null;
+    });
+    await _record(
+      wicket: true,
+      wicketType: wicketType,
+      superBallDelivery: false,
+      dismissedBatterId: dismissedId,
+      dismissedBatterName: dismissedName,
+      fielderPlayerId: fielderId,
+      fielderName: fielder['player_name']?.toString(),
+      countsAsLegalBall: true,
+      allowAfterInningsLimit: true,
+    );
+    if (_events.isNotEmpty &&
+        _events.last['is_wicket'] == true &&
+        _events.last['dismissed_batter_player_id']?.toString() == dismissedId &&
+        _wickets < _maxWickets) {
+      await _selectReplacementForDismissal(_events.last);
+    }
   }
 
   Future<void> _confirmOutSubmenu() async {
@@ -1572,7 +1614,8 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
       final clean = label.replaceAll('\n', ' ').trim();
       final batting = _teamABatting ? _teamASquad : _teamBSquad;
       final fielding = _teamABatting ? _teamBSquad : _teamASquad;
-      final needsFielder = clean == 'Caught' || clean == 'Stump' || clean == 'One Hand One Bounce';
+      final autoFielderDismissal = clean == 'Caught' || clean == 'One Hand One Bounce';
+      final needsFielder = autoFielderDismissal || clean == 'Stump';
       final wideAllowed = clean == 'Stump' || clean == 'Hit Wicket';
       return Container(
         height: 280, width: double.infinity, padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
@@ -1582,16 +1625,18 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
             IconButton(onPressed: () => setState(() => _outSubmenuLabel = null), icon: const Icon(Icons.arrow_back, color: Colors.white)),
             Expanded(child: Text(clean, style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.bold))),
           ]),
-          const Align(alignment: Alignment.centerLeft, child: Text('Dismissed Batsman', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold))),
-          const SizedBox(height: 4),
-          Row(children: [
-            for (final p in batting.where((p) => p['id'].toString() == _strikerPlayerId || p['id'].toString() == _nonStrikerPlayerId))
-              Expanded(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: ElevatedButton(
-                onPressed: () => setState(() => _outDismissedBatterId = p['id'].toString()),
-                style: ElevatedButton.styleFrom(backgroundColor: _outDismissedBatterId == p['id'].toString() ? const Color(0xFFF59E0B) : const Color(0xFFF3F4F6), foregroundColor: Colors.black),
-                child: Text(p['player_name'].toString(), maxLines: 1, overflow: TextOverflow.ellipsis),
-              ))),
-          ]),
+          if (!autoFielderDismissal) ...[
+            const Align(alignment: Alignment.centerLeft, child: Text('Dismissed Batsman', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold))),
+            const SizedBox(height: 4),
+            Row(children: [
+              for (final p in batting.where((p) => p['id'].toString() == _strikerPlayerId || p['id'].toString() == _nonStrikerPlayerId))
+                Expanded(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: ElevatedButton(
+                  onPressed: () => setState(() => _outDismissedBatterId = p['id'].toString()),
+                  style: ElevatedButton.styleFrom(backgroundColor: _outDismissedBatterId == p['id'].toString() ? const Color(0xFFF59E0B) : const Color(0xFFF3F4F6), foregroundColor: Colors.black),
+                  child: Text(p['player_name'].toString(), maxLines: 1, overflow: TextOverflow.ellipsis),
+                ))),
+            ]),
+          ],
           if (needsFielder) ...[
             const SizedBox(height: 8),
             const Align(alignment: Alignment.centerLeft, child: Text('Select Fielder / Wicketkeeper', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold))),
@@ -1599,7 +1644,12 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
               value: fielding.any((p) => p['id'].toString() == _outFielderId) ? _outFielderId : null,
               dropdownColor: Colors.white, decoration: const InputDecoration(filled: true, fillColor: Colors.white, contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 4)),
               items: fielding.map((p) => DropdownMenuItem(value: p['id'].toString(), child: Text(p['player_name'].toString()))).toList(),
-              onChanged: (v) => setState(() => _outFielderId = v),
+              onChanged: autoFielderDismissal
+                  ? (v) async {
+                      setState(() => _outFielderId = v);
+                      if (v != null) await _recordCaughtBySelectedFielder(clean, v);
+                    }
+                  : (v) => setState(() => _outFielderId = v),
             ),
           ],
           if (wideAllowed) SwitchListTile(
@@ -1608,15 +1658,16 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
             value: _outWideDelivery, onChanged: (v) => setState(() => _outWideDelivery = v),
           ),
           const Spacer(),
-          Row(children: [
-            Expanded(child: OutlinedButton(onPressed: () => setState(() { _outSubmenuLabel = null; }), child: const Text('Back'))),
-            const SizedBox(width: 10),
-            Expanded(child: ElevatedButton(
-              onPressed: _busy ? null : _confirmOutSubmenu,
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFF59E0B), foregroundColor: Colors.white),
-              child: Text(clean == 'Retired Hurt' ? 'Confirm Retired Hurt' : 'Confirm OUT'),
-            )),
-          ]),
+          if (!autoFielderDismissal)
+            Row(children: [
+              Expanded(child: OutlinedButton(onPressed: () => setState(() { _outSubmenuLabel = null; }), child: const Text('Back'))),
+              const SizedBox(width: 10),
+              Expanded(child: ElevatedButton(
+                onPressed: _busy ? null : _confirmOutSubmenu,
+                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFF59E0B), foregroundColor: Colors.white),
+                child: Text(clean == 'Retired Hurt' ? 'Confirm Retired Hurt' : 'Confirm OUT'),
+              )),
+            ]),
         ]),
       );
     }
