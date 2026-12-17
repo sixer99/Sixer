@@ -78,6 +78,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
   final ScrollController _ballStripScrollController = ScrollController();
   bool _busy = false;
   bool _showLegByeMenu = false;
+  bool _showByeMenu = false;
 
   void _scrollBallStripToLatest() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -1009,8 +1010,11 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
   }
 
   Future<void> _selectByeRuns(String type) async {
-    if (type == 'leg_bye') {
-      setState(() => _showLegByeMenu = true);
+    if (type == 'leg_bye' || type == 'bye') {
+      setState(() {
+        _showLegByeMenu = type == 'leg_bye';
+        _showByeMenu = type == 'bye';
+      });
       return;
     }
     final amount = await showDialog<int>(
@@ -1814,7 +1818,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
                         ),
                       ),
                     )
-                  : _showLegByeMenu
+                  : (_showLegByeMenu || _showByeMenu)
                       ? SizedBox(
                           height: 280,
                           child: Column(
@@ -1822,12 +1826,12 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
                               Row(
                                 children: [
                                   IconButton(
-                                    tooltip: 'Close Leg Byes',
-                                    onPressed: () => setState(() => _showLegByeMenu = false),
+                                    tooltip: _showByeMenu ? 'Close Byes' : 'Close Leg Byes',
+                                    onPressed: () => setState(() { _showLegByeMenu = false; _showByeMenu = false; }),
                                     icon: const Icon(Icons.close, color: Colors.white, size: 28),
                                   ),
                                   const SizedBox(width: 8),
-                                  const Text('Leg Byes', style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold)),
+                                  Text(_showByeMenu ? 'Byes' : 'Leg Byes', style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold)),
                                 ],
                               ),
                               const SizedBox(height: 6),
@@ -1847,8 +1851,9 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
                                         for (int n = 1; n <= 8; n++)
                                           ElevatedButton(
                                             onPressed: _busy ? null : () async {
-                                              setState(() => _showLegByeMenu = false);
-                                              await _record(extra: 'leg_bye', extras: n);
+                                              final extraType = _showByeMenu ? 'bye' : 'leg_bye';
+                                              setState(() { _showLegByeMenu = false; _showByeMenu = false; });
+                                              await _record(extra: extraType, extras: n);
                                             },
                                             style: ElevatedButton.styleFrom(
                                               backgroundColor: const Color(0xFFF3F4F6),
@@ -1858,7 +1863,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
                                               padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
                                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
                                             ),
-                                            child: Text('$n-LB', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+                                            child: Text(_showByeMenu ? '$n-B' : '$n-LB', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
                                           ),
                                       ],
                                     ),
