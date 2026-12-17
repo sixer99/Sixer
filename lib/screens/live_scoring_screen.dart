@@ -621,7 +621,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
       final physicalRuns = isManualAdjustment ? 0 : runs + physicalExtras;
       final legalBallCount = data.where((event) => event['counts_as_legal_ball'] == true).length;
       final rotateForRuns = physicalRuns.isOdd;
-      final rotateAtOverEnd = isLegalDelivery && legalBallCount > 0 && legalBallCount % 6 == 0;
+      final rotateAtOverEnd = isLegalDelivery && !isManualAdjustment && legalBallCount > 0 && legalBallCount % 6 == 0;
       if (rotateForRuns != rotateAtOverEnd) {
         final oldStriker = _striker.text;
         _striker.text = _nonStriker.text;
