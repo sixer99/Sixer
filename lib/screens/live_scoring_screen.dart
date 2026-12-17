@@ -1827,18 +1827,20 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
                               height: 280,
                               child: Column(
                                 children: [
-                                  Row(children: [
-                                    IconButton(
-                                      tooltip: 'Close Runs With Ball',
-                                      onPressed: () => setState(() => _showRunsWithBallMenu = false),
-                                      icon: const Icon(Icons.close, color: Colors.white, size: 28),
-                                    ),
-                                    const Spacer(),
-                                  ]),
-                                  const Text('Extra Runs With Ball Count',
-                                    textAlign: TextAlign.center,
-                                    style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold)),
-                                  const SizedBox(height: 10),
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 2, bottom: 4),
+                                    child: Row(children: [
+                                      IconButton(
+                                        tooltip: 'Close Runs With Ball',
+                                        onPressed: () => setState(() => _showRunsWithBallMenu = false),
+                                        icon: const Icon(Icons.close, color: Colors.white, size: 28),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      const Expanded(child: Text('Extra Runs With Ball Count',
+                                        maxLines: 1, overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.bold))),
+                                    ]),
+                                  ),
                                   Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                                     SizedBox(width: 132, height: 42, child: ElevatedButton(
                                       onPressed: () => setState(() => _runsWithBallAdd = true),
