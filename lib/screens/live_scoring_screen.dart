@@ -165,7 +165,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
       row['runs'] = row['runs']! + conceded;
       if (!note.startsWith('manual_no_ball_') && event['counts_as_legal_ball'] == true) row['balls'] = row['balls']! + 1;
       // Bowler is credited only for bowled, caught, LBW, stumped, and hit-wicket dismissals.
-      const creditedWicketTypes = {'bowled', 'caught', 'lbw', 'stumped', 'hit_wicket'};
+      const creditedWicketTypes = {'bowled', 'caught', 'lbw', 'stumped', 'hit_wicket', 'one_hand_one_bounce'};
       if (event['is_wicket'] == true && creditedWicketTypes.contains(event['wicket_type'])) {
         row['wickets'] = row['wickets']! + 1;
       }
@@ -941,7 +941,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     if(out==null)return null;
     final details=<String,dynamic>{
       'dismissedBatterId':out['id'],'dismissedBatterName':out['name'],
-      'runs':0,'extra':'none','extras':0,'countsAsLegalBall':true,
+      'runs':0,'extra':'none','extras':0,'countsAsLegalBall':dismissal!='mankad',
       'fielderPlayerId':null,'fielderName':null,'fielder2PlayerId':null,'fielder2Name':null,
       'wicketkeeperPlayerId':null,'wicketkeeperName':null,'note':null,
     };
@@ -1081,27 +1081,21 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
   }
 
   Future<void> _retiredHurt() async {
-    if(_busy || !_lineupReady)return;
-    final choice=await showDialog<String>(context:context,builder:(ctx)=>AlertDialog(
-      title:const Text('Retired Hurt'),
-      content:const Text('Select who must be replaced. No ball will be counted.'),
-      actions:[
-        TextButton(onPressed:()=>Navigator.pop(ctx,'batter'),child:const Text('Current Batsman')),
-        TextButton(onPressed:()=>Navigator.pop(ctx,'bowler'),child:const Text('Current Bowler')),
-      ],
-    ));
-    if(choice==null || !mounted)return;
-    if(choice=='batter'){
-      final out=await _selectOutBatter();
-      if(out==null || !mounted)return;
-      await _record(wicket:false,superBallDelivery:false,countsAsLegalBall:false,note:'retired_hurt_batter',dismissedBatterId:out['id'].toString(),dismissedBatterName:out['name'].toString(),allowAfterInningsLimit:true);
-      if(_events.isNotEmpty && _events.last['note']=='retired_hurt_batter'){
-        setState(()=>_replacementPending=true);
-        await _selectReplacementForDismissal(_events.last);
-      }
-    }else{
-      await _record(wicket:false,superBallDelivery:false,countsAsLegalBall:false,note:'retired_hurt_bowler',allowAfterInningsLimit:true);
-      if(_events.isNotEmpty && _events.last['note']=='retired_hurt_bowler')await _selectReplacementBowlerForRetiredHurt(_events.last);
+    if (_busy || !_lineupReady) return;
+    final out = await _selectOutBatter();
+    if (out == null || !mounted) return;
+    await _record(
+      wicket: false,
+      superBallDelivery: false,
+      countsAsLegalBall: false,
+      note: 'retired_hurt_batter',
+      dismissedBatterId: out['id'].toString(),
+      dismissedBatterName: out['name'].toString(),
+      allowAfterInningsLimit: true,
+    );
+    if (_events.isNotEmpty && _events.last['note'] == 'retired_hurt_batter') {
+      setState(() => _replacementPending = true);
+      await _selectReplacementForDismissal(_events.last);
     }
   }
 
@@ -1300,12 +1294,58 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
   }
 
 
+  Future<void> _handleOutOption(String label) async {
+    setState(() { _showOutMenu = false; _showMoreOutMenu = false; });
+    if (label == 'Retired Hurt') { await _retiredHurt(); return; }
+    final dismissal = switch (label.replaceAll('\n', ' ').trim()) {
+      'Bowled' => 'bowled',
+      'Caught' => 'caught',
+      'Run Out' => 'run_out',
+      'Stump' => 'stumped',
+      'Hit Wicket' => 'hit_wicket',
+      'LBW' => 'lbw',
+      'Obstructing the Field' => 'obstructing_field',
+      'Mankad' => 'mankad',
+      'Retired' => 'retired',
+      'Over the Fence' => 'over_the_fence',
+      'One Hand One Bounce' => 'one_hand_one_bounce',
+      'Hit the Ball Twice' => 'hit_ball_twice',
+      'Time Out' => 'timed_out',
+      _ => null,
+    };
+    if (dismissal == null || !mounted) return;
+    final details = await _collectDismissalDetails(dismissal);
+    if (details == null || !mounted) return;
+    await _record(
+      runs: details['runs'] as int? ?? 0,
+      extra: details['extra']?.toString() ?? 'none',
+      extras: details['extras'] as int? ?? 0,
+      wicket: true,
+      wicketType: dismissal,
+      superBallDelivery: false,
+      dismissedBatterId: details['dismissedBatterId']?.toString(),
+      dismissedBatterName: details['dismissedBatterName']?.toString(),
+      fielderPlayerId: details['fielderPlayerId']?.toString(),
+      fielderName: details['fielderName']?.toString(),
+      fielder2PlayerId: details['fielder2PlayerId']?.toString(),
+      fielder2Name: details['fielder2Name']?.toString(),
+      wicketkeeperPlayerId: details['wicketkeeperPlayerId']?.toString(),
+      wicketkeeperName: details['wicketkeeperName']?.toString(),
+      note: details['note']?.toString(),
+      countsAsLegalBall: details['countsAsLegalBall'] as bool?,
+      allowAfterInningsLimit: true,
+    );
+    if (_events.isNotEmpty && _events.last['is_wicket'] == true && _wickets < _maxWickets) {
+      await _selectReplacementForDismissal(_events.last);
+    }
+  }
+
   Widget _outOptionButton(String label, {bool green = false}) {
     return SizedBox(
       width: double.infinity,
       height: 58,
       child: ElevatedButton(
-        onPressed: () {},
+        onPressed: _busy ? null : () => _handleOutOption(label),
         style: ElevatedButton.styleFrom(
           backgroundColor: green ? const Color(0xFF16A34A) : const Color(0xFFF3F4F6),
           foregroundColor: green ? Colors.white : const Color(0xFF111827),
