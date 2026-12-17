@@ -1716,7 +1716,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
                         final label = isWicket
                             ? 'W'
                             : extra == 'wide'
-                                ? 'WD$extraRuns'
+                                ? (note.startsWith('wide_additional:') ? 'WD${note.split(':').last}' : (extraRuns <= 1 ? 'WD' : 'WD${extraRuns - 1}'))
                                 : extra == 'no_ball'
                                     ? 'NB${runs + extraRuns}'
                                     : isNoBallLegBye
@@ -1873,7 +1873,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
                                               final extraType = _showWideMenu ? 'wide' : (_showByeMenu ? 'bye' : 'leg_bye');
                                               setState(() { _showLegByeMenu = false; _showByeMenu = false; _showWideMenu = false; });
                                               if (extraType == 'wide') {
-                                                await _record(extra: 'wide', extras: n, note: 'wide_additional:${n - 1}', countsAsLegalBall: false);
+                                                await _record(extra: 'wide', extras: n + 1, note: 'wide_additional:$n', countsAsLegalBall: false);
                                               } else {
                                                 await _record(extra: extraType, extras: n);
                                               }
