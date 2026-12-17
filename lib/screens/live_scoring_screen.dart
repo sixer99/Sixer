@@ -182,7 +182,8 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
       final rawRuns=isSuperBall?batterRuns~/2:batterRuns;
       final rawExtras=isSuperBall?extraRuns~/2:extraRuns;
       final extraType=(last['extra_type']??'none').toString();
-      final physicalExtras=(extraType=='wide'||extraType=='no_ball')?(rawExtras>0?rawExtras-1:0):rawExtras;
+      final isNoBallBye=note.startsWith('nb_bye:')||note.startsWith('nb_leg_bye:');
+      final physicalExtras=(extraType=='wide'||extraType=='no_ball'||isNoBallBye)?(rawExtras>0?rawExtras-1:0):rawExtras;
       final physicalRuns=rawRuns+physicalExtras;
       final legalCount=events.where((e)=>e['counts_as_legal_ball']==true).length;
       final legal=last['counts_as_legal_ball']==true;
@@ -618,7 +619,8 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
       final isLegalDelivery = countsAsLegalBall ?? !['wide', 'no_ball'].contains(extra);
       // Score multipliers affect the team total, not physical strike rotation. Wide/No-ball base extras are not completed runs.
       final isManualAdjustment = note=='manual_add_runs' || note=='manual_penalty' || (note?.startsWith('manual_ball_') ?? false) || (note?.startsWith('manual_no_ball_') ?? false) || (note?.startsWith('retired_hurt_') ?? false);
-      final physicalExtras = (extra=='wide' || extra=='no_ball') ? (extras>0?extras-1:0) : extras;
+      final isNoBallBye = (note?.startsWith('nb_bye:') ?? false) || (note?.startsWith('nb_leg_bye:') ?? false);
+      final physicalExtras = (extra=='wide' || extra=='no_ball' || isNoBallBye) ? (extras>0?extras-1:0) : extras;
       final physicalRuns = isManualAdjustment ? 0 : runs + physicalExtras;
       final legalBallCount = data.where((event) => event['counts_as_legal_ball'] == true).length;
       final rotateForRuns = physicalRuns.isOdd;
@@ -1306,7 +1308,6 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
         builder: (dialogContext, setDialogState) {
           const royalBlue = Color(0xFF075A9E);
           const lightBlue = Color(0xFFE8F0FE);
-          const lightGray = Color(0xFFF3F4F6);
 
           Widget optionButton(String label, String value, {String? accent}) {
             return SizedBox(
@@ -1417,7 +1418,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
                         child: const Text('Boundary', style: TextStyle(color: royalBlue, fontWeight: FontWeight.bold)),
                       ),
                       const SizedBox(height: 4),
-                      optionButton('No Ball + Four', 'four', accent: ''),
+                      optionButton('No Ball + ', 'four', accent: 'Four'),
                     ])),
                     tile(Column(children: [
                       Container(
@@ -1426,7 +1427,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
                         child: const Text('Boundary', style: TextStyle(color: royalBlue, fontWeight: FontWeight.bold)),
                       ),
                       const SizedBox(height: 4),
-                      optionButton('No Ball + Six', 'six'),
+                      optionButton('No Ball + ', 'six', accent: 'Six'),
                     ])),
                     tile(runSelector('NB + Score', 'bat', scoreRuns, (v) => setDialogState(() => scoreRuns = v ?? 1))),
                     tile(runSelector('NB + Leg Bye', 'leg_bye', legByeRuns, (v) => setDialogState(() => legByeRuns = v ?? 1))),
