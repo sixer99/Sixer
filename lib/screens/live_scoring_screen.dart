@@ -1442,7 +1442,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     );
     if (selection == null || !mounted) return;
 
-    final choice = selection['type']?.toString();
+    final choice = selection['type']?.toString() ?? '';
     final runs = selection['runs'] as int? ?? 0;
     if (choice == 'only') {
       await _record(extra: 'no_ball', extras: 1, note: 'nb_only', countsAsLegalBall: false);
