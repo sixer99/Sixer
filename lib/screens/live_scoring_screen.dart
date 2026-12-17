@@ -656,18 +656,13 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
 
   Future<void> _undoLastBall() async {
     if(_busy||_matchEventCount==0)return;
-    final allEvents=await _service.getAllBallEvents(widget.matchId);
-    if(allEvents.isEmpty){_show('There are no recorded events to undo.');return;}
-    final latest=allEvents.last,eventId=latest['id']?.toString();
-    if(eventId==null||eventId.isEmpty){_show('Cannot undo: event ID is missing.');return;}
-    final confirmed=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
-      title:const Text('Undo last event?'),
-      content:const Text('The latest event in the match will be removed, including an event from a previous innings if needed. The score and active player state will be restored.'),
-      actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),TextButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Undo'))],
-    ));
-    if(confirmed!=true||!mounted)return;
     setState(()=>_busy=true);
     try{
+    final allEvents=await _service.getAllBallEvents(widget.matchId);
+    if(allEvents.isEmpty)return;
+    final latest=allEvents.last,eventId=latest['id']?.toString();
+    if(eventId==null||eventId.isEmpty)return;
+    if(!mounted)return;
       await _service.deleteBallEvent(eventId);
       final remaining=await _service.getAllBallEvents(widget.matchId);
       if(mounted)setState(()=>_matchEventCount=remaining.length);
@@ -744,8 +739,8 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
         }
         if(mounted&&_innings==2&&!_isSuperOver)await _refreshTarget();
       }
-      _show('Last event undone. Match state restored.');
-    }catch(e){_show('Could not undo event: $e');}
+      // Keep undo silent for fast scoring; no confirmation or success snackbar.
+    }catch(e){_show('Undo failed: $e');}
     finally{if(mounted)setState(()=>_busy=false);}
   }
 
