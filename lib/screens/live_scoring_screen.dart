@@ -79,6 +79,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
   bool _busy = false;
   bool _showLegByeMenu = false;
   bool _showByeMenu = false;
+  bool _showWideMenu = false;
 
   void _scrollBallStripToLatest() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -1269,9 +1270,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
 
   Future<void> _extra(String type) async {
     if (type == 'wide') {
-      final additional = await _pickRuns('Wide', 'Select: Only Wide (0) or Wide + additional runs (1–6).', 0, 6);
-      if (additional == null) return;
-      await _record(extra: 'wide', extras: 1 + additional, note: 'wide_additional:$additional', countsAsLegalBall: false);
+      setState(() => _showWideMenu = true);
       return;
     }
     final choice = await showDialog<String>(
@@ -1818,7 +1817,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
                         ),
                       ),
                     )
-                  : (_showLegByeMenu || _showByeMenu)
+                  : (_showLegByeMenu || _showByeMenu || _showWideMenu)
                       ? SizedBox(
                           height: 280,
                           child: Column(
@@ -1826,14 +1825,34 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
                               Row(
                                 children: [
                                   IconButton(
-                                    tooltip: _showByeMenu ? 'Close Byes' : 'Close Leg Byes',
-                                    onPressed: () => setState(() { _showLegByeMenu = false; _showByeMenu = false; }),
+                                    tooltip: _showWideMenu ? 'Close Wide' : (_showByeMenu ? 'Close Byes' : 'Close Leg Byes'),
+                                    onPressed: () => setState(() { _showLegByeMenu = false; _showByeMenu = false; _showWideMenu = false; }),
                                     icon: const Icon(Icons.close, color: Colors.white, size: 28),
                                   ),
                                   const SizedBox(width: 8),
-                                  Text(_showByeMenu ? 'Byes' : 'Leg Byes', style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold)),
+                                  Text(_showWideMenu ? 'Wide' : (_showByeMenu ? 'Byes' : 'Leg Byes'), style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold)),
                                 ],
                               ),
+                              if (_showWideMenu) ...[
+                                const SizedBox(height: 12),
+                                SizedBox(
+                                  width: 220,
+                                  height: 48,
+                                  child: ElevatedButton(
+                                    onPressed: _busy ? null : () async {
+                                      setState(() => _showWideMenu = false);
+                                      await _record(extra: 'wide', extras: 1, note: 'wide_additional:0', countsAsLegalBall: false);
+                                    },
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: const Color(0xFFF3F4F6),
+                                      foregroundColor: const Color(0xFF075A9E),
+                                      elevation: 4,
+                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+                                    ),
+                                    child: const Text('Only Wide', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                                  ),
+                                ),
+                              ],
                               const SizedBox(height: 6),
                               Expanded(
                                 child: Align(
@@ -1851,9 +1870,13 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
                                         for (int n = 1; n <= 8; n++)
                                           ElevatedButton(
                                             onPressed: _busy ? null : () async {
-                                              final extraType = _showByeMenu ? 'bye' : 'leg_bye';
-                                              setState(() { _showLegByeMenu = false; _showByeMenu = false; });
-                                              await _record(extra: extraType, extras: n);
+                                              final extraType = _showWideMenu ? 'wide' : (_showByeMenu ? 'bye' : 'leg_bye');
+                                              setState(() { _showLegByeMenu = false; _showByeMenu = false; _showWideMenu = false; });
+                                              if (extraType == 'wide') {
+                                                await _record(extra: 'wide', extras: n, note: 'wide_additional:${n - 1}', countsAsLegalBall: false);
+                                              } else {
+                                                await _record(extra: extraType, extras: n);
+                                              }
                                             },
                                             style: ElevatedButton.styleFrom(
                                               backgroundColor: const Color(0xFFF3F4F6),
@@ -1863,7 +1886,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
                                               padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
                                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
                                             ),
-                                            child: Text(_showByeMenu ? '$n-B' : '$n-LB', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+                                            child: Text(_showWideMenu ? '$n-W' : (_showByeMenu ? '$n-B' : '$n-LB'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
                                           ),
                                       ],
                                     ),
