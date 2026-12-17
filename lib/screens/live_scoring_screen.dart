@@ -1388,7 +1388,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
       fielderPlayerId: (dismissal == 'caught' || dismissal == 'one_hand_one_bounce') ? _outFielderId : null,
       fielderName: (dismissal == 'caught' || dismissal == 'one_hand_one_bounce') ? fielder == null ? null : fielder['player_name']?.toString() : null,
       wicketkeeperPlayerId: dismissal == 'stumped' ? _outFielderId : null,
-      wicketkeeperName: dismissal == 'stumped' ? fielder?['player_name']?.toString() : null,
+      wicketkeeperName: dismissal == 'stumped' ? (fielder == null ? null : fielder['player_name']?.toString()) : null,
       extra: isWide ? 'wide' : 'none', extras: isWide ? 1 : 0,
       countsAsLegalBall: dismissal == 'mankad' || dismissal == 'retired' ? false : !isWide,
       allowAfterInningsLimit: true);
