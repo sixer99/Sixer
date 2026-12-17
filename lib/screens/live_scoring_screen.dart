@@ -1322,6 +1322,40 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
       if (_events.isNotEmpty && _events.last['is_wicket'] == true && _wickets < _maxWickets) await _selectReplacementForDismissal(_events.last);
       return;
     }
+    final directDismissals = <String, String>{
+      'Bowled': 'bowled',
+      'Hit Wicket': 'hit_wicket',
+      'LBW': 'lbw',
+      'Over the Fence': 'over_the_fence',
+    };
+    if (directDismissals.containsKey(clean)) {
+      final dismissedId = _strikerPlayerId;
+      final dismissedName = _striker.text.trim();
+      if (dismissedId == null || dismissedName.isEmpty || !_lineupReady) {
+        _show('Select the striker before recording this OUT.');
+        return;
+      }
+      setState(() {
+        _showOutMenu = false;
+        _showMoreOutMenu = false;
+        _outSubmenuLabel = null;
+      });
+      await _record(
+        wicket: true,
+        wicketType: directDismissals[clean],
+        superBallDelivery: false,
+        dismissedBatterId: dismissedId,
+        dismissedBatterName: dismissedName,
+        countsAsLegalBall: true,
+        allowAfterInningsLimit: true,
+      );
+      if (_events.isNotEmpty && _events.last['is_wicket'] == true &&
+          _events.last['dismissed_batter_player_id']?.toString() == dismissedId &&
+          _wickets < _maxWickets) {
+        await _selectReplacementForDismissal(_events.last);
+      }
+      return;
+    }
     final dismissal = switch (clean) {
       'Bowled' => 'bowled', 'Caught' => 'caught', 'Stump' => 'stumped',
       'Hit Wicket' => 'hit_wicket', 'LBW' => 'lbw',
