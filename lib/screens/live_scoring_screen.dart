@@ -2036,11 +2036,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
                     ),
                     ElevatedButton(
                       style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFF3F4F6), foregroundColor: Colors.black, padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 4), elevation: 4, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18))),
-                      onPressed: _busy ? null : () async {
-                        final amount = await showDialog<int>(context: context, builder: (context) => AlertDialog(
-                          title: const Text('Manual total runs'),
-                          content: const Text('Select 4, 5, 6 or 7 runs. This does not count as a boundary.'),
-                          actions: [for (final n in [4, 5, 6, 7]) TextButton(onPressed: _busy ? null : _openRunsWithoutBallMenu
+                      onPressed: _busy ? null : _openRunsWithoutBallMenu,
                       child: const FittedBox(fit: BoxFit.scaleDown, child: Text('RUNS\nWithout\nBalls', textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11))),
                     ),
                     ElevatedButton(
