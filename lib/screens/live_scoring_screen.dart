@@ -1730,7 +1730,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
       final runs=e['batter_runs'] as int? ?? 0,ex=e['extra_runs'] as int? ?? 0,type=(e['extra_type']??'none').toString(),note=(e['note']??'').toString();
       final noBallAdjustment=note.startsWith('manual_no_ball_');
       final b=batters.putIfAbsent(name,()=>{'r':0,'b':0,'4':0,'6':0});if(!noBallAdjustment)b['r']=b['r']!+runs;
-      if(!noBallAdjustment&&e['counts_as_legal_ball']==true){b['b']=b['b']!+1;balls++;}
+      if(!noBallAdjustment&&type!='wide'&&e['wicket_type']!='retired'){b['b']=b['b']!+1;}if(e['counts_as_legal_ball']==true)balls++;
       if(note=='boundary_4')b['4']=b['4']!+1;if(note=='boundary_6')b['6']=b['6']!+1;
       total+=runs+ex-(e['penalty_runs'] as int? ?? 0);extras+=ex;
       final bw=bowlers.putIfAbsent(bowler,()=>{'r':0,'b':0,'w':0});
