@@ -1325,11 +1325,11 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
   Widget _buildOutMenu({required bool more}) {
     const mainOptions = [
       'Bowled', 'Caught', 'Run Out', 'Stump',
-      'Hit Wicket', 'LBW', 'Obstructing the Field', 'Retired Hurt',
+      'Hit Wicket', 'LBW', 'Obstructing\nthe Field', 'Retired Hurt',
     ];
     const moreOptions = [
       'Mankad', 'Retired', 'Over the Fence',
-      'One Hand One Bounce', 'Hit the Ball Twice', 'Time Out',
+      'One Hand\nOne Bounce', 'Hit the Ball Twice', 'Time Out',
     ];
     final options = more ? moreOptions : mainOptions;
     return Container(
