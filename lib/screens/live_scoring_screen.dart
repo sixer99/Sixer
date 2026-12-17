@@ -81,6 +81,8 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
   bool _showByeMenu = false;
   bool _showWideMenu = false;
   bool _showNoBallMenu = false;
+  bool _showOutMenu = false;
+  bool _showMoreOutMenu = false;
   int _noBallScoreRuns = 1;
   int _noBallLegByeRuns = 1;
   int _noBallByeRuns = 1;
@@ -1298,6 +1300,111 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
   }
 
 
+  Widget _outOptionButton(String label, {bool green = false}) {
+    return SizedBox(
+      width: double.infinity,
+      height: 58,
+      child: ElevatedButton(
+        onPressed: () {},
+        style: ElevatedButton.styleFrom(
+          backgroundColor: green ? const Color(0xFF16A34A) : const Color(0xFFF3F4F6),
+          foregroundColor: green ? Colors.white : const Color(0xFF111827),
+          elevation: 2,
+          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 4),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        ),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(label, textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildOutMenu({required bool more}) {
+    const mainOptions = [
+      'Bowled', 'Caught', 'Run Out', 'Stump',
+      'Hit Wicket', 'LBW', 'Obstructing the Field', 'Retired Hurt',
+    ];
+    const moreOptions = [
+      'Mankad', 'Retired', 'Over the Fence',
+      'One Hand One Bounce', 'Hit the Ball Twice', 'Time Out',
+    ];
+    final options = more ? moreOptions : mainOptions;
+    return Container(
+      height: 280,
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(10, 4, 10, 8),
+      decoration: BoxDecoration(
+        color: const Color(0xFF075A9E),
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Column(
+        children: [
+          Row(children: [
+            IconButton(
+              tooltip: 'Close Out menu',
+              onPressed: () => setState(() { _showOutMenu = false; _showMoreOutMenu = false; }),
+              icon: const Icon(Icons.close, color: Colors.white, size: 26),
+            ),
+            Container(width: 1, height: 28, color: Colors.white54),
+            const SizedBox(width: 12),
+            Expanded(child: Text(
+              more ? 'More (Out Options)' : 'Out (Wicket)',
+              style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold),
+            )),
+          ]),
+          const SizedBox(height: 5),
+          Expanded(
+            child: GridView.count(
+              crossAxisCount: more ? 2 : 4,
+              physics: const NeverScrollableScrollPhysics(),
+              padding: EdgeInsets.zero,
+              mainAxisSpacing: 7,
+              crossAxisSpacing: 7,
+              childAspectRatio: more ? 2.15 : 1.65,
+              children: [
+                for (final option in options)
+                  _outOptionButton(option, green: !more && option == 'Retired Hurt'),
+              ],
+            ),
+          ),
+          if (more)
+            SizedBox(
+              height: 38,
+              child: OutlinedButton.icon(
+                onPressed: () => setState(() => _showMoreOutMenu = false),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: Colors.white,
+                  side: const BorderSide(color: Colors.white, width: 1.5),
+                  shape: const StadiumBorder(),
+                  padding: const EdgeInsets.symmetric(horizontal: 28),
+                ),
+                icon: const Icon(Icons.arrow_back, size: 19),
+                label: const Text('Back', style: TextStyle(fontWeight: FontWeight.bold)),
+              ),
+            )
+          else
+            SizedBox(
+              height: 42,
+              width: 150,
+              child: ElevatedButton(
+                onPressed: () => setState(() => _showMoreOutMenu = true),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFFF59E0B),
+                  foregroundColor: Colors.white,
+                  elevation: 2,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+                ),
+                child: const Text('More', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildNoBallMenu() {
     const blue = Color(0xFF075A9E);
     const pale = Color(0xFFE8F0FE);
@@ -2061,6 +2168,8 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
                         ),
                       ),
                     )
+                  : _showOutMenu
+                  ? _buildOutMenu(more: _showMoreOutMenu)
                   : _showNoBallMenu
                   ? _buildNoBallMenu()
                   : (_showRunsWithBallMenu || _showRunsWithoutBallMenu || _showLegByeMenu || _showByeMenu || _showWideMenu)
@@ -2260,7 +2369,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
                     ),
                     ElevatedButton(
                       style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFF59E0B), foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 4), elevation: 4, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18))),
-                      onPressed: _busy ? null : _wicket,
+                      onPressed: _busy ? null : () => setState(() { _showOutMenu = true; _showMoreOutMenu = false; }),
                       child: const FittedBox(fit: BoxFit.scaleDown, child: Column(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.delete_outline_rounded, size: 25), SizedBox(height: 2), Text('OUT', maxLines: 1, softWrap: false, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15))])),
                     ),
                   ],
