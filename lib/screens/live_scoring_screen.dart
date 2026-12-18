@@ -149,7 +149,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
       if (note == 'boundary_4') row['fours'] = row['fours']! + 1;
       if (note == 'boundary_6') row['sixes'] = row['sixes']! + 1;
       if (!note.startsWith('manual_no_ball_')) row['runs'] = row['runs']! + (event['batter_runs'] as int? ?? 0);
-      if (!note.startsWith('manual_no_ball_') && event['extra_type'] != 'wide' && event['wicket_type'] != 'retired') row['balls'] = row['balls']! + 1;
+      if (!note.startsWith('manual_no_ball_') && event['extra_type'] != 'wide' && event['wicket_type'] != 'retired' && event['wicket_type'] != 'retired_out') row['balls'] = row['balls']! + 1;
     }
     return stats;
   }
@@ -2397,7 +2397,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
       final runs=e['batter_runs'] as int? ?? 0,ex=e['extra_runs'] as int? ?? 0,type=(e['extra_type']??'none').toString(),note=(e['note']??'').toString();
       final noBallAdjustment=note.startsWith('manual_no_ball_');
       final b=batters.putIfAbsent(name,()=>{'r':0,'b':0,'4':0,'6':0});if(!noBallAdjustment)b['r']=b['r']!+runs;
-      if(!noBallAdjustment&&type!='wide'&&e['wicket_type']!='retired'){b['b']=b['b']!+1;}if(e['counts_as_legal_ball']==true)balls++;
+      if(!noBallAdjustment&&type!='wide'&&e['wicket_type']!='retired'&&e['wicket_type']!='retired_out'){b['b']=b['b']!+1;}if(e['counts_as_legal_ball']==true)balls++;
       if(note=='boundary_4')b['4']=b['4']!+1;if(note=='boundary_6')b['6']=b['6']!+1;
       total+=runs+ex-(e['penalty_runs'] as int? ?? 0);extras+=ex;
       final bw=bowlers.putIfAbsent(bowler,()=>{'r':0,'b':0,'w':0});
@@ -2533,7 +2533,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
               child: Row(
                 children: [
                   for (var index = 0; index < _events.length; index++) ...[
-                    if (!((_events[index]['note'] ?? '').toString().startsWith('manual_no_ball_'))) ...[
+                    if (!((_events[index]['note'] ?? '').toString().startsWith('manual_no_ball_')) && _events[index]['wicket_type'] != 'retired' && _events[index]['wicket_type'] != 'retired_out') ...[
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 2),
                       child: Builder(builder: (context) {
