@@ -1748,7 +1748,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     }
 
     final label = _outSubmenuLabel;
-    if (label == 'Hit The Ball Twice') {
+    if (label?.toLowerCase() == 'hit the ball twice') {
       return Container(
         height: 280, width: double.infinity,
         padding: const EdgeInsets.fromLTRB(10, 4, 10, 12),
