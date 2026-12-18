@@ -149,7 +149,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
       if (note == 'boundary_4') row['fours'] = row['fours']! + 1;
       if (note == 'boundary_6') row['sixes'] = row['sixes']! + 1;
       if (!note.startsWith('manual_no_ball_')) row['runs'] = row['runs']! + (event['batter_runs'] as int? ?? 0);
-      if (!note.startsWith('manual_no_ball_') && !note.startsWith('retired_hurt_') && note != 'retired_out' && event['extra_type'] != 'wide' && event['wicket_type'] != 'retired' && event['wicket_type'] != 'retired_out') row['balls'] = row['balls']! + 1;
+      if (!note.startsWith('manual_no_ball_') && !note.startsWith('retired_hurt_') && note != 'retired_out' && note != 'timed_out' && event['extra_type'] != 'wide' && event['wicket_type'] != 'retired' && event['wicket_type'] != 'retired_out') row['balls'] = row['balls']! + 1;
     }
     return stats;
   }
@@ -186,7 +186,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     _nonStriker.text=(last['non_striker_name']??'').toString();_nonStrikerPlayerId=last['non_striker_player_id']?.toString();
     _bowler.text=(last['bowler_name']??'').toString();_bowlerPlayerId=last['bowler_player_id']?.toString();
     final note=(last['note']??'').toString(),wicketType=(last['wicket_type']??'').toString();
-    final nonDelivery=['manual_add_runs','manual_penalty','retired_hurt_batter','retired_hurt_bowler'].contains(note)||note.startsWith('manual_ball_')||note.startsWith('manual_no_ball_')||wicketType=='retired';
+    final nonDelivery=['manual_add_runs','manual_penalty','retired_hurt_batter','retired_hurt_bowler'].contains(note)||note.startsWith('manual_ball_')||note.startsWith('manual_no_ball_')||wicketType=='retired'||wicketType=='timed_out';
     if(!nonDelivery){
       final isSuperBall=last['is_super_ball']==true;
       final batterRuns=last['batter_runs'] as int? ?? 0,extraRuns=last['extra_runs'] as int? ?? 0;
@@ -1537,6 +1537,40 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     }
   }
 
+  Future<void> _recordRetiredOrTimedOutForBatter(String batterId, String dismissalLabel) async {
+    if (_busy || !_lineupReady) return;
+    final batting = _teamABatting ? _teamASquad : _teamBSquad;
+    final matches = batting.where((p) => p['id'].toString() == batterId).toList();
+    if (matches.isEmpty) return;
+    final batter = matches.first;
+    final isRetired = dismissalLabel == 'Retired';
+    final note = isRetired ? 'retired_out' : 'timed_out';
+    final wicketType = isRetired ? 'retired' : 'timed_out';
+    setState(() {
+      _showOutMenu = false;
+      _showMoreOutMenu = false;
+      _outSubmenuLabel = null;
+      _outDismissedBatterId = null;
+      _outFielderId = null;
+    });
+    await _record(
+      wicket: true,
+      wicketType: wicketType,
+      superBallDelivery: false,
+      countsAsLegalBall: false,
+      note: note,
+      dismissedBatterId: batterId,
+      dismissedBatterName: batter['player_name'].toString(),
+      allowAfterInningsLimit: true,
+    );
+    if (_events.isNotEmpty &&
+        _events.last['is_wicket'] == true &&
+        _events.last['dismissed_batter_player_id']?.toString() == batterId &&
+        _wickets < _maxWickets) {
+      await _selectReplacementForDismissal(_events.last);
+    }
+  }
+
   Future<void> _confirmOutSubmenu() async {
     final label = _outSubmenuLabel;
     if (label == null || _outDismissedBatterId == null || _busy) return;
@@ -1607,6 +1641,42 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
 
   Widget _buildOutMenu({required bool more}) {
     final retiredHurtLabel = _outSubmenuLabel;
+    if (retiredHurtLabel == 'Retired' || retiredHurtLabel == 'Time Out') {
+      final strikerAvailable = _strikerPlayerId != null && _striker.text.trim().isNotEmpty;
+      final nonStrikerAvailable = _nonStrikerPlayerId != null && _nonStriker.text.trim().isNotEmpty;
+      final label = retiredHurtLabel!;
+      return Container(
+        height: 280, width: double.infinity,
+        padding: const EdgeInsets.fromLTRB(10, 4, 10, 12),
+        decoration: BoxDecoration(color: const Color(0xFF075A9E), borderRadius: BorderRadius.circular(18)),
+        child: Column(children: [
+          Row(children: [
+            IconButton(
+              tooltip: 'Close $label',
+              onPressed: () => setState(() { _outSubmenuLabel = null; _showOutMenu = false; _showMoreOutMenu = false; }),
+              icon: const Icon(Icons.arrow_back, color: Colors.white, size: 26),
+            ),
+            const SizedBox(width: 8),
+            Expanded(child: Text(label, style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold))),
+          ]),
+          const Spacer(),
+          Row(children: [
+            Expanded(child: SizedBox(height: 58, child: ElevatedButton(
+              onPressed: _busy || !strikerAvailable ? null : () => _recordRetiredOrTimedOutForBatter(_strikerPlayerId!, label),
+              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFF3F4F6), foregroundColor: Colors.black, shape: const StadiumBorder()),
+              child: Text(strikerAvailable ? _striker.text : 'Striker', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            ))),
+            const SizedBox(width: 12),
+            Expanded(child: SizedBox(height: 58, child: ElevatedButton(
+              onPressed: _busy || !nonStrikerAvailable ? null : () => _recordRetiredOrTimedOutForBatter(_nonStrikerPlayerId!, label),
+              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFF59E0B), foregroundColor: Colors.black, shape: const StadiumBorder()),
+              child: Text(nonStrikerAvailable ? _nonStriker.text : 'Non-striker', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            ))),
+          ]),
+          const Spacer(),
+        ]),
+      );
+    }
     if (retiredHurtLabel == 'Retired Hurt') {
       final strikerAvailable = _strikerPlayerId != null && _striker.text.trim().isNotEmpty;
       final nonStrikerAvailable = _nonStrikerPlayerId != null && _nonStriker.text.trim().isNotEmpty;
@@ -2398,7 +2468,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
       final runs=e['batter_runs'] as int? ?? 0,ex=e['extra_runs'] as int? ?? 0,type=(e['extra_type']??'none').toString(),note=(e['note']??'').toString();
       final noBallAdjustment=note.startsWith('manual_no_ball_');
       final b=batters.putIfAbsent(name,()=>{'r':0,'b':0,'4':0,'6':0});if(!noBallAdjustment)b['r']=b['r']!+runs;
-      if(!noBallAdjustment&&!note.startsWith('retired_hurt_')&&note!='retired_out'&&type!='wide'&&e['wicket_type']!='retired'&&e['wicket_type']!='retired_out'){b['b']=b['b']!+1;}if(e['counts_as_legal_ball']==true)balls++;
+      if(!noBallAdjustment&&!note.startsWith('retired_hurt_')&&note!='retired_out'&&note!='timed_out'&&type!='wide'&&e['wicket_type']!='retired'&&e['wicket_type']!='retired_out'){b['b']=b['b']!+1;}if(e['counts_as_legal_ball']==true)balls++;
       if(note=='boundary_4')b['4']=b['4']!+1;if(note=='boundary_6')b['6']=b['6']!+1;
       total+=runs+ex-(e['penalty_runs'] as int? ?? 0);extras+=ex;
       final bw=bowlers.putIfAbsent(bowler,()=>{'r':0,'b':0,'w':0});
@@ -2534,7 +2604,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
               child: Row(
                 children: [
                   for (var index = 0; index < _events.length; index++) ...[
-                    if (!((_events[index]['note'] ?? '').toString().startsWith('manual_no_ball_')) && !((_events[index]['note'] ?? '').toString().startsWith('retired_hurt_')) && _events[index]['note'] != 'retired_out' && _events[index]['wicket_type'] != 'retired' && _events[index]['wicket_type'] != 'retired_out') ...[
+                    if (!((_events[index]['note'] ?? '').toString().startsWith('manual_no_ball_')) && !((_events[index]['note'] ?? '').toString().startsWith('retired_hurt_')) && _events[index]['note'] != 'retired_out' && _events[index]['note'] != 'timed_out' && _events[index]['wicket_type'] != 'retired' && _events[index]['wicket_type'] != 'retired_out') ...[
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 2),
                       child: Builder(builder: (context) {
