@@ -1853,21 +1853,33 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
             const SizedBox(height: 18),
             const Text('Bowler Name', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
             const SizedBox(height: 8),
-            DropdownButtonFormField<String>(
-              value: null,
-              hint: Text(currentBowlerName.isEmpty ? 'Select Bowler Name' : 'Select $currentBowlerName'),
-              dropdownColor: Colors.white,
-              decoration: const InputDecoration(
-                filled: true, fillColor: Colors.white,
-                contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(6),
               ),
-              items: currentBowlerId == null || currentBowlerName.isEmpty
-                  ? const []
-                  : [DropdownMenuItem(value: currentBowlerId, child: Text(currentBowlerName))],
-              onChanged: _busy ? null : (value) async {
-                if (value == null) return;
-                await _recordMankadBySelectedFielder(value);
-              },
+              child: Text(
+                currentBowlerName.isEmpty ? 'Bowler not selected' : currentBowlerName,
+                style: const TextStyle(color: Color(0xFF111827), fontSize: 17),
+              ),
+            ),
+            const Spacer(),
+            SizedBox(
+              width: double.infinity,
+              height: 52,
+              child: ElevatedButton(
+                onPressed: _busy || currentBowlerId == null || currentBowlerName.isEmpty
+                    ? null
+                    : () => _recordMankadBySelectedFielder(currentBowlerId),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFFF59E0B),
+                  foregroundColor: Colors.black,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+                child: const Text('Done', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              ),
             ),
           ],
         ),
