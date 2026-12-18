@@ -1523,13 +1523,10 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
       _show('Select the non-striker before recording Mankad OUT.');
       return;
     }
-    final fielding = _teamABatting ? _teamBSquad : _teamASquad;
-    final matches = fielding.where((p) => p['id'].toString() == fielderId).toList();
-    if (matches.isEmpty) {
-      _show('Select a valid bowler / fielder.');
+    if (fielderId != _bowlerPlayerId || _bowler.text.trim().isEmpty) {
+      _show('Select the current bowler.');
       return;
     }
-    final fielder = matches.first;
     setState(() {
       _outSubmenuLabel = null;
       _showOutMenu = false;
@@ -1543,8 +1540,8 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
       superBallDelivery: false,
       dismissedBatterId: dismissedId,
       dismissedBatterName: dismissedName,
-      fielderPlayerId: fielderId,
-      fielderName: fielder['player_name']?.toString(),
+      fielderPlayerId: _bowlerPlayerId,
+      fielderName: _bowler.text.trim(),
       countsAsLegalBall: false,
       allowAfterInningsLimit: true,
     );
@@ -1843,7 +1840,8 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
       );
     }
     if (label == 'Mankad') {
-      final fielding = _teamABatting ? _teamBSquad : _teamASquad;
+      final currentBowlerId = _bowlerPlayerId;
+      final currentBowlerName = _bowler.text.trim();
       return Container(
         height: 280, width: double.infinity,
         padding: const EdgeInsets.fromLTRB(12, 18, 12, 12),
@@ -1853,20 +1851,19 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
           children: [
             const Text('Mankad', style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold)),
             const SizedBox(height: 18),
-            const Text('Bowler / Fielder Name', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+            const Text('Bowler Name', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
             const SizedBox(height: 8),
             DropdownButtonFormField<String>(
-              value: fielding.any((p) => p['id'].toString() == _outFielderId) ? _outFielderId : null,
-              hint: const Text('Select Bowler / Fielder Name'),
+              value: null,
+              hint: Text(currentBowlerName.isEmpty ? 'Select Bowler Name' : 'Select $currentBowlerName'),
               dropdownColor: Colors.white,
               decoration: const InputDecoration(
                 filled: true, fillColor: Colors.white,
                 contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               ),
-              items: fielding.map((p) => DropdownMenuItem(
-                value: p['id'].toString(),
-                child: Text(p['player_name'].toString()),
-              )).toList(),
+              items: currentBowlerId == null || currentBowlerName.isEmpty
+                  ? const []
+                  : [DropdownMenuItem(value: currentBowlerId, child: Text(currentBowlerName))],
               onChanged: _busy ? null : (value) async {
                 if (value == null) return;
                 await _recordMankadBySelectedFielder(value);
