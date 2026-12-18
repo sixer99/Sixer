@@ -1299,6 +1299,36 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
   }
 
 
+  Future<void> _recordHitBallTwice({required bool noBall}) async {
+    final dismissedId = _strikerPlayerId;
+    final dismissedName = _striker.text.trim();
+    if (dismissedId == null || dismissedName.isEmpty || !_lineupReady || _busy) {
+      _show('Select the striker before recording this OUT.');
+      return;
+    }
+    setState(() {
+      _showOutMenu = false;
+      _showMoreOutMenu = false;
+      _outSubmenuLabel = null;
+    });
+    await _record(
+      wicket: true,
+      wicketType: 'hit_ball_twice',
+      superBallDelivery: false,
+      dismissedBatterId: dismissedId,
+      dismissedBatterName: dismissedName,
+      extra: noBall ? 'no_ball' : 'none',
+      extras: noBall ? 1 : 0,
+      countsAsLegalBall: !noBall,
+      allowAfterInningsLimit: true,
+    );
+    if (_events.isNotEmpty && _events.last['is_wicket'] == true &&
+        _events.last['dismissed_batter_player_id']?.toString() == dismissedId &&
+        _wickets < _maxWickets) {
+      await _selectReplacementForDismissal(_events.last);
+    }
+  }
+
   Future<void> _recordHitWicket({required bool wide}) async {
     final dismissedId = _strikerPlayerId;
     final dismissedName = _striker.text.trim();
@@ -1718,6 +1748,44 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     }
 
     final label = _outSubmenuLabel;
+    if (label == 'Hit The Ball Twice') {
+      return Container(
+        height: 280, width: double.infinity,
+        padding: const EdgeInsets.fromLTRB(10, 4, 10, 12),
+        decoration: BoxDecoration(color: const Color(0xFF075A9E), borderRadius: BorderRadius.circular(18)),
+        child: Column(children: [
+          Row(children: [
+            IconButton(
+              tooltip: 'Close Hit The Ball Twice',
+              onPressed: () => setState(() { _outSubmenuLabel = null; _showOutMenu = false; _showMoreOutMenu = false; }),
+              icon: const Icon(Icons.close, color: Colors.white, size: 28),
+            ),
+            const SizedBox(width: 8),
+            const Expanded(child: Text('Hit The Ball Twice', style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold))),
+          ]),
+          const Spacer(),
+          Row(children: [
+            Expanded(child: SizedBox(height: 72, child: ElevatedButton(
+              onPressed: _busy ? null : () => _recordHitBallTwice(noBall: false),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF075A9E), foregroundColor: Colors.white,
+                elevation: 3, side: const BorderSide(color: Colors.white, width: 1.5),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18))),
+              child: const Text('Legal Ball', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
+            ))),
+            const SizedBox(width: 12),
+            Expanded(child: SizedBox(height: 72, child: ElevatedButton(
+              onPressed: _busy ? null : () => _recordHitBallTwice(noBall: true),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFF59E0B), foregroundColor: Colors.white,
+                elevation: 3, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18))),
+              child: const Text('No Ball', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
+            ))),
+          ]),
+          const Spacer(),
+        ]),
+      );
+    }
     if (label == 'Hit Wicket') {
       return Container(
         height: 280,
