@@ -937,7 +937,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
               CircleAvatar(radius: 17, backgroundColor: const Color(0xFFE8F0FE),
                 child: Icon(player == null ? Icons.add : Icons.person, color: const Color(0xFF075A9E), size: 19)),
               const SizedBox(width: 10),
-              Expanded(child: Text(player?.['player_name']?.toString() ?? label,
+              Expanded(child: Text(player == null ? label : player['player_name'].toString(),
                 style: const TextStyle(color: Color(0xFF202124), fontWeight: FontWeight.w600))),
               if (player != null) const Icon(Icons.edit, size: 17, color: Color(0xFF075A9E)),
             ]),
