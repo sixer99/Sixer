@@ -1605,8 +1605,8 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
   }
 
   Widget _buildOutMenu({required bool more}) {
-    final label = _outSubmenuLabel;
-    if (label == 'Retired Hurt') {
+    final retiredHurtLabel = _outSubmenuLabel;
+    if (retiredHurtLabel == 'Retired Hurt') {
       final strikerAvailable = _strikerPlayerId != null && _striker.text.trim().isNotEmpty;
       final nonStrikerAvailable = _nonStrikerPlayerId != null && _nonStriker.text.trim().isNotEmpty;
       return Container(
