@@ -1483,6 +1483,21 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     if (dismissal == null) return;
     final batting = _teamABatting ? _teamASquad : _teamBSquad;
     final fielding = _teamABatting ? _teamBSquad : _teamASquad;
+    if (dismissal == 'mankad') {
+      if (_nonStrikerPlayerId == null || _nonStriker.text.trim().isEmpty || !_lineupReady) {
+        _show('Select the non-striker before recording Mankad OUT.');
+        return;
+      }
+      setState(() {
+        _showOutMenu = true;
+        _showMoreOutMenu = false;
+        _outSubmenuLabel = 'Mankad';
+        _outDismissedBatterId = _nonStrikerPlayerId;
+        _outFielderId = null;
+        _outWideDelivery = false;
+      });
+      return;
+    }
     if (dismissal == 'retired_hurt') {
       setState(() {
         _showOutMenu = true; _outSubmenuLabel = clean;
@@ -1498,6 +1513,47 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
       _outFielderId = requiresFielder || fielding.isEmpty ? null : fielding.first['id'].toString();
       _outWideDelivery = false;
     });
+  }
+
+  Future<void> _recordMankadBySelectedFielder(String? fielderId) async {
+    if (fielderId == null || _busy || !_lineupReady) return;
+    final dismissedId = _nonStrikerPlayerId;
+    final dismissedName = _nonStriker.text.trim();
+    if (dismissedId == null || dismissedName.isEmpty) {
+      _show('Select the non-striker before recording Mankad OUT.');
+      return;
+    }
+    final fielding = _teamABatting ? _teamBSquad : _teamASquad;
+    final matches = fielding.where((p) => p['id'].toString() == fielderId).toList();
+    if (matches.isEmpty) {
+      _show('Select a valid bowler / fielder.');
+      return;
+    }
+    final fielder = matches.first;
+    setState(() {
+      _outSubmenuLabel = null;
+      _showOutMenu = false;
+      _showMoreOutMenu = false;
+      _outDismissedBatterId = null;
+      _outFielderId = null;
+    });
+    await _record(
+      wicket: true,
+      wicketType: 'mankad',
+      superBallDelivery: false,
+      dismissedBatterId: dismissedId,
+      dismissedBatterName: dismissedName,
+      fielderPlayerId: fielderId,
+      fielderName: fielder['player_name']?.toString(),
+      countsAsLegalBall: false,
+      allowAfterInningsLimit: true,
+    );
+    if (_events.isNotEmpty &&
+        _events.last['is_wicket'] == true &&
+        _events.last['dismissed_batter_player_id']?.toString() == dismissedId &&
+        _wickets < _maxWickets) {
+      await _selectReplacementForDismissal(_events.last);
+    }
   }
 
   Future<void> _recordCaughtBySelectedFielder(String label, String? fielderId) async {
@@ -1784,6 +1840,40 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
           ]),
           const Spacer(),
         ]),
+      );
+    }
+    if (label == 'Mankad') {
+      final fielding = _teamABatting ? _teamBSquad : _teamASquad;
+      return Container(
+        height: 280, width: double.infinity,
+        padding: const EdgeInsets.fromLTRB(12, 18, 12, 12),
+        decoration: BoxDecoration(color: const Color(0xFF075A9E), borderRadius: BorderRadius.circular(18)),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Mankad', style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 18),
+            const Text('Bowler / Fielder Name', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 8),
+            DropdownButtonFormField<String>(
+              value: fielding.any((p) => p['id'].toString() == _outFielderId) ? _outFielderId : null,
+              hint: const Text('Select Bowler / Fielder Name'),
+              dropdownColor: Colors.white,
+              decoration: const InputDecoration(
+                filled: true, fillColor: Colors.white,
+                contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              ),
+              items: fielding.map((p) => DropdownMenuItem(
+                value: p['id'].toString(),
+                child: Text(p['player_name'].toString()),
+              )).toList(),
+              onChanged: _busy ? null : (value) async {
+                if (value == null) return;
+                await _recordMankadBySelectedFielder(value);
+              },
+            ),
+          ],
+        ),
       );
     }
     if (label == 'Hit Wicket') {
