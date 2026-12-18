@@ -1512,6 +1512,31 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     }
   }
 
+  Future<void> _recordRetiredHurtForBatter(String batterId) async {
+    if (_busy || !_lineupReady) return;
+    final batting = _teamABatting ? _teamASquad : _teamBSquad;
+    final batter = batting.firstWhere((p) => p['id'].toString() == batterId);
+    setState(() {
+      _showOutMenu = false;
+      _showMoreOutMenu = false;
+      _outSubmenuLabel = null;
+      _outDismissedBatterId = null;
+    });
+    await _record(
+      wicket: false,
+      superBallDelivery: false,
+      countsAsLegalBall: false,
+      note: 'retired_hurt_batter',
+      dismissedBatterId: batterId,
+      dismissedBatterName: batter['player_name'].toString(),
+      allowAfterInningsLimit: true,
+    );
+    if (_events.isNotEmpty && _events.last['note'] == 'retired_hurt_batter') {
+      setState(() => _replacementPending = true);
+      await _selectReplacementForDismissal(_events.last);
+    }
+  }
+
   Future<void> _confirmOutSubmenu() async {
     final label = _outSubmenuLabel;
     if (label == null || _outDismissedBatterId == null || _busy) return;
@@ -1580,6 +1605,47 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
   }
 
   Widget _buildOutMenu({required bool more}) {
+    final label = _outSubmenuLabel;
+    if (label == 'Retired Hurt') {
+      final strikerAvailable = _strikerPlayerId != null && _striker.text.trim().isNotEmpty;
+      final nonStrikerAvailable = _nonStrikerPlayerId != null && _nonStriker.text.trim().isNotEmpty;
+      return Container(
+        height: 280, width: double.infinity,
+        padding: const EdgeInsets.fromLTRB(10, 4, 10, 12),
+        decoration: BoxDecoration(color: const Color(0xFF075A9E), borderRadius: BorderRadius.circular(18)),
+        child: Column(children: [
+          Row(children: [
+            IconButton(
+              tooltip: 'Close Retired Hurt',
+              onPressed: () => setState(() { _outSubmenuLabel = null; _showOutMenu = false; _showMoreOutMenu = false; }),
+              icon: const Icon(Icons.arrow_back, color: Colors.white, size: 26),
+            ),
+            const SizedBox(width: 8),
+            const Expanded(child: Text('Retired Hurt', style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold))),
+          ]),
+          const Padding(
+            padding: EdgeInsets.only(top: 2, bottom: 16),
+            child: Text('without Counting a ball', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
+          ),
+          const Align(alignment: Alignment.centerLeft, child: Text('Batsman', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15))),
+          const SizedBox(height: 10),
+          Row(children: [
+            Expanded(child: SizedBox(height: 58, child: ElevatedButton(
+              onPressed: _busy || !strikerAvailable ? null : () => _recordRetiredHurtForBatter(_strikerPlayerId!),
+              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFF3F4F6), foregroundColor: Colors.black, shape: const StadiumBorder()),
+              child: Text(strikerAvailable ? _striker.text : 'Striker', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            ))),
+            const SizedBox(width: 12),
+            Expanded(child: SizedBox(height: 58, child: ElevatedButton(
+              onPressed: _busy || !nonStrikerAvailable ? null : () => _recordRetiredHurtForBatter(_nonStrikerPlayerId!),
+              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFF59E0B), foregroundColor: Colors.black, shape: const StadiumBorder()),
+              child: Text(nonStrikerAvailable ? _nonStriker.text : 'Non-striker', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            ))),
+          ]),
+        ]),
+      );
+    }
+
     final label = _outSubmenuLabel;
     if (label == 'Hit Wicket') {
       return Container(
