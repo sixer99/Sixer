@@ -876,67 +876,206 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
   }
 
   Future<Map<String, dynamic>?> _runOutForm() async {
-    final batting=_teamABatting ? _teamASquad : _teamBSquad;
-    final fielding=_teamABatting ? _teamBSquad : _teamASquad;
-    final activeBatters=batting.where((p)=>p['id'].toString()==_strikerPlayerId || p['id'].toString()==_nonStrikerPlayerId).toList();
-    if(activeBatters.length<2 || fielding.isEmpty){_show('Run Out form needs both current batsmen and at least one fielder in the squads.');return null;}
-    String? outId=_strikerPlayerId;
-    String? fielder1Id=fielding.first['id'].toString();
-    String? fielder2Id;
-    final recentFielders=_teamABatting?_teamBRecentIds:_teamARecentIds;
-    bool includeFielder2=false;
-    int completedRuns=0;
-    String runType='none';
-    String deliveryType='none';
-    final result=await showDialog<Map<String,dynamic>>(context:context,barrierDismissible:false,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialogState)=>AlertDialog(
-      title:const Text('Run Out'),
-      content:SizedBox(width:440,child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
-        DropdownButtonFormField<String>(value:outId,decoration:const InputDecoration(labelText:'Out Batsman *'),
-          items:activeBatters.map((p)=>DropdownMenuItem(value:p['id'].toString(),child:Text(p['player_name'].toString()))).toList(),onChanged:(v)=>setDialogState(()=>outId=v)),
-        OutlinedButton.icon(icon:const Icon(Icons.person_search),label:Text('Fielder 01 *\n${fielding.firstWhere((p)=>p['id'].toString()==fielder1Id)['player_name']}'),
-          onPressed:() async {final id=await _pickSquadPlayer(fielding,title:'Fielder 01',excludedIds:{if(fielder2Id!=null)fielder2Id!},recentIds:recentFielders);if(id!=null)setDialogState(() { fielder1Id=id; if(fielder2Id==id)fielder2Id=null; });}),
-        SwitchListTile(title:const Text('Add Fielder 02 (optional)'),value:includeFielder2,onChanged:(v)=>setDialogState(()=>includeFielder2=v)),
-        if(includeFielder2) OutlinedButton.icon(icon:const Icon(Icons.person_search),label:Text('Fielder 02\n'+(fielder2Id==null?'Select Fielder 02':fielding.firstWhere((p)=>p['id'].toString()==fielder2Id)['player_name'].toString())),
-          onPressed:() async {final id=await _pickSquadPlayer(fielding,title:'Fielder 02',excludedIds:{if(fielder1Id!=null)fielder1Id!},recentIds:recentFielders);if(id!=null)setDialogState(()=>fielder2Id=id);}),
-        DropdownButtonFormField<int>(value:completedRuns,decoration:const InputDecoration(labelText:'Completed Runs (optional)'),
-          items:[for(int n=0;n<=7;n++)DropdownMenuItem(value:n,child:Text(n==0?'None':'$n runs'))],onChanged:(v)=>setDialogState(()=>completedRuns=v??0)),
-        DropdownButtonFormField<String>(value:runType,decoration:const InputDecoration(labelText:'Run Type (optional)'),
-          items:const [DropdownMenuItem(value:'none',child:Text('None')),DropdownMenuItem(value:'bye',child:Text('Byes')),DropdownMenuItem(value:'leg_bye',child:Text('Leg Byes'))],onChanged:(v)=>setDialogState(()=>runType=v??'none')),
-        DropdownButtonFormField<String>(value:deliveryType,decoration:const InputDecoration(labelText:'Delivery Type (optional)'),
-          items:const [DropdownMenuItem(value:'none',child:Text('None')),DropdownMenuItem(value:'no_ball',child:Text('No Ball')),DropdownMenuItem(value:'wide',child:Text('Wide'))],onChanged:(v)=>setDialogState(()=>deliveryType=v??'none')),
-      ]))),
-      actions:[TextButton(onPressed:()=>Navigator.pop(ctx,null),child:const Text('Cancel')),FilledButton(onPressed:outId!=null && fielder1Id!=null?()=>Navigator.pop(ctx,{
-        'outId':outId,'fielder1Id':fielder1Id,'fielder2Id':includeFielder2?fielder2Id:null,'completedRuns':completedRuns,'runType':runType,'deliveryType':deliveryType
-      }):null,child:const Text('DONE'))],
-    )));
-    if(result==null || !mounted)return null;
-    final out=activeBatters.firstWhere((p)=>p['id'].toString()==result['outId']);
-    final fielder1=fielding.firstWhere((p)=>p['id'].toString()==result['fielder1Id']);
-    final fielder2IdResult=result['fielder2Id']?.toString();
-    final fielder2=fielder2IdResult==null?null:fielding.firstWhere((p)=>p['id'].toString()==fielder2IdResult);
-    final runs=result['completedRuns'] as int? ?? 0;
-    final runTypeResult=result['runType'].toString();
-    final deliveryTypeResult=result['deliveryType'].toString();
-    var actualRuns=runs;
-    var extra='none';
-    var extras=0;
-    var countsLegal=true;
-    if(deliveryTypeResult!='none'){
-      extra=deliveryTypeResult;
-      extras=runs+1;
-      actualRuns=0;
-      countsLegal=false;
-    }else if(runTypeResult!='none'){
-      extra=runTypeResult;
-      extras=runs;
-      actualRuns=0;
+    final batting = _teamABatting ? _teamASquad : _teamBSquad;
+    final fielding = _teamABatting ? _teamBSquad : _teamASquad;
+    final activeBatters = batting.where((p) =>
+      p['id'].toString() == _strikerPlayerId || p['id'].toString() == _nonStrikerPlayerId).toList();
+    if (activeBatters.length < 2 || fielding.isEmpty) {
+      _show('Run Out form needs both current batsmen and at least one fielder in the squads.');
+      return null;
     }
+
+    String? outId;
+    String? fielder1Id;
+    String? fielder2Id;
+    final recentFielders = _teamABatting ? _teamBRecentIds : _teamARecentIds;
+    bool includeFielder2 = false;
+    int completedRuns = 0;
+    String runType = 'none';
+    String deliveryType = 'none';
+
+    final result = await showDialog<Map<String, dynamic>>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => StatefulBuilder(builder: (ctx, setDialogState) {
+        final selectedOut = activeBatters.where((p) => p['id'].toString() == outId).firstOrNull;
+        final selectedFielder1 = fielding.where((p) => p['id'].toString() == fielder1Id).firstOrNull;
+        final selectedFielder2 = fielding.where((p) => p['id'].toString() == fielder2Id).firstOrNull;
+        Widget sectionTitle(String title, {String? subtitle}) => Padding(
+          padding: const EdgeInsets.only(top: 14, bottom: 8),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Align(alignment: Alignment.centerLeft, child: Text(title,
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Color(0xFF202124)))),
+            if (subtitle != null) Padding(padding: const EdgeInsets.only(top: 3), child: Text(subtitle,
+              style: const TextStyle(fontSize: 11, color: Colors.black54))),
+          ]),
+        );
+        Widget playerCard(Map<String, dynamic> player, bool selected, VoidCallback onTap) =>
+          Expanded(child: InkWell(onTap: onTap, borderRadius: BorderRadius.circular(12),
+            child: Container(padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
+              decoration: BoxDecoration(color: selected ? const Color(0xFFE8F0FE) : Colors.white,
+                border: Border.all(color: selected ? const Color(0xFF075A9E) : const Color(0xFFD9DEE7), width: selected ? 2 : 1),
+                borderRadius: BorderRadius.circular(12)),
+              child: Column(children: [
+                CircleAvatar(radius: 22, backgroundColor: const Color(0xFFE8F0FE),
+                  child: Text((player['player_name'] ?? '?').toString().trim().isEmpty ? '?' :
+                    (player['player_name'] ?? '?').toString().trim().substring(0, 1).toUpperCase(),
+                    style: const TextStyle(color: Color(0xFF075A9E), fontWeight: FontWeight.bold))),
+                const SizedBox(height: 7),
+                Text(player['player_name'].toString(), textAlign: TextAlign.center, maxLines: 2,
+                  overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                if (selected) const Padding(padding: EdgeInsets.only(top: 4), child: Icon(Icons.check_circle, color: Color(0xFF075A9E), size: 17)),
+              ]),
+            )));
+        Widget selectFielderButton(String label, Map<String, dynamic>? player, VoidCallback onTap) =>
+          SizedBox(width: double.infinity, child: OutlinedButton(
+            onPressed: onTap, style: OutlinedButton.styleFrom(
+              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
+              side: const BorderSide(color: Color(0xFFD9DEE7)),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
+            child: Row(children: [
+              CircleAvatar(radius: 17, backgroundColor: const Color(0xFFE8F0FE),
+                child: Icon(player == null ? Icons.add : Icons.person, color: const Color(0xFF075A9E), size: 19)),
+              const SizedBox(width: 10),
+              Expanded(child: Text(player == null ? label : player['player_name'].toString(),
+                style: const TextStyle(color: Color(0xFF202124), fontWeight: FontWeight.w600))),
+              if (player != null) const Icon(Icons.edit, size: 17, color: Color(0xFF075A9E)),
+            ]),
+          ));
+        Widget choice(String label, bool selected, VoidCallback onTap, {double width = 54}) =>
+          SizedBox(width: width, height: 43, child: OutlinedButton(
+            onPressed: onTap,
+            style: OutlinedButton.styleFrom(
+              padding: EdgeInsets.zero,
+              backgroundColor: selected ? const Color(0xFFE8F0FE) : Colors.white,
+              foregroundColor: selected ? const Color(0xFF075A9E) : const Color(0xFF202124),
+              side: BorderSide(color: selected ? const Color(0xFF075A9E) : const Color(0xFFD9DEE7), width: selected ? 2 : 1),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9))),
+            child: Text(label, style: const TextStyle(fontWeight: FontWeight.bold))));
+        return Dialog(
+          insetPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 20),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 470, maxHeight: 720),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Container(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                decoration: const BoxDecoration(color: Color(0xFF075A9E),
+                  borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+                  border: Border(bottom: BorderSide(color: Color(0xFFF59E0B), width: 2))),
+                child: Row(children: [
+                  IconButton(onPressed: () => Navigator.pop(ctx, null),
+                    icon: const Icon(Icons.close, color: Colors.white)),
+                  const Expanded(child: Text('Run Out', textAlign: TextAlign.center,
+                    style: TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.bold))),
+                  const SizedBox(width: 48),
+                ])),
+              Flexible(child: SingleChildScrollView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  sectionTitle('Select the batsman *'),
+                  Row(children: [
+                    playerCard(activeBatters[0], outId == activeBatters[0]['id'].toString(),
+                      () => setDialogState(() => outId = activeBatters[0]['id'].toString())),
+                    const SizedBox(width: 10),
+                    playerCard(activeBatters[1], outId == activeBatters[1]['id'].toString(),
+                      () => setDialogState(() => outId = activeBatters[1]['id'].toString())),
+                  ]),
+                  sectionTitle('Select fielder', subtitle: 'Fielder 01 is mandatory'),
+                  selectFielderButton('Fielder 01 *', selectedFielder1, () async {
+                    final id = await _pickSquadPlayer(fielding, title: 'Select Fielder 01',
+                      excludedIds: {if (fielder2Id != null) fielder2Id!}, recentIds: recentFielders);
+                    if (id != null) setDialogState(() => fielder1Id = id);
+                  }),
+                  const SizedBox(height: 7),
+                  Row(children: [
+                    Checkbox(value: includeFielder2, activeColor: const Color(0xFF075A9E),
+                      onChanged: (v) => setDialogState(() { includeFielder2 = v ?? false; if (!includeFielder2) fielder2Id = null; })),
+                    const Expanded(child: Text('Add Fielder 02 (optional)', style: TextStyle(fontSize: 13))),
+                  ]),
+                  if (includeFielder2) selectFielderButton('Select Fielder 02', selectedFielder2, () async {
+                    final id = await _pickSquadPlayer(fielding, title: 'Select Fielder 02',
+                      excludedIds: {if (fielder1Id != null) fielder1Id!}, recentIds: recentFielders);
+                    if (id != null) setDialogState(() => fielder2Id = id);
+                  }),
+                  sectionTitle('Did batsman complete any runs? (optional)'),
+                  Wrap(spacing: 7, runSpacing: 7, children: [
+                    for (int n = 1; n <= 7; n++)
+                      choice('$n', completedRuns == n, () => setDialogState(() => completedRuns = n)),
+                    choice('None', completedRuns == 0, () => setDialogState(() => completedRuns = 0), width: 62),
+                  ]),
+                  sectionTitle('Is that a byes or leg bye? (optional)'),
+                  Row(children: [
+                    Expanded(child: choice('Byes', runType == 'bye', () => setDialogState(() => runType = runType == 'bye' ? 'none' : 'bye'), width: double.infinity)),
+                    const SizedBox(width: 9),
+                    Expanded(child: choice('Leg Byes', runType == 'leg_bye', () => setDialogState(() => runType = runType == 'leg_bye' ? 'none' : 'leg_bye'), width: double.infinity)),
+                  ]),
+                  sectionTitle('Is that a no ball or wide? (optional)'),
+                  Row(children: [
+                    Expanded(child: choice('No Ball', deliveryType == 'no_ball', () => setDialogState(() => deliveryType = deliveryType == 'no_ball' ? 'none' : 'no_ball'), width: double.infinity)),
+                    const SizedBox(width: 9),
+                    Expanded(child: choice('Wide', deliveryType == 'wide', () => setDialogState(() {
+                      deliveryType = deliveryType == 'wide' ? 'none' : 'wide';
+                      if (deliveryType == 'wide') runType = 'none';
+                    }), width: double.infinity)),
+                  ]),
+                ]))),
+              Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 14), child: SizedBox(width: double.infinity, height: 48,
+                child: ElevatedButton(
+                  onPressed: outId != null && fielder1Id != null && (!includeFielder2 || fielder2Id != null) ? () =>
+                    Navigator.pop(ctx, {'outId': outId, 'fielder1Id': fielder1Id, 'fielder2Id': includeFielder2 ? fielder2Id : null,
+                      'completedRuns': completedRuns, 'runType': runType, 'deliveryType': deliveryType}) : null,
+                  style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF075A9E), foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+                  child: const Text('DONE', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold))))),
+            ]),
+          ),
+        );
+      }),
+    );
+    if (result == null || !mounted) return null;
+
+    final out = activeBatters.firstWhere((p) => p['id'].toString() == result['outId']);
+    final fielder1 = fielding.firstWhere((p) => p['id'].toString() == result['fielder1Id']);
+    final fielder2IdResult = result['fielder2Id']?.toString();
+    final fielder2 = fielder2IdResult == null ? null : fielding.firstWhere((p) => p['id'].toString() == fielder2IdResult);
+    final runs = result['completedRuns'] as int? ?? 0;
+    final runTypeResult = result['runType'].toString();
+    final deliveryTypeResult = result['deliveryType'].toString();
+
+    var actualRuns = runs;
+    var extra = 'none';
+    var extras = 0;
+    var countsLegal = true;
+    var note = 'run_out_form|run_type=$runTypeResult|delivery_type=$deliveryTypeResult';
+
+    if (deliveryTypeResult == 'wide') {
+      extra = 'wide';
+      extras = runs + 1;
+      actualRuns = 0;
+      countsLegal = false;
+      note = 'wide_additional:$runs';
+    } else if (deliveryTypeResult == 'no_ball') {
+      countsLegal = false;
+      if (runTypeResult == 'bye' || runTypeResult == 'leg_bye') {
+        extra = runTypeResult;
+        extras = runs + 1;
+        actualRuns = 0;
+        note = runTypeResult == 'bye' ? 'nb_bye:$runs' : 'nb_leg_bye:$runs';
+      } else {
+        extra = 'no_ball';
+        extras = 1;
+        note = 'run_out_nb_bat:$runs';
+      }
+    } else if (runTypeResult == 'bye' || runTypeResult == 'leg_bye') {
+      extra = runTypeResult;
+      extras = runs;
+      actualRuns = 0;
+    }
+
     return {
-      'dismissedBatterId':result['outId'],'dismissedBatterName':out['player_name'].toString(),
-      'runs':actualRuns,'extra':extra,'extras':extras,'countsAsLegalBall':countsLegal,
-      'fielderPlayerId':result['fielder1Id'],'fielderName':fielder1['player_name'].toString(),
-      'fielder2PlayerId':fielder2IdResult,'fielder2Name':fielder2?['player_name']?.toString(),
-      'note':'run_out_form|run_type=$runTypeResult|delivery_type=$deliveryTypeResult',
+      'dismissedBatterId': result['outId'], 'dismissedBatterName': out['player_name'].toString(),
+      'runs': actualRuns, 'extra': extra, 'extras': extras, 'countsAsLegalBall': countsLegal,
+      'fielderPlayerId': result['fielder1Id'], 'fielderName': fielder1['player_name'].toString(),
+      'fielder2PlayerId': fielder2IdResult, 'fielder2Name': fielder2?['player_name']?.toString(),
+      'note': note,
     };
   }
 
