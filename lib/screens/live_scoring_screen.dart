@@ -875,13 +875,13 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     ));
   }
 
-  Future<Map<String, dynamic>?> _runOutForm() async {
+  Future<Map<String, dynamic>?> _runOutForm({bool obstruction = false}) async {
     final batting = _teamABatting ? _teamASquad : _teamBSquad;
     final fielding = _teamABatting ? _teamBSquad : _teamASquad;
     final activeBatters = batting.where((p) =>
       p['id'].toString() == _strikerPlayerId || p['id'].toString() == _nonStrikerPlayerId).toList();
-    if (activeBatters.length < 2 || fielding.isEmpty) {
-      _show('Run Out form needs both current batsmen and at least one fielder in the squads.');
+    if (activeBatters.length < 2 || (!obstruction && fielding.isEmpty)) {
+      _show('This dismissal form needs both current batsmen and the required squad players.');
       return null;
     }
 
@@ -964,7 +964,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
                 child: Row(children: [
                   IconButton(onPressed: () => Navigator.pop(ctx, null),
                     icon: const Icon(Icons.close, color: Colors.white)),
-                  const Expanded(child: Text('Run Out', textAlign: TextAlign.center,
+                  Expanded(child: Text(obstruction ? 'Obstructing The Field' : 'Run Out', textAlign: TextAlign.center,
                     style: TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.bold))),
                   const SizedBox(width: 48),
                 ])),
@@ -978,23 +978,25 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
                     playerCard(activeBatters[1], outId == activeBatters[1]['id'].toString(),
                       () => setDialogState(() => outId = activeBatters[1]['id'].toString())),
                   ]),
-                  sectionTitle('Select fielder', subtitle: 'Fielder 01 is mandatory'),
-                  selectFielderButton('Fielder 01 *', selectedFielder1, () async {
-                    final id = await _pickSquadPlayer(fielding, title: 'Select Fielder 01',
+                  sectionTitle('Select fielder', subtitle: obstruction ? 'Fielder is optional' : 'Fielder 01 is mandatory'),
+                  selectFielderButton(obstruction ? 'Fielder (optional)' : 'Fielder 01 *', selectedFielder1, () async {
+                    final id = await _pickSquadPlayer(fielding, title: obstruction ? 'Select Fielder' : 'Select Fielder 01',
                       excludedIds: {if (fielder2Id != null) fielder2Id!}, recentIds: recentFielders);
                     if (id != null) setDialogState(() => fielder1Id = id);
                   }),
-                  const SizedBox(height: 7),
-                  Row(children: [
-                    Checkbox(value: includeFielder2, activeColor: const Color(0xFF075A9E),
-                      onChanged: (v) => setDialogState(() { includeFielder2 = v ?? false; if (!includeFielder2) fielder2Id = null; })),
-                    const Expanded(child: Text('Add Fielder 02 (optional)', style: TextStyle(fontSize: 13))),
-                  ]),
-                  if (includeFielder2) selectFielderButton('Select Fielder 02', selectedFielder2, () async {
-                    final id = await _pickSquadPlayer(fielding, title: 'Select Fielder 02',
-                      excludedIds: {if (fielder1Id != null) fielder1Id!}, recentIds: recentFielders);
-                    if (id != null) setDialogState(() => fielder2Id = id);
-                  }),
+                  if (!obstruction) ...[
+                    const SizedBox(height: 7),
+                    Row(children: [
+                      Checkbox(value: includeFielder2, activeColor: const Color(0xFF075A9E),
+                        onChanged: (v) => setDialogState(() { includeFielder2 = v ?? false; if (!includeFielder2) fielder2Id = null; })),
+                      const Expanded(child: Text('Add Fielder 02 (optional)', style: TextStyle(fontSize: 13))),
+                    ]),
+                    if (includeFielder2) selectFielderButton('Select Fielder 02', selectedFielder2, () async {
+                      final id = await _pickSquadPlayer(fielding, title: 'Select Fielder 02',
+                        excludedIds: {if (fielder1Id != null) fielder1Id!}, recentIds: recentFielders);
+                      if (id != null) setDialogState(() => fielder2Id = id);
+                    }),
+                  ],
                   sectionTitle('Did batsman complete any runs? (optional)'),
                   Wrap(spacing: 7, runSpacing: 7, children: [
                     for (int n = 1; n <= 7; n++)
@@ -1019,7 +1021,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
                 ]))),
               Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 14), child: SizedBox(width: double.infinity, height: 48,
                 child: ElevatedButton(
-                  onPressed: outId != null && fielder1Id != null && (!includeFielder2 || fielder2Id != null) ? () =>
+                  onPressed: outId != null && (obstruction || fielder1Id != null) && (obstruction || !includeFielder2 || fielder2Id != null) ? () =>
                     Navigator.pop(ctx, {'outId': outId, 'fielder1Id': fielder1Id, 'fielder2Id': includeFielder2 ? fielder2Id : null,
                       'completedRuns': completedRuns, 'runType': runType, 'deliveryType': deliveryType}) : null,
                   style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF075A9E), foregroundColor: Colors.white,
@@ -1033,7 +1035,8 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     if (result == null || !mounted) return null;
 
     final out = activeBatters.firstWhere((p) => p['id'].toString() == result['outId']);
-    final fielder1 = fielding.firstWhere((p) => p['id'].toString() == result['fielder1Id']);
+    final fielder1IdResult = result['fielder1Id']?.toString();
+    final fielder1 = fielder1IdResult == null ? null : fielding.firstWhere((p) => p['id'].toString() == fielder1IdResult);
     final fielder2IdResult = result['fielder2Id']?.toString();
     final fielder2 = fielder2IdResult == null ? null : fielding.firstWhere((p) => p['id'].toString() == fielder2IdResult);
     final runs = result['completedRuns'] as int? ?? 0;
@@ -1044,7 +1047,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     var extra = 'none';
     var extras = 0;
     var countsLegal = true;
-    var note = 'run_out_form|run_type=$runTypeResult|delivery_type=$deliveryTypeResult';
+    var note = '${obstruction ? 'obstruction_field' : 'run_out'}_form|run_type=$runTypeResult|delivery_type=$deliveryTypeResult';
 
     if (deliveryTypeResult == 'wide') {
       extra = 'wide';
@@ -1073,7 +1076,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
     return {
       'dismissedBatterId': result['outId'], 'dismissedBatterName': out['player_name'].toString(),
       'runs': actualRuns, 'extra': extra, 'extras': extras, 'countsAsLegalBall': countsLegal,
-      'fielderPlayerId': result['fielder1Id'], 'fielderName': fielder1['player_name'].toString(),
+      'fielderPlayerId': fielder1IdResult, 'fielderName': fielder1?['player_name']?.toString(),
       'fielder2PlayerId': fielder2IdResult, 'fielder2Name': fielder2?['player_name']?.toString(),
       'note': note,
     };
@@ -1081,6 +1084,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
 
   Future<Map<String, dynamic>?> _collectDismissalDetails(String dismissal) async {
     if(dismissal=='run_out') return _runOutForm();
+    if(dismissal=='obstructing_field') return _runOutForm(obstruction:true);
     final out=await _selectOutBatter();
     if(out==null)return null;
     final details=<String,dynamic>{
