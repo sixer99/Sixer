@@ -964,7 +964,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
                 child: Row(children: [
                   IconButton(onPressed: () => Navigator.pop(ctx, null),
                     icon: const Icon(Icons.close, color: Colors.white)),
-                  const Expanded(child: Text(obstruction ? 'Obstructing The Field' : 'Run Out', textAlign: TextAlign.center,
+                  Expanded(child: Text(obstruction ? 'Obstructing The Field' : 'Run Out', textAlign: TextAlign.center,
                     style: TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.bold))),
                   const SizedBox(width: 48),
                 ])),
