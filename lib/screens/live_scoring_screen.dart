@@ -1581,6 +1581,26 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
       if (_events.isNotEmpty && _events.last['is_wicket'] == true && _wickets < _maxWickets) await _selectReplacementForDismissal(_events.last);
       return;
     }
+    if (clean == 'Obstructing the Field') {
+      setState(() { _showOutMenu = false; _showMoreOutMenu = false; _outSubmenuLabel = null; });
+      final details = await _runOutForm(obstruction: true);
+      if (details == null || !mounted) return;
+      await _record(
+        runs: details['runs'] as int? ?? 0,
+        extra: details['extra']?.toString() ?? 'none',
+        extras: details['extras'] as int? ?? 0,
+        wicket: true, wicketType: 'obstructing_field', superBallDelivery: false,
+        dismissedBatterId: details['dismissedBatterId']?.toString(),
+        dismissedBatterName: details['dismissedBatterName']?.toString(),
+        fielderPlayerId: details['fielderPlayerId']?.toString(),
+        fielderName: details['fielderName']?.toString(),
+        note: details['note']?.toString(),
+        countsAsLegalBall: details['countsAsLegalBall'] as bool?,
+        allowAfterInningsLimit: true,
+      );
+      if (_events.isNotEmpty && _events.last['is_wicket'] == true && _wickets < _maxWickets) await _selectReplacementForDismissal(_events.last);
+      return;
+    }
     final directDismissals = <String, String>{
       'Bowled': 'bowled',
       'LBW': 'lbw',
